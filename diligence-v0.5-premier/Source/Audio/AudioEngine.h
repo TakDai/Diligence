@@ -1,0 +1,156 @@
+#pragma once
+
+#include <juce_audio_devices/juce_audio_devices.h>
+#include "../Core/Parameter.h"
+#include "../Devices/DeviceProfile.h"
+#include "../Dsp/ChannelStrip.h"
+#include "../Routing/RoutingMatrix.h"
+#include "../Bridge/ClockBridge.h"
+#include "../Bridge/BusShare.h"
+
+namespace diligence
+{
+
+/**
+    Moteur audio temps réel.
+
+    Flux du signal (équivalent DSP Mixer TASCAM + matrice VB-Audio) :
+
+        Entrées ASIO 1..N ──► Tranches (trim, phase, EQ, comp, mute, fader)
+                         │            │
+                         │            └─ pan ─► Bus Master L/R (fader master)
+                         ▼
+        Sources de la matrice : [Master L, R] [Entrées brutes 1..N] [Tranches 1..N]
+                         │
+                         ▼
+        Matrice de routage (gain par point) ──► Sorties ASIO 1..M
+
+    Aucune allocation ni verrou dans audioDeviceIOCallbackWithContext.
+*/
+class AudioEngine : public juce::AudioIODeviceCallback
+{
+public:
+    static constexpr int maxChannels = 32;
+    static constexpr int internalBlockSize = 2048;
+    static constexpr int numBuses = 8;    // bus stéréo de routage (équivalent des pistes/envois Reaper)
+    static constexpr int numExtIns = 8;   // entrées externes stéréo : son d'une appli ou périphérique Windows
+    static constexpr int numExtOuts = 8;  // sorties externes stéréo : VB-Cable ou n'importe quel périphérique Windows
+
+    AudioEngine (ParameterStore& store, RoutingMatrix& matrix, const DeviceProfile& profile);
+
+    //==============================================================================
+    void audioDeviceIOCallbackWithContext (const float* const* inputChannelData, int numInputChannels,
+                                           float* const* outputChannelData, int numOutputChannels,
+                                           int numSamples, const juce::AudioIODeviceCallbackContext& context) override;
+    void audioDeviceAboutToStart (juce::AudioIODevice* device) override;
+    void audioDeviceStopped() override;
+
+    /** Préparation sans périphérique réel (appelée par audioDeviceAboutToStart, et par les tests). */
+    void prepare (double sampleRate, int blockSize, const juce::BigInteger& activeInputs,
+                  const juce::BigInteger& activeOutputs, const juce::StringArray& outputNames);
+
+    //==============================================================================
+    int getNumChannels() const noexcept                        { return numStrips; }
+    ChannelStrip& getStrip (int i) noexcept                    { return strips[(size_t) i]; }
+    const ChannelParams& getChannelParams (int i) const noexcept { return channelParams[(size_t) i]; }
+    juce::String getChannelName (int i) const;
+
+    //==============================================================================
+    // Sources : [Master L,R] [Bus 1..B L,R] [Entrées externes 1..E L,R] [Entrées directes 1..N] [Tranches 1..N]
+    int getNumSources() const noexcept                         { return 2 + numBuses * 2 + numExtIns * 2 + numStrips * 2; }
+    juce::String getSourceName (int src) const;
+    int sourceForMaster (int side) const noexcept              { return side; }
+    int sourceForBus (int bus, int side) const noexcept        { return 2 + bus * 2 + side; }
+    int sourceForExtIn (int slot, int side) const noexcept       { return 2 + numBuses * 2 + slot * 2 + side; }
+    int sourceForInput (int ch) const noexcept                 { return 2 + numBuses * 2 + numExtIns * 2 + ch; }
+    int sourceForStrip (int ch) const noexcept                 { return sourceForInput (numStrips) + ch; }
+    bool isBusSource (int src) const noexcept                  { return src >= sourceForBus (0, 0) && src < sourceForExtIn (0, 0); }
+    bool isExtInSource (int src) const noexcept                  { return src >= sourceForExtIn (0, 0) && src < sourceForInput (0); }
+
+    // Destinations : [Entrées des bus 1..B L,R] [Sorties externes 1..E L,R] [Sorties physiques 1..M]
+    int getNumDestinations() const noexcept                    { return destForOutput (numOutputs.load()); }
+    int getNumOutputs() const noexcept                         { return numOutputs.load(); }
+    juce::String getDestinationName (int dst) const;
+    int destForBus (int bus, int side) const noexcept          { return bus * 2 + side; }
+    int destForExtOut (int v, int side) const noexcept        { return numBuses * 2 + v * 2 + side; }
+    int destForOutput (int out) const noexcept                 { return numBuses * 2 + numExtOuts * 2 + out; }
+    bool isBusDestination (int dst) const noexcept             { return dst >= 0 && dst < numBuses * 2; }
+    bool isExtOutDestination (int dst) const noexcept         { return dst >= destForExtOut (0, 0) && dst < destForOutput (0); }
+
+    //==============================================================================
+    // Ponts vers d'autres horloges (thread message). Passer nullptr pour débrancher :
+    // la fonction attend que le thread audio ait lâché l'ancien pont avant de rendre la main.
+    void setExtInBridge (int slot, ClockBridge* bridge, const juce::String& name);
+    void setExtOutBridge (int v, ClockBridge* bridge, const juce::String& name);
+    juce::String getExtInName (int slot) const                   { return extInNames[slot]; }
+    juce::String getExtOutName (int v) const               { return extOutNames[v]; }
+    int getCurrentBlockSize() const noexcept                   { return blockSize.load(); }
+
+    /** Un bus ne peut pas alimenter un bus (pas de boucle). */
+    bool isRoutable (int src, int dst) const noexcept          { return ! (isBusSource (src) && isBusDestination (dst)); }
+
+    // Bus (thread message pour les noms)
+    juce::String getBusName (int bus) const                    { return busNames[bus]; }
+    void setBusName (int bus, const juce::String& name);
+
+    /** Publie le son des bus dans la mémoire partagée lue par le plugin OBS (nullptr = arrêt). Thread message. */
+    void setBusShare (busshare::Header* header);
+    juce::StringArray getBusNames() const                      { return busNames; }
+    Parameter& getBusFader (int bus) const noexcept            { return *busFader[(size_t) bus]; }
+    Parameter& getBusMute (int bus) const noexcept             { return *busMute[(size_t) bus]; }
+
+    /** Routage par défaut façon TASCAM : Master L/R → Out 1-2. */
+    void applyDefaultRouting();
+
+    float takeMasterPeak (int side) noexcept                   { return masterPeak[(size_t) side].exchange (0.0f); }
+    float takeBusPeak (int bus, int side) noexcept             { return busPeak[(size_t) (bus * 2 + side)].exchange (0.0f); }
+    float takeDestinationPeak (int dst) noexcept;
+
+    double getSampleRate() const noexcept                      { return sampleRate.load(); }
+    bool isRunning() const noexcept                            { return running.load(); }
+
+    Parameter& masterFader;
+    Parameter& masterMute;
+
+private:
+    void processChunk (const float* const* in, int numIn, float* const* out, int numOut, int offset, int n) noexcept;
+
+    ParameterStore& params;
+    RoutingMatrix& matrix;
+    const DeviceProfile& profile;
+
+    const int numStrips;
+    std::array<ChannelStrip, maxChannels> strips;
+    std::array<ChannelParams, maxChannels> channelParams;
+
+    juce::AudioBuffer<float> stripBuffer, masterBuffer, busBuffer;
+    std::array<Parameter*, numBuses> busFader {}, busMute {};
+    std::array<float, numBuses> busGainSmoothed {};
+    std::array<std::atomic<float>, numBuses * 2> busPeak {};
+    juce::StringArray busNames;
+    std::atomic<busshare::Header*> busShare { nullptr };
+
+    juce::AudioBuffer<float> extInBuffer, extOutBuffer;
+    std::array<std::atomic<ClockBridge*>, numExtIns> extInBridges {};
+    std::array<std::atomic<ClockBridge*>, numExtOuts> extOutBridges {};
+    juce::StringArray extInNames, extOutNames;
+    std::atomic<int> blockSize { 512 };
+    std::atomic<juce::uint32> callbackCounter { 0 };
+    void waitForAudioThread() const;
+
+    std::array<int, RoutingMatrix::maxSources> inputMap {};        // entrée physique → index dans le callback
+    std::array<int, RoutingMatrix::maxDestinations> outputMap {};  // sortie physique (0..M-1) → index dans le callback
+    juce::StringArray deviceOutputNames;
+
+    std::atomic<int> numOutputs { 0 };
+    std::atomic<double> sampleRate { 48000.0 };
+    std::atomic<bool> running { false };
+
+    float masterGainSmoothed = 0.0f;
+    std::array<std::atomic<float>, 2> masterPeak {};
+    std::array<std::atomic<float>, RoutingMatrix::maxDestinations> destPeak {};
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioEngine)
+};
+
+} // namespace diligence

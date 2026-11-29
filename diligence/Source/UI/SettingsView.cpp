@@ -1,0 +1,957 @@
+#include "SettingsView.h"
+#include "Tray.h"
+#include "Configs.h"
+
+namespace diligence
+{
+
+namespace
+{
+    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "TASCAM US-16x08" };
+    const char* sectionTitles[] = {
+        "INTERFACE AUDIO",
+        "ENTRÉES / SORTIES WINDOWS",
+        "CONTRÔLEURS MIDI",
+        "PLUGINS VST3",
+        "SESSION",
+        "AFFICHAGE",
+        "TASCAM US-16x08",
+    };
+    const char* sectionHelp[] = {
+        "Le pilote et l'interface qu'utilise Diligence. Avec la TASCAM : type ASIO, périphérique « US-16x08 ». "
+        "Plus le buffer est petit, plus la latence est faible (mais gare aux craquements).",
+        "Ce qui remplace VB-Matrix : le son d'une appli ou d'un périphérique Windows entre dans la matrice (IN 1-8), "
+        "et la matrice peut sortir vers n'importe quel périphérique Windows (OUT 1-8). VB-Cable est branché sur OUT 1 au premier lancement : "
+        "dans Discord / OBS, choisissez le micro « CABLE Output ».",
+        "Tous les contrôleurs MIDI branchés (Oxygen 49, contrôleur DIY…). Pour lier un contrôle : clic droit sur un fader, "
+        "un potard ou un bouton de Diligence → MIDI Learn, puis bougez le contrôle physique.",
+        "Les plugins VST3 installés sur le PC deviennent des effets à ajouter sur n'importe quelle piste "
+        "(bouton FX des tranches de la console). Lancez une recherche après avoir installé un nouveau plugin.",
+        "Une configuration garde tout le réglage du moment : console, effets, grille, VB-Matrix, sortie des applis, liens MIDI. "
+        "Rappel rapide : pastille CONFIG en haut. L'interface audio et les réglages de ce PC ne changent pas au chargement.",
+        "La taille de l'interface, les animations et l'aide au survol. Ces réglages sont propres à ce PC "
+        "(ils ne changent pas avec la session).",
+        "Profil de l'interface et état du DSP interne de la TASCAM.",
+    };
+}
+
+juce::Label& SettingsView::makeLabel (const juce::String& text, int section, float size, bool bold, bool dim)
+{
+    auto* l = labels.add (new juce::Label ({}, text));
+    l->setFont (juce::FontOptions (size, bold ? juce::Font::bold : juce::Font::plain));
+    l->setColour (juce::Label::textColourId, dim ? Colours::textDim : Colours::text);
+    l->setJustificationType (juce::Justification::topLeft);
+    l->setMinimumHorizontalScale (1.0f);
+    return add (*l, section);
+}
+
+SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
+{
+    // ---- menu de gauche ----
+    for (int i = 0; i < numSections; ++i)
+    {
+        auto* b = navButtons.add (new juce::TextButton (fr (sectionNames[i])));
+        b->getProperties().set ("sidenav", true);
+        b->onClick = [this, i] { showSection (i); };
+        addAndMakeVisible (b);
+    }
+
+    // titres et aides de chaque section
+    for (int i = 0; i < numSections; ++i)
+    {
+        makeLabel (fr (sectionTitles[i]), i, 18.0f, true).setComponentID ("title");
+        makeLabel (fr (sectionHelp[i]), i, 12.5f, false, true).setComponentID ("help");
+    }
+
+    // ---- 1. Interface audio ----
+    typeCaption   = &makeLabel ("Pilote", audio, 13.0f, true);
+    outCaption    = &makeLabel (fr ("Périphérique"), audio, 13.0f, true);
+    inCaption     = &makeLabel (fr ("Entrée"), audio, 13.0f, true);
+    rateCaption   = &makeLabel (fr ("Fréquence"), audio, 13.0f, true);
+    bufferCaption = &makeLabel ("Buffer", audio, 13.0f, true);
+    for (auto* b : { &typeBox, &inBox, &outBox, &rateBox, &bufferBox })
+        add (*b, audio);
+    for (auto* l : { &audioStatus, &bufferNote })
+    {
+        l->setFont (juce::FontOptions (12.5f));
+        l->setColour (juce::Label::textColourId, Colours::textDim);
+        l->setJustificationType (juce::Justification::topLeft);
+        l->setMinimumHorizontalScale (1.0f);
+        add (*l, audio);
+    }
+    add (findTascamButton, audio);
+    add (asioPanelButton, audio);
+
+    typeBox.onChange = [this]
+    {
+        const auto t = typeBox.getText();
+        if (t.isNotEmpty() && t != core.deviceManager.getCurrentAudioDeviceType())
+            core.deviceManager.setCurrentAudioDeviceType (t, true);
+        refreshAudio();
+    };
+    outBox.onChange = [this]
+    {
+        auto* type = core.deviceManager.getCurrentDeviceTypeObject();
+        const bool separate = type != nullptr && type->hasSeparateInputsAndOutputs();
+        applyDevice (separate ? inBox.getText() : outBox.getText(), outBox.getText());
+    };
+    inBox.onChange = [this] { applyDevice (inBox.getText(), outBox.getText()); };
+    rateBox.onChange = [this]
+    {
+        if (const int id = rateBox.getSelectedId(); id > 0)
+            bufferNote.setText (core.setSampleRate ((double) id), juce::dontSendNotification);
+        lastDeviceKey.clear();
+    };
+    bufferBox.onChange = [this]
+    {
+        if (const int id = bufferBox.getSelectedId(); id > 0)
+        {
+            const auto err = core.setBufferSize (id);
+            lastDeviceKey.clear();
+            refreshAudio();
+            if (err.isNotEmpty())
+                bufferNote.setText (err, juce::dontSendNotification);
+        }
+    };
+    findTascamButton.onClick = [this]
+    {
+        const bool ok = core.connectProfileDevice();
+        refreshAudio();
+        if (! ok)
+            bufferNote.setText (fr ("TASCAM non trouvée : vérifiez qu'elle est branchée et que son pilote est installé, "
+                                    "puis choisissez-la à la main ci-dessus (pilote ASIO)."),
+                                juce::dontSendNotification);
+    };
+    asioPanelButton.setTooltip (fr ("Ouvre le petit panneau du pilote (buffer quand le pilote l'impose). Diligence suit le changement tout seul."));
+    asioPanelButton.onClick = [this] { core.showDriverPanel(); };
+
+    // ---- 2. Entrées / sorties Windows ----
+    ioViewport.setViewedComponent (&ioPanel, false);
+    ioViewport.setScrollBarsShown (true, false);
+    add (ioViewport, external);
+
+    // ---- 3. MIDI ----
+    midiInputsTitle = &makeLabel (fr ("ENTRÉES MIDI ACTIVES"), midiSection, 12.0f, true, true);
+    mappingTitle = &makeLabel (fr ("LIENS MIDI  (contrôle physique → paramètre)"), midiSection, 12.0f, true, true);
+    midiActivity.setFont (juce::FontOptions (12.5f));
+    midiActivity.setColour (juce::Label::textColourId, Colours::learn);
+    add (midiActivity, midiSection);
+    mappingList.setModel (this);
+    mappingList.setRowHeight (24);
+    mappingList.setColour (juce::ListBox::outlineColourId, Colours::border);
+    mappingList.setOutlineThickness (1);
+    add (mappingList, midiSection);
+
+    modeBox.addItem ("Absolu (potard / fader)", 1);
+    modeBox.addItem (fr ("Relatif - complément à 2 (encodeur)"), 2);
+    modeBox.addItem ("Relatif - centre 64 (encodeur)", 3);
+    modeBox.addItem ("Bascule (bouton)", 4);
+    modeBox.addItem (fr ("Momentané (bouton)"), 5);
+    modeBox.setTextWhenNothingSelected (fr ("Mode du lien sélectionné"));
+    modeBox.setEnabled (false);
+    modeBox.onChange = [this]
+    {
+        const int row = mappingList.getSelectedRow();
+        if (! juce::isPositiveAndBelow (row, mappings.size()) || modeBox.getSelectedId() == 0)
+            return;
+        auto m = mappings[row];
+        m.mode = (MidiMapper::Mode) (modeBox.getSelectedId() - 1);
+        core.midi.addMapping (m);   // remplace le lien du même contrôle
+        refreshMappings();
+    };
+    add (modeBox, midiSection);
+
+    deleteMapping.setEnabled (false);
+    deleteMapping.onClick = [this]
+    {
+        const int row = mappingList.getSelectedRow();
+        if (! juce::isPositiveAndBelow (row, mappings.size()))
+            return;
+        auto all = core.midi.getMappings();
+        core.midi.clearMappings();
+        for (int i = 0; i < all.size(); ++i)
+            if (i != row)
+                core.midi.addMapping (all[i]);
+        refreshMappings();
+    };
+    add (deleteMapping, midiSection);
+    core.midi.onLearned = [this] (const MidiMapper::Mapping&) { refreshMappings(); };
+
+    // ---- 4. Plugins VST3 ----
+    pluginCount.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    foldersCaption.setText (fr ("Dossiers parcourus (un par ligne)"), juce::dontSendNotification);
+    foldersCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    foldersEditor.setMultiLine (true, false);
+    foldersEditor.setReturnKeyStartsNewLine (true);
+    foldersEditor.setText (core.getPluginHost().getSearchFolders().joinIntoString ("\n"), false);
+    foldersEditor.onFocusLost = [this]
+    {
+        juce::StringArray f;
+        f.addLines (foldersEditor.getText());
+        f.trim();
+        f.removeEmptyStrings();
+        core.getPluginHost().setSearchFolders (f);
+    };
+    pluginListText.setMultiLine (true, false);
+    pluginListText.setReadOnly (true);
+    pluginListText.setCaretVisible (false);
+    for (auto* comp : std::initializer_list<juce::Component*> { &pluginCount, &foldersCaption, &foldersEditor, &scanButton,
+                                                                &addFolderButton, &addFileButton, &pluginListText })
+        add (*comp, plugins);
+
+    scanButton.onClick = [this]
+    {
+        if (foldersEditor.onFocusLost) foldersEditor.onFocusLost();
+        scanPluginsWithProgress (core, [safe = juce::Component::SafePointer<SettingsView> (this)] { if (safe != nullptr) safe->refreshPlugins(); });
+    };
+    addFolderButton.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> (fr ("Dossier de plugins VST3"), juce::File(), juce::String());
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  if (! fc.getResult().isDirectory())
+                                      return;
+                                  auto f = core.getPluginHost().getSearchFolders();
+                                  f.addIfNotAlreadyThere (fc.getResult().getFullPathName());
+                                  core.getPluginHost().setSearchFolders (f);
+                                  refreshPlugins();
+                              });
+    };
+    addFileButton.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> (fr ("Choisir un plugin VST3"), juce::File(), "*.vst3");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                                  | juce::FileBrowserComponent::canSelectDirectories,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  if (fc.getResult() == juce::File())
+                                      return;
+                                  const auto err = core.getPluginHost().addFile (fc.getResult());
+                                  if (err.isNotEmpty())
+                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Plugins VST3", err);
+                                  refreshPlugins();
+                              });
+    };
+    refreshPlugins();
+
+    // ---- 5. Session ----
+    sessionInfo.setFont (juce::FontOptions (13.0f));
+    sessionInfo.setJustificationType (juce::Justification::topLeft);
+    sessionInfo.setText (fr ("Tout est aussi enregistré automatiquement (chaque minute et à la fermeture) dans ")
+                             + AppCore::getDefaultSessionFile().getFullPathName(),
+                         juce::dontSendNotification);
+    sessionInfo.setColour (juce::Label::textColourId, Colours::textDim);
+    add (sessionInfo, session);
+    configCaption.setText ("CONFIGURATIONS", juce::dontSendNotification);
+    configCaption.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    configCaption.setColour (juce::Label::textColourId, Colours::textDim);
+    add (configCaption, session);
+    configList.setModel (&configModel);
+    configList.setRowHeight (30);
+    configList.setColour (juce::ListBox::backgroundColourId, Colours::panel);
+    configList.setColour (juce::ListBox::outlineColourId, Colours::border);
+    configList.setOutlineThickness (1);
+    add (configList, session);
+    for (auto* b : { &configLoadButton, &configOverwriteButton, &configNewButton, &configRenameButton, &configDeleteButton })
+        add (*b, session);
+    configLoadButton.setTooltip (fr ("Rappelle la configuration choisie (double-clic dans la liste fait pareil)"));
+    configOverwriteButton.setTooltip (fr ("Remplace la configuration choisie par le réglage actuel"));
+    configNewButton.setTooltip (fr ("Garde le réglage actuel sous un nouveau nom"));
+    saveButton.setTooltip (fr ("Copie la configuration choisie (ou le réglage actuel) dans un fichier, pour la garder ailleurs ou la passer à un autre PC"));
+    loadButton.setTooltip (fr ("Ajoute un fichier de configuration (ou une ancienne session) à la liste et le charge"));
+    revealButton.setTooltip (fr ("Ouvre le dossier des configurations dans l'Explorateur"));
+    configLoadButton.onClick = [this] { if (auto f = selectedConfig(); f.existsAsFile()) Configs::load (core, f); };
+    configNewButton.onClick = [this] { Configs::saveAs (core, [this] { refreshConfigs(); }); };
+    configOverwriteButton.onClick = [this]
+    {
+        const auto f = selectedConfig();
+        if (! f.existsAsFile()) return;
+        const auto name = AppCore::configNameOf (f);
+        Configs::confirm ("Configuration", fr ("Remplacer « ") + name + fr (" » par le réglage actuel ?"), "Remplacer",
+                          [this, name] { Configs::showError (core.saveConfig (name)); refreshConfigs(); });
+    };
+    configRenameButton.onClick = [this]
+    {
+        const auto f = selectedConfig();
+        if (! f.existsAsFile()) return;
+        Configs::askText ("Renommer", "Nouveau nom :", AppCore::configNameOf (f), "Renommer", [this, f] (const juce::String& name)
+        {
+            const auto target = core.configFileFor (name);
+            if (target == f) return;
+            if (target.existsAsFile()) { Configs::showError (fr ("« ") + name + fr (" » existe déjà.")); return; }
+            if (! f.moveFileTo (target)) { Configs::showError (fr ("Impossible de renommer ") + f.getFileName()); return; }
+            if (core.getCurrentConfigName() == AppCore::configNameOf (f))
+                core.setCurrentConfigName (AppCore::configNameOf (target));
+            refreshConfigs();
+        });
+    };
+    configDeleteButton.onClick = [this]
+    {
+        const auto f = selectedConfig();
+        if (! f.existsAsFile()) return;
+        Configs::confirm ("Supprimer", fr ("Supprimer la configuration « ") + AppCore::configNameOf (f) + fr (" » ? (envoyée à la corbeille)"),
+                          "Supprimer", [this, f]
+        {
+            if (! f.moveToTrash()) f.deleteFile();
+            if (core.getCurrentConfigName() == AppCore::configNameOf (f))
+                core.setCurrentConfigName ({});
+            refreshConfigs();
+        });
+    };
+    refreshConfigs();
+    add (saveButton, session);
+    add (loadButton, session);
+    add (revealButton, session);
+    add (infoViewToggle, display);
+    infoViewToggle.setToggleState (core.isInfoViewEnabled(), juce::dontSendNotification);
+    infoViewToggle.onClick = [this]
+    {
+        core.setInfoViewEnabled (infoViewToggle.getToggleState());
+        showSection (current);
+    };
+    add (trayMinToggle, session);
+    add (trayCloseToggle, session);
+    add (autoStartToggle, session);
+    trayMinToggle.setToggleState (core.isTrayOnMinimise(), juce::dontSendNotification);
+    trayCloseToggle.setToggleState (core.isTrayOnClose(), juce::dontSendNotification);
+    autoStartToggle.setToggleState (Tray::isStartWithWindows(), juce::dontSendNotification);
+    trayMinToggle.onClick   = [this] { core.setTrayOnMinimise (trayMinToggle.getToggleState()); };
+    trayCloseToggle.onClick = [this] { core.setTrayOnClose (trayCloseToggle.getToggleState()); };
+    autoStartToggle.onClick = [this] { Tray::setStartWithWindows (autoStartToggle.getToggleState()); };
+   #if ! JUCE_WINDOWS
+    autoStartToggle.setEnabled (false);
+   #endif
+    add (alignToggle, session);
+    add (alignButton, session);
+    add (alignInfo, session);
+    add (vaioRenameButton, session);
+    vaioRenameButton.setTooltip (fr ("Windows a perdu le nom de certains VBMatrix (« Haut-parleurs (VB-Audio Matrix VAIO) »). "
+                                     "Diligence les utilise quand même ; ce bouton leur rend « VBMatrix In / Out n » "
+                                     "(Windows demande une autorisation administrateur)."));
+    vaioRenameButton.onClick = [this] { core.renameVaioNow(); };
+    vaioRenameButton.setVisible (core.getUnnamedVaioCount() > 0);
+    alignToggle.setTooltip (fr ("Plus besoin du panneau Son de Windows : à chaque changement de fréquence, Diligence règle le « Format par défaut » "
+                                "des VBMatrix In / Out et des périphériques qu'il utilise sur sa fréquence, et met les VBMatrix à 100 % (non muets)."));
+    alignToggle.setToggleState (core.isWindowsAlignEnabled(), juce::dontSendNotification);
+    alignInfo.setColour (juce::Label::textColourId, Colours::textDim);
+    alignInfo.setFont (juce::FontOptions (12.5f));
+    alignInfo.setText (core.getWindowsAlignSummary(), juce::dontSendNotification);
+    alignToggle.onClick = [this]
+    {
+        core.setWindowsAlignEnabled (alignToggle.getToggleState());
+        alignInfo.setText (core.getWindowsAlignSummary(), juce::dontSendNotification);
+    };
+    alignButton.onClick = [this]
+    {
+        alignInfo.setText (core.alignWindowsAudio (true), juce::dontSendNotification);   // résultat affiché dès qu'il arrive
+    };
+
+    saveButton.onClick = [this]   // exporter
+    {
+        const auto sel = selectedConfig();
+        const auto name = sel.existsAsFile() ? AppCore::configNameOf (sel)
+                                             : (core.getCurrentConfigName().isNotEmpty() ? core.getCurrentConfigName() : juce::String ("Diligence"));
+        chooser = std::make_unique<juce::FileChooser> ("Exporter une configuration",
+                                                       juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (name + ".json"), "*.json");
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [this, sel] (const juce::FileChooser& fc)
+                              {
+                                  const auto dest = fc.getResult();
+                                  if (dest == juce::File()) return;
+                                  if (sel.existsAsFile()) sel.copyFileTo (dest.withFileExtension ("json"));
+                                  else                    core.saveSession (dest.withFileExtension ("json"));
+                              });
+    };
+    loadButton.onClick = [this]   // importer
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Importer une configuration",
+                                                       juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.json");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [this] (const juce::FileChooser& fc)
+                              {
+                                  const auto src = fc.getResult();
+                                  if (! src.existsAsFile()) return;
+                                  AppCore::getConfigFolder().createDirectory();
+                                  auto dest = core.configFileFor (src.getFileNameWithoutExtension());
+                                  if (src != dest)
+                                  {
+                                      dest = dest.getNonexistentSibling (false);
+                                      src.copyFileTo (dest);
+                                  }
+                                  Configs::load (core, dest);
+                              });
+    };
+    revealButton.onClick = [] { AppCore::getConfigFolder().createDirectory(); AppCore::getConfigFolder().startAsProcess(); };
+
+    // ---- 5. TASCAM ----
+    juce::String info;
+    info << core.profile.displayName << "  :  " << core.profile.numInputs() << fr (" entrées, ")
+         << core.profile.numOutputs() << " sorties\n\n";
+    for (auto& n : core.profile.notes)
+        info << "-  " << n << "\n";
+    profileInfo.setText (info, juce::dontSendNotification);
+    dspNote.setText (fr ("DSP Mixer interne : Diligence fait tout le traitement (EQ, compresseur, mixage, routage) dans le PC. "
+                         "Le DSP de la TASCAM doit donc rester neutre. Son pilotage direct depuis Diligence dépend du pilote : "
+                         "le diagnostic ci-dessous vérifie si c'est possible. Collez son rapport dans la conversation."),
+                     juce::dontSendNotification);
+    for (auto* l : { &profileInfo, &dspNote })
+    {
+        l->setFont (juce::FontOptions (13.0f));
+        l->setJustificationType (juce::Justification::topLeft);
+        l->setMinimumHorizontalScale (1.0f);
+        add (*l, tascam);
+    }
+    dspNote.setColour (juce::Label::textColourId, Colours::solo);
+    add (diagButton, tascam);
+    add (asioPanelButton2, tascam);
+    asioPanelButton2.onClick = [this] { core.showDriverPanel(); };
+    diagButton.onClick = [this]
+    {
+        const auto report = core.runDriverDiagnostic();
+        juce::SystemClipboard::copyTextToClipboard (report);
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Diagnostic du pilote",
+            fr ("Rapport copié dans le presse-papiers et enregistré dans :\n")
+            + AppCore::getDefaultSessionFile().getSiblingFile ("diagnostic-pilote.txt").getFullPathName()
+            + fr ("\n\nCollez-le dans la conversation pour la suite."));
+    };
+
+    // ---- 6. Affichage ----
+    scaleCaption.setText ("Taille d'affichage", juce::dontSendNotification);
+    scaleCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    add (scaleCaption, display);
+    add (scaleBox, display);
+    scaleBox.setTooltip (fr ("Agrandit ou réduit toute l'interface de Diligence (Ctrl + / Ctrl - / Ctrl 0)"));
+    scaleBox.onChange = [this]
+    {
+        const int id = scaleBox.getSelectedId();
+        if (id <= 0) return;
+        shownScaleChoice = id == 1 ? 0.0 : UiPrefs::scaleSteps()[id - 2];
+        UiPrefs::setScaleChoice (shownScaleChoice);
+    };
+    scaleNote.setText (fr ("Raccourcis partout dans Diligence : Ctrl + pour agrandir, Ctrl - pour réduire, Ctrl 0 pour la taille automatique.\n"
+                           "Automatique : 100 % sur un grand écran, un peu moins si l'écran est petit. "
+                           "La mise à l'échelle de Windows (Paramètres Windows → Affichage) est déjà prise en compte."),
+                       juce::dontSendNotification);
+    scaleNote.setFont (juce::FontOptions (12.5f));
+    scaleNote.setColour (juce::Label::textColourId, Colours::textDim);
+    scaleNote.setJustificationType (juce::Justification::topLeft);
+    add (scaleNote, display);
+    add (animToggle, display);
+    animToggle.setToggleState (UiPrefs::animationsEnabled(), juce::dontSendNotification);
+    animToggle.onClick = [this] { UiPrefs::setAnimationsEnabled (animToggle.getToggleState()); };
+    refreshScaleBox();
+
+    refreshMidiInputs();
+    refreshMappings();
+    refreshAudio();
+    navIndicator.setButtons ([this] { juce::Array<juce::Button*> a; for (auto* b : navButtons) a.add (b); return a; }());
+    showSection (audio);
+    startTimerHz (10);
+}
+
+SettingsView::~SettingsView()
+{
+    core.midi.onLearned = nullptr;
+}
+
+void SettingsView::showSection (int index)
+{
+    current = juce::jlimit (0, numSections - 1, index);
+    for (int i = 0; i < navButtons.size(); ++i)
+        navButtons[i]->setToggleState (i == current, juce::dontSendNotification);
+    navIndicator.update();
+    for (int s = 0; s < numSections; ++s)
+        for (auto* comp : sectionComps[(size_t) s])
+            comp->setVisible (s == current && (comp->getComponentID() != "help" || core.isInfoViewEnabled()));
+    for (auto* t : midiInputToggles)
+        t->setVisible (current == midiSection);
+    if (current == external)
+        ioPanel.refreshLists();
+    if (current == midiSection)
+        refreshMidiInputs();
+    repaint();
+}
+
+//==============================================================================
+void SettingsView::applyDevice (const juce::String& inputName, const juce::String& outputName)
+{
+    auto setup = core.deviceManager.getAudioDeviceSetup();
+    if (setup.inputDeviceName == inputName && setup.outputDeviceName == outputName)
+        return;
+    setup.inputDeviceName = inputName;
+    setup.outputDeviceName = outputName;
+    setup.useDefaultInputChannels = setup.useDefaultOutputChannels = false;
+    setup.inputChannels.setRange (0, 32, true);
+    setup.outputChannels.setRange (0, 32, true);
+    const auto err = core.deviceManager.setAudioDeviceSetup (setup, true);
+    lastDeviceKey.clear();
+    refreshAudio();
+    if (err.isNotEmpty())
+        bufferNote.setText (err, juce::dontSendNotification);
+}
+
+void SettingsView::refreshAudio()
+{
+    auto& dm = core.deviceManager;
+    typeBox.clear (juce::dontSendNotification);
+    int id = 1;
+    for (auto* t : dm.getAvailableDeviceTypes())
+    {
+        typeBox.addItem (t->getTypeName(), id);
+        if (t->getTypeName() == dm.getCurrentAudioDeviceType())
+            typeBox.setSelectedId (id, juce::dontSendNotification);
+        ++id;
+    }
+
+    auto* type = dm.getCurrentDeviceTypeObject();
+    const bool separate = type != nullptr && type->hasSeparateInputsAndOutputs();
+    const auto setup = dm.getAudioDeviceSetup();
+    outCaption->setText (separate ? "Sortie" : fr ("Périphérique"), juce::dontSendNotification);
+    inBox.setVisible (separate && current == audio);
+    inCaption->setVisible (separate && current == audio);
+
+    auto fill = [] (juce::ComboBox& box, const juce::StringArray& names, const juce::String& selected)
+    {
+        box.clear (juce::dontSendNotification);
+        for (int i = 0; i < names.size(); ++i)
+            box.addItem (names[i], i + 1);
+        box.setSelectedId (names.indexOf (selected) + 1, juce::dontSendNotification);
+        box.setTextWhenNothingSelected (names.isEmpty() ? fr ("(aucun périphérique trouvé)") : fr ("Choisir…"));
+    };
+    if (type != nullptr)
+    {
+        type->scanForDevices();
+        fill (outBox, type->getDeviceNames (false), setup.outputDeviceName);
+        fill (inBox, type->getDeviceNames (true), setup.inputDeviceName);
+    }
+
+    rateBox.clear (juce::dontSendNotification);
+    bufferBox.clear (juce::dontSendNotification);
+    auto* dev = dm.getCurrentAudioDevice();
+    rateBox.setEnabled (dev != nullptr);
+    bufferBox.setEnabled (dev != nullptr);
+    asioPanelButton.setEnabled (core.hasDriverPanel());
+    asioPanelButton2.setEnabled (core.hasDriverPanel());
+
+    if (dev == nullptr)
+    {
+        audioStatus.setText (fr ("Aucune interface ouverte. Cliquez « Rechercher la TASCAM » ou choisissez le pilote et le périphérique."),
+                             juce::dontSendNotification);
+        audioStatus.setColour (juce::Label::textColourId, Colours::mute);
+        bufferNote.setText ({}, juce::dontSendNotification);
+        return;
+    }
+
+    for (auto r : core.getAvailableSampleRates())
+        rateBox.addItem (juce::String (r / 1000.0, 1) + " kHz", juce::roundToInt (r));
+    rateBox.setSelectedId (juce::roundToInt (dev->getCurrentSampleRate()), juce::dontSendNotification);
+
+    const double sr = dev->getCurrentSampleRate() > 0 ? dev->getCurrentSampleRate() : 48000.0;
+    for (auto b : core.getAvailableBufferSizes())
+        bufferBox.addItem (juce::String (b) + fr (" échantillons  (") + juce::String (1000.0 * b / sr, 1) + " ms)", b);
+    bufferBox.setSelectedId (dev->getCurrentBufferSizeSamples(), juce::dontSendNotification);
+
+    const int bs = dev->getCurrentBufferSizeSamples();
+    const double ms = 1000.0 * (dev->getInputLatencyInSamples() + dev->getOutputLatencyInSamples() + bs) / sr;
+    audioStatus.setText ((core.isProfileDeviceActive() ? fr ("TASCAM active.  ") : fr ("Interface active.  "))
+                         + juce::String (dev->getActiveInputChannels().countNumberOfSetBits()) + fr (" entrées, ")
+                         + juce::String (dev->getActiveOutputChannels().countNumberOfSetBits()) + fr (" sorties.  Latence aller-retour ≈ ")
+                         + juce::String (ms, 1) + " ms.",
+                         juce::dontSendNotification);
+    audioStatus.setColour (juce::Label::textColourId, core.isProfileDeviceActive() ? Colours::on : Colours::solo);
+
+    if (core.isBufferSizeLockedByDriver())
+        bufferNote.setText (fr ("Le pilote n'accepte que cette taille depuis une application. Pour la changer : « Panneau du pilote » ; "
+                                "Diligence suit le changement tout seul."),
+                            juce::dontSendNotification);
+    else
+        bufferNote.setText (fr ("Mémorisé avec la session. 64 ou 128 échantillons conviennent en général."), juce::dontSendNotification);
+}
+
+void SettingsView::refreshMidiInputs()
+{
+    const auto devices = juce::MidiInput::getAvailableDevices();
+    const auto states = core.getMidiInputStates();
+    auto label = [] (const AppCore::MidiInputState& st)
+    {
+        if (st.userDisabled) return st.name + fr ("   (désactivé)");
+        if (st.busy)         return st.name + fr ("   (occupé par une autre appli : ferme Reaper, Ableton… puis attends 3 s)");
+        return st.name + (st.open ? fr ("   (ouvert)") : juce::String());
+    };
+    juce::StringArray ids;
+    for (auto& d : devices) ids.add (d.identifier);
+    if (ids == midiInputIds && midiInputToggles.size() == ids.size() && (int) states.size() == ids.size())
+    {
+        for (int i = 0; i < ids.size(); ++i)
+        {
+            midiInputToggles[i]->setToggleState (! states[(size_t) i].userDisabled, juce::dontSendNotification);
+            midiInputToggles[i]->setButtonText (label (states[(size_t) i]));
+            midiInputToggles[i]->setColour (juce::ToggleButton::textColourId, states[(size_t) i].busy ? Colours::mute : Colours::text);
+        }
+        return;
+    }
+
+    midiInputToggles.clear();
+    midiInputIds = ids;
+    for (size_t i = 0; i < (size_t) devices.size() && i < states.size(); ++i)
+    {
+        const auto d = devices[(int) i];
+        auto* t = midiInputToggles.add (new juce::ToggleButton (label (states[i])));
+        t->setColour (juce::ToggleButton::textColourId, states[i].busy ? Colours::mute : Colours::text);
+        t->setColour (juce::ToggleButton::tickColourId, Colours::on);
+        t->setToggleState (! states[i].userDisabled, juce::dontSendNotification);
+        t->onClick = [this, t, d] { core.setMidiInputUserEnabled (d, t->getToggleState()); refreshMidiInputs(); };
+        addChildComponent (t);
+        t->setVisible (current == midiSection);
+    }
+    resized();
+}
+
+//==============================================================================
+void SettingsView::paint (juce::Graphics& g)
+{
+    paintTexture (g, getLocalBounds(), Colours::background);
+
+    // menu de gauche
+    auto nav = getLocalBounds().removeFromLeft (230);
+    g.setColour (Colours::panel);
+    g.fillRect (nav);
+    g.setColour (Colours::border);
+    g.drawVerticalLine (nav.getRight() - 1, 0.0f, (float) getHeight());
+    g.setColour (Colours::textDim);
+    g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+    g.drawText (fr ("PARAMÈTRES"), nav.reduced (16, 0).withHeight (40), juce::Justification::centredLeft);
+
+    // cadres des formulaires
+    g.setColour (Colours::border);
+    g.drawHorizontalLine (content.getY() + 62, (float) content.getX(), (float) content.getRight());
+
+    if (current == midiSection && midiInputToggles.isEmpty())
+    {
+        g.setColour (Colours::textDim);
+        g.setFont (juce::FontOptions (12.5f));
+        g.drawText (fr ("Aucune entrée MIDI détectée : branchez le contrôleur puis revenez sur cette page."),
+                    content.getX(), midiInputsTitle->getBottom() + 4, content.getWidth(), 22, juce::Justification::centredLeft);
+    }
+}
+
+void SettingsView::resized()
+{
+    auto r = getLocalBounds();
+    auto nav = r.removeFromLeft (230);
+    nav.removeFromTop (40);
+    for (auto* b : navButtons)
+        b->setBounds (nav.removeFromTop (38));
+    navIndicator.update (false);
+
+    content = r.reduced (28, 18).withWidth (juce::jmin (960, r.getWidth() - 56));
+
+    // titre + aide de chaque section (tous au même endroit)
+    for (int s = 0; s < numSections; ++s)
+        for (auto* comp : sectionComps[(size_t) s])
+        {
+            if (comp->getComponentID() == "title") comp->setBounds (content.withHeight (28));
+            if (comp->getComponentID() == "help")  comp->setBounds (content.withTrimmedTop (28).withHeight (32));
+        }
+
+    auto body = content.withTrimmedTop (76);
+
+    // 1. Interface audio : formulaire libellé / contrôle
+    {
+        auto a = body;
+        auto row = [&a] (juce::Label* cap, juce::Component& ctl, int ctlW = 420)
+        {
+            auto line = a.removeFromTop (30);
+            cap->setBounds (line.removeFromLeft (150).withTrimmedTop (6));
+            ctl.setBounds (line.removeFromLeft (ctlW));
+            a.removeFromTop (8);
+            return line;
+        };
+        auto line = row (typeCaption, typeBox, 220);
+        line.removeFromLeft (12);
+        findTascamButton.setBounds (line.removeFromLeft (190));
+        row (outCaption, outBox);
+        if (inBox.isVisible() || ! inCaption->isVisible())
+            row (inCaption, inBox);
+        a.removeFromTop (6);
+        row (rateCaption, rateBox, 220);
+        line = row (bufferCaption, bufferBox, 220);
+        line.removeFromLeft (12);
+        asioPanelButton.setBounds (line.removeFromLeft (170));
+        bufferNote.setBounds (a.removeFromTop (40).withTrimmedLeft (150));
+        a.removeFromTop (8);
+        audioStatus.setBounds (a.removeFromTop (40).withTrimmedLeft (150));
+    }
+
+    // 2. Entrées / sorties Windows
+    ioViewport.setBounds (body.withWidth (juce::jmin (body.getWidth(), 620)));
+    ioPanel.setSize (ioViewport.getWidth() - ioViewport.getScrollBarThickness(), ioPanel.getIdealHeight());
+
+    // 3. MIDI
+    {
+        auto m = body;
+        midiInputsTitle->setBounds (m.removeFromTop (20));
+        for (auto* t : midiInputToggles)
+            t->setBounds (m.removeFromTop (26).withWidth (420));
+        if (midiInputToggles.isEmpty())
+            m.removeFromTop (26);
+        m.removeFromTop (16);
+        mappingTitle->setBounds (m.removeFromTop (20));
+        midiActivity.setBounds (m.removeFromTop (22));
+        auto bottom = m.removeFromBottom (30);
+        deleteMapping.setBounds (bottom.removeFromRight (160));
+        bottom.removeFromRight (8);
+        modeBox.setBounds (bottom.removeFromRight (300));
+        m.removeFromBottom (8);
+        mappingList.setBounds (m);
+    }
+
+    // 4. Plugins VST3
+    {
+        auto p = body;
+        pluginCount.setBounds (p.removeFromTop (24));
+        p.removeFromTop (6);
+        foldersCaption.setBounds (p.removeFromTop (22));
+        foldersEditor.setBounds (p.removeFromTop (70).withWidth (juce::jmin (p.getWidth(), 760)));
+        p.removeFromTop (8);
+        auto line = p.removeFromTop (30);
+        scanButton.setBounds (line.removeFromLeft (200));
+        line.removeFromLeft (8);
+        addFolderButton.setBounds (line.removeFromLeft (190));
+        line.removeFromLeft (8);
+        addFileButton.setBounds (line.removeFromLeft (210));
+        p.removeFromTop (14);
+        pluginListText.setBounds (p.withWidth (juce::jmin (p.getWidth(), 760)));
+    }
+
+    // 5. Session
+    {
+        auto s = body;
+        configCaption.setBounds (s.removeFromTop (20));
+        auto block = s.removeFromTop (230);
+        const int buttonW = juce::jmin (180, block.getWidth() / 3);
+        configList.setBounds (block.withWidth (juce::jmin (block.getWidth() - buttonW - 10, 560)));
+        auto buttons = configList.getBounds().withX (configList.getRight() + 10).withWidth (buttonW);
+        for (auto* b : { &configLoadButton, &configOverwriteButton, &configNewButton, &configRenameButton, &configDeleteButton })
+        {
+            b->setBounds (buttons.removeFromTop (30));
+            buttons.removeFromTop (6);
+        }
+        s.removeFromTop (10);
+        auto line = s.removeFromTop (30);
+        saveButton.setBounds (line.removeFromLeft (150));
+        line.removeFromLeft (8);
+        loadButton.setBounds (line.removeFromLeft (150));
+        line.removeFromLeft (8);
+        revealButton.setBounds (line.removeFromLeft (170));
+        s.removeFromTop (6);
+        sessionInfo.setBounds (s.removeFromTop (22).withWidth (juce::jmin (s.getWidth(), 900)));
+        s.removeFromTop (18);
+        trayMinToggle.setBounds (s.removeFromTop (28).withWidth (760));
+        trayCloseToggle.setBounds (s.removeFromTop (28).withWidth (760));
+        autoStartToggle.setBounds (s.removeFromTop (28).withWidth (760));
+        s.removeFromTop (16);
+        alignToggle.setBounds (s.removeFromTop (28).withWidth (860));
+        auto line2 = s.removeFromTop (30);
+        alignButton.setBounds (line2.removeFromLeft (190).reduced (0, 2));
+        line2.removeFromLeft (10);
+        if (vaioRenameButton.isVisible())
+        {
+            vaioRenameButton.setBounds (line2.removeFromLeft (260).reduced (0, 2));
+            line2.removeFromLeft (10);
+        }
+        alignInfo.setBounds (line2.withWidth (juce::jmin (line2.getWidth(), 900)));
+    }
+
+    // 6. Affichage
+    {
+        auto d = body;
+        auto line = d.removeFromTop (30);
+        scaleCaption.setBounds (line.removeFromLeft (170));
+        scaleBox.setBounds (line.removeFromLeft (300).reduced (0, 2));
+        d.removeFromTop (8);
+        scaleNote.setBounds (d.removeFromTop (54).withWidth (juce::jmin (d.getWidth(), 900)));
+        d.removeFromTop (16);
+        animToggle.setBounds (d.removeFromTop (28).withWidth (juce::jmin (d.getWidth(), 900)));
+        infoViewToggle.setBounds (d.removeFromTop (28).withWidth (juce::jmin (d.getWidth(), 900)));
+    }
+
+    // 7. TASCAM
+    {
+        auto t = body;
+        profileInfo.setBounds (t.removeFromTop (160));
+        t.removeFromTop (8);
+        dspNote.setBounds (t.removeFromTop (56));
+        t.removeFromTop (8);
+        auto line = t.removeFromTop (30);
+        diagButton.setBounds (line.removeFromLeft (200));
+        line.removeFromLeft (8);
+        asioPanelButton2.setBounds (line.removeFromLeft (170));
+    }
+}
+
+void SettingsView::refreshPlugins()
+{
+    auto types = core.getPluginHost().list.getTypes();
+    std::sort (types.begin(), types.end(), [] (const auto& a, const auto& b)
+               { return a.manufacturerName.compareIgnoreCase (b.manufacturerName) < 0
+                        || (a.manufacturerName == b.manufacturerName && a.name.compareIgnoreCase (b.name) < 0); });
+    pluginCount.setText (types.isEmpty() ? fr ("Aucun plugin VST3 connu pour l'instant : lancez une recherche.")
+                                         : juce::String (types.size()) + fr (" plugin(s) VST3 connu(s)"), juce::dontSendNotification);
+    juce::StringArray lines;
+    for (auto& t : types)
+        lines.add (t.manufacturerName + juce::String (juce::CharPointer_UTF8 ("  \xc2\xb7  ")) + t.name);
+    pluginListText.setText (lines.joinIntoString ("\n"), false);
+    foldersEditor.setText (core.getPluginHost().getSearchFolders().joinIntoString ("\n"), false);
+}
+
+//==============================================================================
+int SettingsView::getNumRows() { return mappings.size(); }
+
+void SettingsView::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected)
+{
+    if (! juce::isPositiveAndBelow (row, mappings.size()))
+        return;
+
+    const auto& m = mappings.getReference (row);
+    g.fillAll (selected ? Colours::accent.withAlpha (0.3f) : (row % 2 ? Colours::panel : Colours::panel.darker (0.15f)));
+
+    auto* p = core.params.find (m.paramId);
+    g.setColour (Colours::text);
+    g.setFont (juce::FontOptions (13.0f));
+    g.drawText (MidiMapper::describe (m), 10, 0, width / 2 - 14, height, juce::Justification::centredLeft);
+    g.setColour (Colours::textDim);
+    g.drawText (fr ("→"), width / 2 - 14, 0, 20, height, juce::Justification::centred);
+    g.setColour (Colours::text);
+    g.drawText (p != nullptr ? p->name + "  (" + p->getDisplayText() + ")" : m.paramId,
+                width / 2 + 10, 0, width / 2 - 16, height, juce::Justification::centredLeft);
+}
+
+void SettingsView::selectedRowsChanged (int row)
+{
+    const bool valid = juce::isPositiveAndBelow (row, mappings.size());
+    modeBox.setEnabled (valid);
+    deleteMapping.setEnabled (valid);
+    if (valid)
+        modeBox.setSelectedId ((int) mappings[row].mode + 1, juce::dontSendNotification);
+}
+
+void SettingsView::refreshMappings()
+{
+    mappings = core.midi.getMappings();
+    mappingList.updateContent();
+    mappingList.repaint();
+    selectedRowsChanged (mappingList.getSelectedRow());
+}
+
+void SettingsView::refreshConfigs()
+{
+    const auto keep = selectedConfig();
+    configFiles = core.listConfigs();
+    shownConfigName = core.getCurrentConfigName();
+    configList.updateContent();
+    int row = configFiles.indexOf (keep);
+    if (row < 0)
+        for (int i = 0; i < configFiles.size(); ++i)
+            if (AppCore::configNameOf (configFiles[i]) == shownConfigName) row = i;
+    if (row >= 0) configList.selectRow (row);
+    else          configList.deselectAllRows();
+    configList.repaint();
+    updateConfigButtons();
+}
+
+juce::File SettingsView::selectedConfig() const
+{
+    const int r = configList.getSelectedRow();
+    return juce::isPositiveAndBelow (r, configFiles.size()) ? configFiles[r] : juce::File();
+}
+
+void SettingsView::updateConfigButtons()
+{
+    const bool sel = selectedConfig().existsAsFile();
+    for (auto* b : { &configLoadButton, &configOverwriteButton, &configRenameButton, &configDeleteButton })
+        b->setEnabled (sel);
+}
+
+void SettingsView::ConfigListModel::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected)
+{
+    if (! juce::isPositiveAndBelow (row, owner.configFiles.size()))
+        return;
+    const auto& f = owner.configFiles.getReference (row);
+    const auto name = AppCore::configNameOf (f);
+    const bool current = name == owner.shownConfigName;
+    g.fillAll (selected ? Colours::accent.withAlpha (0.25f) : (row % 2 ? Colours::panel : Colours::panel.darker (0.12f)));
+    if (current)
+    {
+        g.setColour (Colours::lcd);
+        g.fillRect (0, 0, 3, h);
+    }
+    g.setColour (Colours::text);
+    g.setFont (juce::FontOptions (13.5f, current ? juce::Font::bold : juce::Font::plain));
+    g.drawText (name, 14, 0, w - 200, h, juce::Justification::centredLeft, true);
+    g.setColour (Colours::textDim);
+    g.setFont (juce::FontOptions (11.5f));
+    g.drawText ((current ? fr ("en cours  ·  ") : juce::String()) + f.getLastModificationTime().formatted ("%d/%m/%Y %H:%M"),
+                w - 190, 0, 180, h, juce::Justification::centredRight);
+}
+
+void SettingsView::ConfigListModel::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
+{
+    if (juce::isPositiveAndBelow (row, owner.configFiles.size()))
+        Configs::load (owner.core, owner.configFiles[row]);
+}
+
+void SettingsView::refreshScaleBox()
+{
+    shownScaleChoice = UiPrefs::getScaleChoice();
+    scaleBox.clear (juce::dontSendNotification);
+    // taille automatique pour cet écran (la valeur appliquée quand aucune taille n'est choisie)
+    const double autoScale = UiPrefs::getAutoScale();
+    scaleBox.addItem (fr ("Automatique (") + juce::String (juce::roundToInt (autoScale * 100.0)) + fr (" % pour cet écran)"), 1);
+    const auto& steps = UiPrefs::scaleSteps();
+    for (int i = 0; i < steps.size(); ++i)
+        scaleBox.addItem (juce::String (juce::roundToInt (steps[i] * 100.0)) + " %", i + 2);
+    int sel = 1;
+    for (int i = 0; i < steps.size(); ++i)
+        if (shownScaleChoice > 0.0 && std::abs (steps[i] - shownScaleChoice) < 0.001)
+            sel = i + 2;
+    scaleBox.setSelectedId (sel, juce::dontSendNotification);
+}
+
+void SettingsView::timerCallback()
+{
+    if (! juce::approximatelyEqual (shownScaleChoice, UiPrefs::getScaleChoice()))   // Ctrl + / Ctrl - pendant que la page est ouverte
+        refreshScaleBox();
+    if (current == session && isShowing() && (shownConfigName != core.getCurrentConfigName() || ++configPoll % 20 == 0))
+        refreshConfigs();   // enregistrée depuis la barre du haut, ou fichier ajouté dans le dossier
+
+    juce::String s = "Dernier message MIDI : " + core.midi.getLastMessageDescription();
+    if (core.midi.isLearning())
+        s = fr ("MIDI Learn actif : bougez un contrôle pour ") + core.params.get (core.midi.getLearningParamId()).name;
+    midiActivity.setText (s, juce::dontSendNotification);
+
+    // l'interface a changé (buffer changé dans le panneau du pilote, débranchement…)
+    juce::String key = core.deviceManager.getCurrentAudioDeviceType();
+    if (auto* dev = core.deviceManager.getCurrentAudioDevice())
+        key << dev->getName() << dev->getCurrentSampleRate() << "/" << dev->getCurrentBufferSizeSamples();
+    if (key != lastDeviceKey)
+    {
+        lastDeviceKey = key;
+        refreshAudio();
+        resized();
+    }
+
+    if (current == external)
+        ioPanel.updateStatus();
+    if (alignInfo.getText() != core.getWindowsAlignSummary())
+        alignInfo.setText (core.getWindowsAlignSummary(), juce::dontSendNotification);
+    if (vaioRenameButton.isVisible() != (core.getUnnamedVaioCount() > 0))
+    {
+        vaioRenameButton.setVisible (core.getUnnamedVaioCount() > 0);
+        resized();
+    }
+    mappingList.repaint();
+}
+
+} // namespace diligence

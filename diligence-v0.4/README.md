@@ -1,0 +1,172 @@
+# Diligence
+
+Console de mixage logicielle basse latence pour Windows (C++ / JUCE / ASIO), pensée pour
+remplacer à terme **Reaper + VB-Audio Matrix Coconut + le Settings Panel TASCAM US-16x08**
+dans une seule application.
+
+Cette première version pose la base :
+
+| Fonction | État |
+|---|---|
+| Ouverture de l'ASIO de la TASCAM US-16x08 (détection automatique du pilote) | ✅ |
+| 16 tranches (Mic 1-8, Line 9-16) : trim, phase, EQ 4 bandes, compresseur, pan, fader, mute, solo | ✅ |
+| Nouveau design de console (couleurs par groupe Mic / Line / Bus / Master, faders et vu-mètres à LED) | ✅ v0.3 |
+| Link stéréo par paire (1-2, 3-4…) comme sur la console TASCAM | ✅ |
+| Bus Master stéréo + fader | ✅ |
+| Matrice de routage façon VB-Matrix intégrée : 66 sources × 40 destinations, groupes repliables, gain par point réglable à la souris (-60 à +12 dB) | ✅ v0.3 |
+| 8 bus de routage stéréo nommés avec fader et mute (remplace le routage de Reaper) | ✅ v0.3 (4 avant) |
+| 8 entrées externes stéréo : son de n'importe quelle appli Windows **ou** de n'importe quel périphérique d'entrée Windows | ✅ à tester sur Windows |
+| 8 sorties externes stéréo : VB-Cable (branché automatiquement) ou n'importe quel périphérique de sortie Windows, avec compensation de dérive d'horloge | ✅ à tester sur Windows |
+| MIDI Learn générique (CC, notes, pitch bend, encodeurs relatifs) pour n'importe quel contrôleur | ✅ |
+| Vu-mètres, réduction de gain, courbe d'EQ | ✅ |
+| Session sauvegardée automatiquement (paramètres, routage, liens MIDI, réglages ASIO) | ✅ |
+| Enregistrement multipiste / lecture (rôle de Reaper) | ⏳ étape suivante |
+| Plugins VST3 par tranche | ⏳ étape suivante |
+| Retour MIDI vers le contrôleur (LED, faders motorisés) | ⏳ étape suivante |
+| Fréquence et buffer réglés dans Diligence (pastilles du haut), panneau du pilote ouvert depuis Diligence en secours | ✅ v0.3.1 |
+| Diagnostic du pilote (le DSP Mixer TASCAM est-il pilotable ?) | ✅ v0.3.1, à lancer sur Windows |
+| Design inspiré des consoles (EQ / compresseur en haut, tranches étroites, afficheurs orange), fenêtre sans barre Windows | ✅ v0.4 |
+| Page Paramètres complète, matrice en vue stéréo | ✅ v0.4 |
+| Installateur Windows (Diligence + VB-Cable automatiques) | ✅ v0.4, à tester sur Windows |
+
+![Console](docs/capture-mixeur.png)
+![Matrice](docs/capture-routage.png)
+
+---
+
+## 1. Installer
+
+**Pour utiliser Diligence** : lancez `Diligence-Setup-x.y.z.exe`. Il installe tout seul :
+
+- Diligence (exe autonome, rien d'autre à installer côté Microsoft) + raccourcis menu Démarrer / Bureau ;
+- **VB-Cable** s'il est absent (téléchargé depuis vb-audio.com et installé sans fenêtre ; un redémarrage
+  est demandé ensuite, c'est normal pour un pilote audio) **[HYPOTHÈSE : options silencieuses du setup VB-Audio]** ;
+- il vérifie la présence du pilote ASIO TASCAM et propose la page de téléchargement s'il manque
+  (le pilote TASCAM ne peut pas être redistribué).
+
+Windows 10 version 2004 ou plus récent, 64 bits.
+
+### Fabriquer l'installateur (une seule commande)
+
+Double-cliquez sur **`installer\Construire-installateur.bat`**. Le script :
+
+1. installe ce qui manque via `winget` : Build Tools Visual Studio 2022 (C++), CMake, Git, Inno Setup ;
+2. télécharge le **SDK ASIO** de Steinberg après vous avoir demandé d'accepter sa licence
+   (il ne sert qu'à la compilation et n'est pas inclus dans l'installateur) ;
+   **[HYPOTHÈSE]** si le téléchargement automatique échoue, déposez le zip du SDK dans `installer\deps` et relancez ;
+3. compile Diligence en Release avec ASIO, lance les tests (`TOUS LES TESTS PASSENT`) ;
+4. produit **`dist\Diligence-Setup-0.4.0.exe`**.
+
+La première fois compte 10 à 30 minutes (installation des outils + téléchargement de JUCE), ensuite 2 à 3 minutes.
+
+### Compiler à la main (développement)
+
+Dans *« x64 Native Tools Command Prompt for VS 2022 »* :
+
+```bat
+cmake -B build -G "Visual Studio 17 2022" -A x64 -DASIO_SDK_DIR=C:/dev/asiosdk
+cmake --build build --config Release
+```
+
+`build\Diligence_artefacts\Release\Diligence.exe` est l'application,
+`build\DiligenceTests_artefacts\Release\DiligenceTests.exe` les tests.
+
+---
+
+## Prise en main (v0.4)
+
+- **Trois pages** en haut : **CONSOLE** (les voies, comme la console TASCAM), **MATRICE** (qui va où,
+  comme VB-Matrix) et **PARAMÈTRES** (interface audio, entrées / sorties Windows, MIDI, session, TASCAM).
+  Une ligne d'aide sous les onglets rappelle ce que fait chaque page.
+- La fenêtre n'a pas de barre Windows : on la **déplace** en tirant la barre du haut, **double-clic**
+  pour l'agrandir, boutons `—  □  ✕` en haut à droite.
+- **Console** : clic sur le nom d'une voie → son égaliseur et son compresseur s'affichent en haut.
+  Clic droit sur n'importe quel bouton, potard ou fader → **MIDI Learn**. Double-clic → valeur par défaut.
+- **Matrice** : vue **STÉRÉO** par défaut (une ligne par source stéréo, une colonne par paire de sorties :
+  un clic patche L et R d'un coup) ; **MONO** pour les routages canal par canal. Clic = connecter,
+  glisser sur un point = gain, clic droit = gains prédéfinis ou effacer toute la ligne / colonne.
+
+## 2. Tester
+
+### Tests automatiques (sans interface audio)
+
+```bat
+build\DiligenceTests_artefacts\Release\DiligenceTests.exe
+```
+
+Doit afficher `TOUS LES TESTS PASSENT`. Ils vérifient l'EQ (réponse en fréquence),
+le compresseur (courbe et temps), la matrice, le MIDI Learn et le moteur complet
+(pan, mute/solo, phase, link, routage direct, master) sur le profil US-16x08.
+
+### Tests avec la TASCAM
+
+1. **Avant** : dans le *Settings Panel* TASCAM, désactivez le DSP Mixer (ou mettez tout à plat)
+   pour ne pas traiter le son deux fois, et notez votre taille de buffer.
+2. Lancez Diligence. En haut, la case INTERFACE doit afficher `ASIO  US-16x08…` avec un point vert,
+   et FRÉQUENCE / BUFFER / LATENCE des valeurs. Sinon, choisissez le pilote dans
+   **PARAMÈTRES → Interface audio** et dites-moi le nom exact affiché (hypothèse à confirmer).
+3. **Signal** : parlez dans Mic 1 → le vu-mètre de la tranche bouge, puis le Master,
+   et vous l'entendez sur Out 1-2 / casque.
+4. **Traitement** : cliquez sur le nom de la voie, activez `EQ` et `COMP`,
+   jouez avec les potards du panneau du haut. La courbe d'EQ et la réduction de gain suivent.
+5. **Matrice** : page **MATRICE**, dépliez *Entrées directes* (clic sur l'en-tête du groupe),
+   cliquez `In 3 (direct)` × `Out 5` → l'entrée 3 sort brute sur la sortie 5, indépendamment
+   du Master. Cliquez sur le point et glissez vers le bas : le gain baisse (affiché dans le
+   point). Double-clic = 0 dB, clic simple = déconnecter, clic droit = gains prédéfinis.
+6. **MIDI (Oxygen 49)** : clic droit sur le fader de Mic 1 → *MIDI Learn* → bougez un fader
+   de l'Oxygen. Le lien apparaît dans **PARAMÈTRES → Contrôleurs MIDI**. Pour un bouton, faites pareil
+   sur `M` ou `S`.
+7. **Latence** : cliquez sur la pastille **BUFFER** en haut (ou **PARAMÈTRES → Interface audio**) et
+   baissez à 64 voire 32 échantillons ; vérifiez qu'il n'y a pas de craquements (CPU affiché
+   en haut). Si la liste ne propose qu'une taille, le pilote l'impose : *Panneau du pilote*
+   l'ouvre depuis Diligence, qui suit le changement tout seul. Dites-moi lequel des deux cas
+   vous avez.
+   Puis **PARAMÈTRES → TASCAM US-16x08 → Diagnostic du pilote** et collez-moi le rapport : il dit si Diligence pourra
+   piloter le DSP Mixer interne de la TASCAM (voir `docs/TASCAM-US16x08.md`, section 6).
+8. **Bus** : renommez un bus (double-clic sur son nom dans la console), routez `Mic 1 (tranche)`
+   vers ses colonnes `→ Bus L/R`, puis la ligne du bus vers `Out 3-4`.
+9. **Applis** : lancez une vidéo dans le navigateur, page **MATRICE**, panneau *Entrées
+   externes* à droite, *Actualiser* puis choisissez le navigateur dans `IN 1`. Les lignes
+   `IN 1` prennent son nom ; routez-les vers `Out 1-2`. À vérifier : si vous entendez l'appli
+   en double (sortie Windows + Diligence), dites-le-moi.
+10. **Périphérique d'entrée** : dans `IN 2`, choisissez un micro USB ou l'entrée de la carte
+    son intégrée (section *Périphériques d'entrée*). Il apparaît comme une ligne de la matrice.
+11. **VB-Cable** : `OUT 1` doit afficher *CABLE Input…* et *Actif* en vert (branché tout seul au
+    premier lancement). Routez un bus vers ses colonnes, puis dans Discord/OBS choisissez le
+    micro *CABLE Output*. `OUT 2` à `OUT 8` acceptent n'importe quelle sortie Windows
+    (haut-parleurs du PC, HDMI…).
+12. Fermez puis rouvrez : tout doit revenir tel quel
+   (`%APPDATA%\Diligence\session.json`).
+
+Si quelque chose ne marche pas, envoyez-moi une capture de la barre du bas et de l'onglet
+**PARAMÈTRES → Interface audio**.
+
+---
+
+## 3. Organisation du code
+
+```
+Source/
+  Main.cpp                  application, fenêtre, sauvegarde auto
+  Core/Parameter.h          paramètres atomiques (UI / MIDI / audio sans verrou)
+  Core/AppCore.*            possède moteur, matrice, MIDI, périphérique, session
+  Devices/DeviceProfile.h   description d'une interface (entrées, sorties, notes)
+  Devices/TascamUS16x08.cpp profil TASCAM US-16x08
+  Devices/DriverProbe.*     diagnostic du pilote (fichiers, fonctions exportées des DLL)
+  Dsp/Biquad.h              filtres RBJ (EQ)
+  Dsp/Compressor.h          compresseur
+  Dsp/ChannelStrip.*        tranche : trim → phase → EQ → comp → mute → fader
+  Routing/RoutingMatrix.h   matrice sources × sorties (gains atomiques)
+  Audio/AudioEngine.*       callback ASIO temps réel (aucune allocation, aucun verrou)
+  Midi/MidiMapper.*         MIDI Learn générique
+  Bridge/ClockBridge.h      pont entre deux horloges audio (FIFO + rééchantillonnage adaptatif)
+  Bridge/AppCaptureWin.cpp  capture du son d'une appli Windows (WASAPI process loopback)
+  Bridge/ExternalDevice.*   n'importe quel périphérique Windows en entrée ou sortie (WASAPI partagé)
+  UI/                       console, matrice façon VB-Matrix, réglages (thème dans UI/Controls.*)
+Tests/DspTests.cpp          tests automatiques
+docs/TASCAM-US16x08.md      ce qui est reproduit du logiciel TASCAM, et ce qui ne l'est pas
+```
+
+Pour ajouter une autre interface plus tard : un nouveau fichier dans `Source/Devices/`.
+Pour le contrôleur DIY : rien à coder tant qu'il envoie du MIDI USB standard
+(CC absolus pour les faders, CC relatifs pour les encodeurs, notes pour les boutons).
