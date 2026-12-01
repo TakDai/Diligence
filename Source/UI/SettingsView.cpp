@@ -571,7 +571,7 @@ void SettingsView::refreshAudio()
 
     const int bs = dev->getCurrentBufferSizeSamples();
     const double ms = 1000.0 * (dev->getInputLatencyInSamples() + dev->getOutputLatencyInSamples() + bs) / sr;
-    audioStatus.setText ((core.isProfileDeviceActive() ? fr ("TASCAM active.  ") : fr ("Interface active.  "))
+    audioStatus.setText ((fr ("Interface active : ") + core.profile.displayName + ".  ")
                          + juce::String (dev->getActiveInputChannels().countNumberOfSetBits()) + fr (" entrées, ")
                          + juce::String (dev->getActiveOutputChannels().countNumberOfSetBits()) + fr (" sorties.  Latence aller-retour ≈ ")
                          + juce::String (ms, 1) + " ms.",

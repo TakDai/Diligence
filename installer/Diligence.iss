@@ -7,9 +7,9 @@
 ; Ce que fait l'installateur, sans étape manuelle :
 ;   1. installe Diligence (exe autonome, runtime C++ inclus) + raccourcis ;
 ;   2. si VB-Cable est absent, le télécharge depuis vb-audio.com et l'installe
-;      en silencieux (case cochée par défaut) ;
+;      en silencieux (option, décochée par défaut) ;
 ;   3. installe le plugin OBS « Diligence » si OBS Studio est présent (une source audio par bus) ;
-;   4. vérifie que le pilote ASIO TASCAM est présent, sinon donne le lien.
+;   4. aucune interface audio imposée : Diligence s'adapte à celle que vous choisissez.
 ;
 ; VB-Cable : www.vb-cable.com — VB-CABLE est un donationware, toutes les participations sont bienvenues.
 ; ------------------------------------------------------------------------------
@@ -57,7 +57,7 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"
-Name: "vbcable"; Description: "Installer VB-Cable (micro virtuel pour Discord, donationware de www.vb-cable.com, téléchargé depuis vb-audio.com)"; GroupDescription: "Composants :"; Check: not IsVBCableInstalled
+Name: "vbcable"; Description: "Installer VB-Cable (micro virtuel pour Discord, donationware de www.vb-cable.com, téléchargé depuis vb-audio.com)"; GroupDescription: "Composants optionnels (décochés par défaut) :"; Flags: unchecked; Check: not IsVBCableInstalled
 
 [Files]
 Source: "{#BuildDir}\Diligence.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -190,16 +190,9 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
-var
-  Code: Integer;
 begin
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('vbcable') then
     InstallVBCable;
-  if (CurStep = ssDone) and not IsTascamAsioInstalled then
-    if MsgBox('Le pilote ASIO de la TASCAM US-16x08 n''a pas été trouvé.' + #13#10 +
-              'Il est nécessaire pour la latence la plus basse. Ouvrir la page de téléchargement TASCAM ?',
-              mbConfirmation, MB_YESNO) = IDYES then
-      ShellExecAsOriginalUser('open', '{#TascamPage}', '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 function NeedRestart: Boolean;

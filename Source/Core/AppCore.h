@@ -289,7 +289,11 @@ public:
     /** Cherche et ouvre l'interface du profil (ASIO TASCAM). Vrai si elle est active ensuite. */
     bool connectProfileDevice() { selectProfileDeviceIfAvailable(); return isProfileDeviceActive(); }
 
+    /** Profil actif : celui de la TASCAM si elle est ouverte, sinon un profil générique qui reprend les noms de canaux
+        de l'interface choisie (n'importe quelle interface ASIO / WASAPI). Mis à jour à chaque changement de périphérique. */
+    DeviceProfile activeProfile;
     const DeviceProfile& profile;
+    void adaptProfileToDevice();
     ParameterStore params;
     RoutingMatrix matrix;
     AudioEngine engine;

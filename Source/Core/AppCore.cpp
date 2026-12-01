@@ -10,7 +10,8 @@ namespace diligence
 {
 
 AppCore::AppCore()
-    : profile (getTascamUS16x08Profile()),
+    : activeProfile (getTascamUS16x08Profile()),
+      profile (activeProfile),
       engine (params, matrix, profile),
       midi (params)
 {
@@ -392,8 +393,10 @@ void AppCore::startupAudioDevice()
     if (err.isNotEmpty())
         juce::Logger::writeToLog ("Audio init: " + err);
 
-    if (pendingDeviceState == nullptr || ! isProfileDeviceActive())
+    // Une interface déjà choisie par l'utilisateur est respectée ; la TASCAM n'est cherchée que sans réglage enregistré.
+    if (pendingDeviceState == nullptr || deviceManager.getCurrentAudioDevice() == nullptr)
         selectProfileDeviceIfAvailable();
+    adaptProfileToDevice();
 
     pendingDeviceState.reset();
 
@@ -805,14 +808,8 @@ void AppCore::reconfigureBridges()
     syncMatrixClock (juce::roundToInt (bridgedRate));
     alignWindowsAudio();   // avant d'ouvrir les périphériques Windows : ils s'ouvrent alors sans conversion
 
-    // Premier lancement : VB-Cable est branché automatiquement sur la sortie externe 1.
-    if (! externalConfigLoaded)
-    {
-        externalConfigLoaded = true;
-        const auto cable = ExternalDevice::findDevice (deviceManager, false, "CABLE Input");
-        if (cable.isNotEmpty() && extOuts[0].deviceName.isEmpty())
-            extOuts[0].deviceName = cable;
-    }
+    // Rien n'est branché d'office (ni VB-Cable ni autre) : l'utilisateur choisit ses entrées / sorties Windows.
+    externalConfigLoaded = true;
 
     // Les 16 entrées / sorties Windows s'ouvrent une par une, chacune dans son propre tour de boucle :
     // entre deux ouvertures (≈ 0,1 s chacune) l'interface se redessine et répond, au lieu de figer 2-3 s.
@@ -1684,7 +1681,7 @@ void AppCore::selectProfileDeviceIfAvailable()
         type->scanForDevices();
         for (auto& name : type->getDeviceNames())
         {
-            if (! profile.matchesDeviceName (name))
+            if (! getTascamUS16x08Profile().matchesDeviceName (name))
                 continue;
 
             deviceManager.setCurrentAudioDeviceType ("ASIO", true);
@@ -1804,8 +1801,44 @@ void AppCore::logExtState (const juce::String& what, const juce::String& target,
     }
 }
 
+void AppCore::adaptProfileToDevice()
+{
+    auto* dev = deviceManager.getCurrentAudioDevice();
+    if (dev == nullptr)
+        return;
+
+    const auto& tascam = getTascamUS16x08Profile();
+    if (tascam.matchesDeviceName (dev->getName()))
+    {
+        if (activeProfile.id != tascam.id)
+            activeProfile = tascam;
+        return;
+    }
+
+    const auto key = "generic:" + dev->getName();
+    if (activeProfile.id == key)
+        return;
+
+    const auto ins = dev->getInputChannelNames();
+    const auto outs = dev->getOutputChannelNames();
+    auto p = makeGenericProfile (engine.getNumChannels(), 16);
+    for (int i = 0; i < p.inputs.size() && i < ins.size(); ++i)
+        if (ins[i].isNotEmpty())
+            p.inputs.getReference (i).name = ins[i];
+    for (int i = 0; i < p.outputs.size() && i < outs.size(); ++i)
+        if (outs[i].isNotEmpty())
+            p.outputs.getReference (i).name = outs[i];
+    p.id = key;
+    p.displayName = dev->getName();
+    p.asioNameHints = { dev->getName() };
+    activeProfile = p;
+    juce::Logger::writeToLog (fr ("Interface « ") + dev->getName() + fr (" » : profil générique (")
+                              + juce::String (ins.size()) + fr (" entrées, ") + juce::String (outs.size()) + " sorties)");
+}
+
 void AppCore::changeListenerCallback (juce::ChangeBroadcaster*)
 {
+    adaptProfileToDevice();
     if (auto* dev = deviceManager.getCurrentAudioDevice())
     {
         const auto line = "Audio : " + deviceManager.getCurrentAudioDeviceType() + " / " + dev->getName() + ", "
