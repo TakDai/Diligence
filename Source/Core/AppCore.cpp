@@ -1811,7 +1811,11 @@ void AppCore::adaptProfileToDevice()
     if (tascam.matchesDeviceName (dev->getName()))
     {
         if (activeProfile.id != tascam.id)
+        {
             activeProfile = tascam;
+            for (int i = 0; i < engine.getNumChannels(); ++i)
+                setStripHidden (i, false);
+        }
         return;
     }
 
@@ -1832,6 +1836,10 @@ void AppCore::adaptProfileToDevice()
     p.displayName = dev->getName();
     p.asioNameHints = { dev->getName() };
     activeProfile = p;
+    // La console n'affiche que les voies que l'interface possède vraiment (les autres sont masquées, réaffichables dans le mixeur).
+    if (ins.size() > 0)
+        for (int i = 0; i < engine.getNumChannels(); ++i)
+            setStripHidden (i, i >= ins.size());
     juce::Logger::writeToLog (fr ("Interface « ") + dev->getName() + fr (" » : profil générique (")
                               + juce::String (ins.size()) + fr (" entrées, ") + juce::String (outs.size()) + " sorties)");
 }
