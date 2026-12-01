@@ -1,4 +1,4 @@
-﻿; ------------------------------------------------------------------------------
+; ------------------------------------------------------------------------------
 ; Installateur Windows de Diligence (Inno Setup 6.1 ou plus récent)
 ;
 ; Normalement on ne le lance pas à la main : installer\Construire-installateur.bat
@@ -39,6 +39,8 @@ DisableProgramGroupPage=yes
 OutputDir=..\dist
 OutputBaseFilename=Diligence-Setup-{#AppVersion}
 SetupIconFile=diligence.ico
+WizardImageFile=wizard.bmp
+WizardSmallImageFile=wizard-small.bmp
 UninstallDisplayIcon={app}\Diligence.exe
 Compression=lzma2/max
 SolidCompression=yes
