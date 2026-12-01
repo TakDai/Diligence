@@ -669,6 +669,21 @@ void GroupCard::addSourceMenu()
     m.addSubMenu (fr ("Micros virtuels (VB-Matrix Out, CABLE Output…)"), virtMenu, ! virtualIns.isEmpty());
     m.addSubMenu (fr ("Autres périphériques d'entrée Windows"), devMenu, ! otherIns.isEmpty());
 
+    // Ableton / DAW via le pilote ASIO « VB-Audio Matrix VASIO » : VASIO n.IN 1-2 → VAIO v.OUT 1-2 → entrée « VBMatrix Out v »
+    if (core.isVbFixed())
+    {
+        juce::PopupMenu vasio;
+        for (auto* slot : { "VASIO8", "VASIO32", "VASIO64A", "VASIO128" })
+        {
+            juce::PopupMenu perOut;
+            for (int v = 0; v < AppCore::numVb; ++v)
+                perOut.addItem (8100 + (int) (slot[5] == '8' ? 0 : slot[5] == '3' ? 1 : slot[5] == '6' ? 2 : 3) * 16 + v,
+                                core.vbInLabel (v));
+            vasio.addSubMenu (juce::String ("Ableton : ") + slot + fr (" → via…"), perOut);
+        }
+        m.addSubMenu (fr ("Ableton / DAW (pilote ASIO VB-Audio Matrix VASIO)"), vasio);
+    }
+
     m.addSectionHeader (fr ("AVANCÉ"));
     m.addSubMenu (fr ("Entrées brutes de l'interface (sans traitement)"), raw);
     m.addItem (7000, fr ("Le MASTER (mix de la console)"), true, core.matrix.isConnected (e.sourceForMaster (0), destL()));
@@ -810,6 +825,18 @@ void GroupCard::addSourceMenu()
         {
             if (const int a = captureNew (AppCore::ExtInKind::Device, otherIns[r - 6000]); a >= 0)
                 connectSource (en.sourceForExtIn (a, 0), en.sourceForExtIn (a, 1));
+        }
+        else if (r >= 8100 && r < 8100 + 64)
+        {
+            static const char* const vasioSlots[] = { "VASIO8", "VASIO32", "VASIO64A", "VASIO128" };
+            const int v = (r - 8100) % 16, k = (r - 8100) / 16;
+            if (v < AppCore::numVb && k < 4)
+            {
+                core.setMatrixSlotOnline (vasioSlots[k], true);
+                core.setMatrixSlotOnline ("VAIO" + juce::String (v + 1), true);
+                core.setMatrixPoints (vasioSlots[k], 1, "VAIO" + juce::String (v + 1), 1, 2, true);
+                connectSource (en.sourceForExtIn (v, 0), en.sourceForExtIn (v, 1));
+            }
         }
         else if (r >= 7800 && r < 7800 + AppCore::numVb)
         {

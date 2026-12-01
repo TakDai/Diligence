@@ -32,7 +32,7 @@ public:
     static constexpr int sessionSectionIndex = 4;   // Session (configurations)
 
 private:
-    enum Section { audio = 0, external, midiSection, plugins, session, display, tascam, numSections };
+    enum Section { audio = 0, external, midiSection, plugins, session, display, vbmatrix, tascam, numSections };
     NavIndicator navIndicator { *this, true };
 
     // ListBoxModel (liens MIDI)
@@ -126,6 +126,53 @@ private:
     juce::ToggleButton autoStartToggle { fr ("Démarrer avec Windows (directement dans la zone de notification)") };
     juce::Label sessionInfo;
     std::unique_ptr<juce::FileChooser> chooser;
+
+    // 7. VB-Matrix : un interrupteur par slot (VAIO, VASIO, VBAN…)
+    struct MatrixSlotsPanel : public juce::Component
+    {
+        explicit MatrixSlotsPanel (AppCore& c) : core (c) {}
+        void rebuild()
+        {
+            toggles.clear();
+            for (auto& sl : core.getMatrixModel().getSlots())
+            {
+                auto* t = toggles.add (new juce::ToggleButton (sl.suid + (sl.label.isNotEmpty() && sl.label != sl.suid ? "  (" + sl.label + ")" : juce::String())));
+                const auto suid = sl.suid;
+                t->setToggleState (sl.online, juce::dontSendNotification);
+                t->onClick = [this, t, suid] { core.setMatrixSlotOnline (suid, t->getToggleState()); };
+                addAndMakeVisible (t);
+                ids.add (suid);
+            }
+            resized();
+        }
+        void sync()
+        {
+            if (toggles.size() != (int) core.getMatrixModel().getSlots().size()) { ids.clear(); rebuild(); return; }
+            for (int i = 0; i < toggles.size(); ++i)
+                if (auto* sl = core.getMatrixModel().findSlot (ids[i]))
+                    if (sl->online != toggles[i]->getToggleState() && ! toggles[i]->isMouseButtonDown())
+                        toggles[i]->setToggleState (sl->online, juce::dontSendNotification);
+        }
+        int heightFor (int w) const
+        {
+            const int cols = juce::jmax (1, w / 300);
+            return ((toggles.size() + cols - 1) / cols) * 28 + 8;
+        }
+        void resized() override
+        {
+            const int cols = juce::jmax (1, getWidth() / 300), cw = getWidth() / cols;
+            for (int i = 0; i < toggles.size(); ++i)
+                toggles[i]->setBounds ((i % cols) * cw, (i / cols) * 28, cw - 6, 26);
+        }
+        AppCore& core;
+        juce::OwnedArray<juce::ToggleButton> toggles;
+        juce::StringArray ids;
+    };
+    MatrixSlotsPanel matrixPanel { core };
+    juce::Viewport matrixViewport;
+    juce::ToggleButton matrixAutoToggle { fr ("Lancer VB-Matrix automatiquement avec Diligence (caché)") };
+    juce::TextButton matrixRestartButton { fr ("Relancer / renvoyer le patch") };
+    juce::Label matrixStatus;
 
     // 6. Affichage
     juce::Label scaleCaption, scaleNote;

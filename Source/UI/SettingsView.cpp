@@ -1,13 +1,14 @@
 #include "SettingsView.h"
 #include "Tray.h"
 #include "Configs.h"
+#include "../Bridge/MatrixEngine.h"
 
 namespace diligence
 {
 
 namespace
 {
-    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "TASCAM US-16x08" };
+    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "VB-Matrix / VASIO", "TASCAM US-16x08" };
     const char* sectionTitles[] = {
         "INTERFACE AUDIO",
         "ENTRÉES / SORTIES WINDOWS",
@@ -15,6 +16,7 @@ namespace
         "PLUGINS VST3",
         "SESSION",
         "AFFICHAGE",
+        "VB-MATRIX / VASIO / VBAN",
         "TASCAM US-16x08",
     };
     const char* sectionHelp[] = {
@@ -31,6 +33,8 @@ namespace
         "Rappel rapide : pastille CONFIG en haut. L'interface audio et les réglages de ce PC ne changent pas au chargement.",
         "La taille de l'interface, les animations et l'aide au survol. Ces réglages sont propres à ce PC "
         "(ils ne changent pas avec la session).",
+        "Active ou coupe chaque entrée/sortie de VB-Matrix (VAIO, VASIO pour Ableton, VBAN…). Un slot hors ligne ne passe aucun son. "
+        "Pour Ableton : choisissez « VB-Audio Matrix VASIO8 » comme pilote ASIO, activez VASIO8, puis patchez-le dans la grille ou les groupes.",
         "Profil de l'interface et état du DSP interne de la TASCAM.",
     };
 }
@@ -446,6 +450,19 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     refreshMappings();
     refreshAudio();
     navIndicator.setButtons ([this] { juce::Array<juce::Button*> a; for (auto* b : navButtons) a.add (b); return a; }());
+    // ---- VB-Matrix / VASIO ----
+    add (matrixAutoToggle, vbmatrix);
+    matrixAutoToggle.setToggleState (core.isMatrixAutoEnabled(), juce::dontSendNotification);
+    matrixAutoToggle.onClick = [this] { core.setMatrixAutoEnabled (matrixAutoToggle.getToggleState()); };
+    add (matrixRestartButton, vbmatrix);
+    matrixRestartButton.onClick = [this] { juce::Logger::writeToLog ("VB-Matrix : relance demandée"); MatrixEngine::start (true); MatrixEngine::sendPatch(); };
+    add (matrixStatus, vbmatrix);
+    matrixStatus.setFont (juce::FontOptions (13.0f));
+    add (matrixViewport, vbmatrix);
+    matrixViewport.setViewedComponent (&matrixPanel, false);
+    matrixViewport.setScrollBarsShown (true, false);
+    matrixPanel.rebuild();
+
     showSection (audio);
     startTimerHz (10);
 }
@@ -777,7 +794,20 @@ void SettingsView::resized()
         infoViewToggle.setBounds (d.removeFromTop (28).withWidth (juce::jmin (d.getWidth(), 900)));
     }
 
-    // 7. TASCAM
+    // 7. VB-Matrix / VASIO
+    {
+        auto m = body;
+        matrixAutoToggle.setBounds (m.removeFromTop (28).withWidth (860));
+        auto line = m.removeFromTop (30);
+        matrixRestartButton.setBounds (line.removeFromLeft (260).reduced (0, 2));
+        line.removeFromLeft (10);
+        matrixStatus.setBounds (line.withWidth (juce::jmin (line.getWidth(), 700)));
+        m.removeFromTop (8);
+        matrixViewport.setBounds (m);
+        matrixPanel.setSize (juce::jmax (200, matrixViewport.getMaximumVisibleWidth()), matrixPanel.heightFor (matrixViewport.getMaximumVisibleWidth()));
+    }
+
+    // 8. TASCAM
     {
         auto t = body;
         profileInfo.setBounds (t.removeFromTop (160));
@@ -950,6 +980,13 @@ void SettingsView::timerCallback()
     {
         vaioRenameButton.setVisible (core.getUnnamedVaioCount() > 0);
         resized();
+    }
+    if (current == vbmatrix)
+    {
+        const auto d = MatrixEngine::describe();
+        if (matrixStatus.getText() != d)
+            matrixStatus.setText (d, juce::dontSendNotification);
+        matrixPanel.sync();
     }
     mappingList.repaint();
 }
