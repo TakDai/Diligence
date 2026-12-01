@@ -511,12 +511,7 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     add (vbanLocalIpLabel, vban);
     vbanLocalIpLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
     vbanLocalIpLabel.setColour (juce::Label::textColourId, Colours::on);
-    {
-        const auto ips = Vban::localIpAddresses();
-        vbanLocalIpLabel.setText (fr ("Adresse IP de ce PC (à indiquer sur l'émetteur distant) : ")
-                                  + (ips.isEmpty() ? juce::String ("127.0.0.1") : ips.joinIntoString ("  /  ")),
-                                  juce::dontSendNotification);
-    }
+    vbanLocalIpLabel.setText (fr ("Adresse IP de ce PC : détection à l'ouverture de l'onglet…"), juce::dontSendNotification);
     add (vbanHelpLabel, vban);
     vbanHelpLabel.setFont (juce::FontOptions (12.5f));
     vbanHelpLabel.setColour (juce::Label::textColourId, Colours::textDim);
@@ -607,8 +602,12 @@ void SettingsView::refreshAudio()
     if (type != nullptr)
     {
         type->scanForDevices();
-        fill (outBox, type->getDeviceNames (false), setup.outputDeviceName);
-        fill (inBox, type->getDeviceNames (true), setup.inputDeviceName);
+        auto outs = type->getDeviceNames (false);
+        auto ins  = type->getDeviceNames (true);
+        outs.removeString ("Diligence ASIO");
+        ins.removeString ("Diligence ASIO");
+        fill (outBox, outs, setup.outputDeviceName);
+        fill (inBox, ins, setup.inputDeviceName);
     }
 
     rateBox.clear (juce::dontSendNotification);
@@ -1083,7 +1082,16 @@ void SettingsView::timerCallback()
         matrixPanel.sync();
     }
     if (current == vban)
+    {
+        if (vbanLocalIpLabel.getText().contains ("…"))
+        {
+            const auto ips = Vban::localIpAddresses();
+            vbanLocalIpLabel.setText (fr ("Adresse IP de ce PC (à indiquer sur l'émetteur distant) : ")
+                                      + (ips.isEmpty() ? juce::String ("127.0.0.1") : ips.joinIntoString ("  /  ")),
+                                      juce::dontSendNotification);
+        }
         vbanPanel.updateStatus();
+    }
     if (current == tascam)
     {
         juce::String info;

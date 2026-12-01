@@ -390,6 +390,13 @@ void AppCore::startupBridge()
 void AppCore::startupAudioDevice()
 {
     Activity::Scope actAsio ("ouverture de l'interface audio (ASIO)");
+    if (pendingDeviceState != nullptr)
+    {
+        const auto savedDev = pendingDeviceState->getStringAttribute ("audioDeviceName")
+                            + pendingDeviceState->getStringAttribute ("audioOutputDeviceName");
+        if (savedDev.containsIgnoreCase ("Diligence ASIO"))
+            pendingDeviceState.reset();
+    }
     const auto err = deviceManager.initialise (profile.numInputs(), profile.numOutputs(),
                                                pendingDeviceState.get(), true);
     if (err.isNotEmpty())
@@ -1063,8 +1070,11 @@ void AppCore::applySessionVbPatch()
             vbRemovals.add (MatrixModel::pointCommand (p, false));
     }
     vbModel.replacePoints (sessionVbPoints);
+    juce::StringArray knownSuids;
     for (auto& sl : vbModel.getSlots())
-        vbModel.setOnline (sl.suid, sessionVbOnline.contains (sl.suid));
+        knownSuids.add (sl.suid);
+    for (auto& suid : knownSuids)
+        vbModel.setOnline (suid, sessionVbOnline.contains (suid));
     for (auto& suid : sessionVbOnline)
         vbModel.setOnline (suid, true);
 }
@@ -1698,10 +1708,11 @@ juce::String AppCore::shortName (const juce::String& deviceName)
 
 void AppCore::selectProfileDeviceIfAvailable()
 {
-    // Cherche une interface ASIO physique disponible (évite les pilotes virtuels : Diligence ASIO, VB-Matrix, Voicemeeter).
-    auto isVirtualAsio = [] (const juce::String& n)
+    // Cherche d'abord la TASCAM US-16x08, puis une interface ASIO matérielle connue (évite tout pilote tiers instable ou virtuel).
+    auto isUnsafeOrVirtualAsio = [] (const juce::String& n)
     {
-        for (auto* k : { "Diligence ASIO", "VB-Audio", "VASIO", "Voicemeeter", "ASIO4ALL", "ReaRoute" })
+        for (auto* k : { "Diligence", "VB-Audio", "VASIO", "Voicemeeter", "ASIO4ALL", "ReaRoute", "FL Studio",
+                         "Generic Low Latency", "Realtek", "Magix", "DirectX", "Multimedia", "Virtual", "Steam", "Nahimic" })
             if (n.containsIgnoreCase (k))
                 return true;
         return false;
@@ -1716,33 +1727,33 @@ void AppCore::selectProfileDeviceIfAvailable()
         const auto names = type->getDeviceNames();
         juce::StringArray ordered;
         for (auto& n : names)
-            if (! isVirtualAsio (n) && getTascamUS16x08Profile().matchesDeviceName (n))
+            if (! isUnsafeOrVirtualAsio (n) && getTascamUS16x08Profile().matchesDeviceName (n))
                 ordered.add (n);
         for (auto& n : names)
-            if (! isVirtualAsio (n))
+            if (! isUnsafeOrVirtualAsio (n))
                 ordered.addIfNotAlreadyThere (n);
 
         for (auto& name : ordered)
         {
-            deviceManager.setCurrentAudioDeviceType ("ASIO", true);
-            auto setup = deviceManager.getAudioDeviceSetup();
-            setup.inputDeviceName = name;
-            setup.outputDeviceName = name;
-            setup.useDefaultInputChannels = true;
-            setup.useDefaultOutputChannels = true;
-            setup.inputChannels.setRange (0, AudioEngine::maxChannels, true);
-            setup.outputChannels.setRange (0, AudioEngine::maxChannels, true);
-            setup.sampleRate = 48000.0;
-            setup.bufferSize = 128;
+            juce::Logger::writeToLog ("ASIO : essai d'ouverture de « " + name + " »...");
+            juce::XmlElement xml ("DEVICESETUP");
+            xml.setAttribute ("deviceType", "ASIO");
+            xml.setAttribute ("audioOutputDeviceName", name);
+            xml.setAttribute ("audioInputDeviceName", name);
+            xml.setAttribute ("audioDeviceRate", 48000.0);
 
-            const auto err = deviceManager.setAudioDeviceSetup (setup, true);
-            if (err.isEmpty())
+            const auto err = deviceManager.initialise (AudioEngine::maxChannels, AudioEngine::maxChannels, &xml, false);
+            if (err.isEmpty() && deviceManager.getCurrentAudioDevice() != nullptr
+                && deviceManager.getCurrentAudioDeviceType() == "ASIO")
             {
                 adaptProfileToDevice();
                 return;
             }
             juce::Logger::writeToLog ("ASIO : ouverture de " + name + " impossible : " + err);
         }
+        // Aucun pilote ASIO libre : repasser proprement sur le périphérique par défaut (WASAPI) sans bloquer
+        if (deviceManager.getCurrentAudioDevice() == nullptr)
+            deviceManager.initialiseWithDefaultDevices (2, 2);
     }
 }
 

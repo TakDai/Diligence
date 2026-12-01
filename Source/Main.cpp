@@ -121,6 +121,7 @@ public:
     {
         if (quitting)
             return;
+        juce::Logger::writeToLog ("Démarrage : étape " + juce::String (step));
         auto setStep = [this] (const char* text, float progress) { if (splash != nullptr) splash->setStep (fr (text), progress); };
         switch (step)
         {

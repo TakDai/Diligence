@@ -862,6 +862,24 @@ public:
         expect (juce::parseXML (fixedText) != nullptr);
         expectEquals (MatrixEngine::fixConfigForDiligence (fixedText), fixedText);   // deja corrigee : rien ne change
 
+        beginTest ("Restauration des slots en ligne avec slots personnalisés (sans invalidation)");
+        {
+            MatrixModel sm;
+            sm.loadDefaults();
+            juce::StringArray sessionVbOnline { "VAIO1", "VASIO8", "VBANAUDIO1", "CUSTOM_SLOT_99" };
+            juce::StringArray knownSuids;
+            for (auto& sl : sm.getSlots())
+                knownSuids.add (sl.suid);
+            for (auto& suid : knownSuids)
+                sm.setOnline (suid, sessionVbOnline.contains (suid));
+            for (auto& suid : sessionVbOnline)
+                sm.setOnline (suid, true);
+            expect (sm.findSlot ("VAIO1") != nullptr && sm.findSlot ("VAIO1")->online);
+            expect (sm.findSlot ("VAIO2") != nullptr && ! sm.findSlot ("VAIO2")->online);
+            expect (sm.findSlot ("VASIO8") != nullptr && sm.findSlot ("VASIO8")->online);
+            expect (sm.findSlot ("CUSTOM_SLOT_99") != nullptr && sm.findSlot ("CUSTOM_SLOT_99")->online);
+        }
+
         beginTest ("Lecture des slots et des points");
         MatrixModel m;
         m.loadDefaults();

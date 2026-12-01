@@ -1,4 +1,4 @@
-## Nouveautés de Diligence v0.20.0
+## Nouveautés de Diligence v0.20.1
 
 - **Périphérique audio virtuel « Diligence ASIO » (Ableton Live / Reaper / FL Studio…)** :
   - Nouveau pilote ASIO 64 bits installé et enregistré automatiquement (`Diligence ASIO`) avec 8 sorties DAW → Diligence et 8 entrées DAW ← Diligence, sans dépendre de VB-Matrix ni VB-Cable.

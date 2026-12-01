@@ -239,6 +239,17 @@ public:
     // IASIO
     ASIOBool init (void* /*sysHandle*/) override
     {
+        wchar_t hostExe[MAX_PATH] {};
+        if (GetModuleFileNameW (nullptr, hostExe, MAX_PATH) > 0)
+        {
+            const wchar_t* leaf = std::wcsrchr (hostExe, L'\\');
+            leaf = leaf ? leaf + 1 : hostExe;
+            if (_wcsicmp (leaf, L"Diligence.exe") == 0)
+            {
+                std::snprintf (errorMsg, sizeof (errorMsg), "Diligence ASIO est destine aux DAW externes (Ableton, Reaper...)");
+                return 0;
+            }
+        }
         if (! asioMap.createOrOpen (false))
         {
             std::snprintf (errorMsg, sizeof (errorMsg), "Impossible d'ouvrir la memoire partagee DiligenceAsio");
