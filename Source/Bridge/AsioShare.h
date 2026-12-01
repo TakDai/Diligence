@@ -62,8 +62,8 @@ struct Header
 {
     uint32_t magic;
     uint32_t version;
-    uint32_t numPairs;
-    uint32_t capacity;
+    uint32_t pairCount;
+    uint32_t ringCapacity;
     std::atomic<uint32_t> engineSampleRate; // fréquence de Diligence (ex. 48000)
     std::atomic<uint32_t> engineBlockSize;  // bloc de Diligence (ex. 128)
     std::atomic<uint32_t> dawSampleRate;    // fréquence ouverte par le DAW
@@ -122,8 +122,8 @@ public:
         if (h->magic != magic || h->version != version)
         {
             std::memset (view, 0, totalBytes);
-            h->numPairs = numPairs;
-            h->capacity = capacity;
+            h->pairCount = numPairs;
+            h->ringCapacity = capacity;
             h->engineSampleRate.store (48000, std::memory_order_relaxed);
             h->engineBlockSize.store (128, std::memory_order_relaxed);
             h->version = version;

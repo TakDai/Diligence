@@ -977,7 +977,7 @@ struct VbanTests : public juce::UnitTest
         for (int i = 0; i < 4; ++i)
             expect (std::abs (ol[i] - l[i]) < 0.001f && std::abs (orr[i] - r[i]) < 0.001f);
 
-        beginTest ("Paquets invalides refusés");
+        beginTest (fr ("Paquets invalides refusés"));
         expect (! Vban::buildPacket (pkt, "x", 12345, l, r, 4, 0));
         uint8_t junk[40] {};
         expect (! Vban::parsePacket (junk, 40, p));
@@ -987,7 +987,7 @@ struct VbanTests : public juce::UnitTest
         b[4] |= 0x20;   // sous-protocole série : pas de l'audio
         expect (! Vban::parsePacket (pkt.getData(), (int) pkt.getSize(), p));
 
-        beginTest ("Noms de points d'accès");
+        beginTest (fr ("Noms de points d'accès"));
         Vban::Endpoint e;
         expect (Vban::Endpoint::parse ("VBAN IN  :6980/*", e) && e.input && e.port == 6980 && e.stream == "*");
         expect (Vban::Endpoint::parse ("VBAN OUT 192.168.1.20:6981/Casque", e) && ! e.input && e.host == "192.168.1.20" && e.port == 6981 && e.stream == "Casque");
@@ -1004,7 +1004,7 @@ struct AsioShareTests : public juce::UnitTest
     void runTest() override
     {
         using namespace diligence;
-        beginTest ("Mémoire partagée DAW <-> Diligence");
+        beginTest (fr ("Mémoire partagée DAW <-> Diligence"));
         asioshare::Mapping m1, m2;
         expect (m1.createOrOpen (true));
         expect (m2.createOrOpen (false));
@@ -1026,7 +1026,7 @@ struct AsioShareTests : public juce::UnitTest
         expectWithinAbsoluteError (outL[10], inL[10], 1.0e-5f);
         expectWithinAbsoluteError (outR[10], inR[10], 1.0e-5f);
 
-        beginTest ("Noms des points d'accès DAW");
+        beginTest (fr ("Noms des points d'accès DAW"));
         const auto ins = DawBridge::listDevices (true);
         const auto outs = DawBridge::listDevices (false);
         expectEquals (ins.size(), 4);

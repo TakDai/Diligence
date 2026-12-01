@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Extract version from CMakeLists.txt
         id: version
@@ -150,14 +150,14 @@ jobs:
           Get-FileHash "dist\Diligence-Setup-${{ steps.version.outputs.version }}.exe" -Algorithm SHA256 | Format-List
 
       - name: Upload Installer Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Diligence-Setup-${{ steps.version.outputs.version }}
           path: dist/Diligence-Setup-${{ steps.version.outputs.version }}.exe
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: "Diligence v${{ steps.version.outputs.version }} — Console de mixage ASIO, Matrice de routage & Hôte VST3"
           files: dist/Diligence-Setup-${{ steps.version.outputs.version }}.exe
