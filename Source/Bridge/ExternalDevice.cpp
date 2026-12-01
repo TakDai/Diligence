@@ -53,6 +53,7 @@ juce::StringArray ExternalDevice::listDevices (juce::AudioDeviceManager& dm, boo
         ensureScanned (t);
         names = t->getDeviceNames (inputs);
     }
+    names.addArray (DawBridge::listDevices (inputs));   // pilote virtuel « Diligence ASIO » (Ableton / DAW)
     names.addArray (Vban::listDevices (inputs));   // points d'accès VBAN réseau (Paramètres → VBAN réseau)
     return names;
 }
@@ -70,6 +71,19 @@ bool ExternalDevice::open (juce::AudioDeviceManager& dm, const juce::String& dev
     close();
     name = deviceName;
     input = isInput;
+
+    if (bool dawIn = false; true)
+    {
+        int dawPair = 0;
+        if (DawBridge::parseEndpoint (deviceName, dawIn, dawPair) && dawIn == isInput)
+        {
+            daw = std::make_unique<DawBridge::Session> (bridge, isInput, dawPair, engineRate, engineBlock);
+            if (daw->start())
+                return true;
+            status = fr ("Erreur d'ouverture de Diligence ASIO");
+            return false;
+        }
+    }
 
     if (Vban::Endpoint ep; Vban::Endpoint::parse (deviceName, ep) && ep.input == isInput)
     {
@@ -156,6 +170,11 @@ bool ExternalDevice::open (juce::AudioDeviceManager& dm, const juce::String& dev
 
 void ExternalDevice::close()
 {
+    if (daw != nullptr)
+    {
+        daw->stop();
+        daw.reset();
+    }
     if (vban != nullptr)
     {
         vban->stop();

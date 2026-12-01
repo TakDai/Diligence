@@ -144,6 +144,7 @@ public:
     /** Relie / coupe `count` canaux à la suite : slotIn[in..] → slotOut[out..]. Met les slots en ligne si besoin. */
     void setMatrixPoints (const juce::String& slotIn, int in, const juce::String& slotOut, int out, int count, bool on, float dBGain = 0.0f);
     void setMatrixSlotOnline (const juce::String& suid, bool online);
+    void persistMatrixConfig();
 
     //==============================================================================
     // « Envoyer vers » d'un bus : raccourcis au-dessus de la matrice (thread message)
@@ -341,6 +342,7 @@ private:
     int bridgedBlock = 0;
     std::unique_ptr<juce::XmlElement> pendingDeviceState;
     busshare::Mapping obsShare;
+    asioshare::Mapping asioShare;
     void publishFx (int target);
     juce::var fxToVar() const;
     void fxFromVar (const juce::var& v);

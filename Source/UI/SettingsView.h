@@ -62,7 +62,7 @@ private:
     juce::Label *typeCaption = nullptr, *inCaption = nullptr, *outCaption = nullptr, *rateCaption = nullptr, *bufferCaption = nullptr;
     juce::ComboBox typeBox, inBox, outBox, rateBox, bufferBox;
     juce::Label audioStatus, bufferNote;
-    juce::TextButton findTascamButton { "Rechercher la TASCAM" };
+    juce::TextButton findTascamButton { fr ("Détecter ASIO") };
     juce::TextButton asioPanelButton { "Panneau du pilote" };
     juce::String lastDeviceKey;
 
@@ -127,18 +127,24 @@ private:
     juce::Label sessionInfo;
     std::unique_ptr<juce::FileChooser> chooser;
 
-    // 7. VB-Matrix : un interrupteur par slot (VAIO, VASIO, VBAN…)
+    // 7. VB-Matrix : un interrupteur par slot (VAIO, VASIO, VBAN…), reflété sur la grille et envoyé à VB-Matrix
     struct MatrixSlotsPanel : public juce::Component
     {
         explicit MatrixSlotsPanel (AppCore& c) : core (c) {}
         void rebuild()
         {
             toggles.clear();
+            ids.clear();
             for (auto& sl : core.getMatrixModel().getSlots())
             {
-                auto* t = toggles.add (new juce::ToggleButton (sl.suid + (sl.label.isNotEmpty() && sl.label != sl.suid ? "  (" + sl.label + ")" : juce::String())));
+                juce::String caption = sl.suid;
+                if (sl.label.isNotEmpty() && sl.label != sl.suid)
+                    caption << "  (" << sl.label << ")";
+                caption << " · " << sl.numIns << "x" << sl.numOuts;
+                auto* t = toggles.add (new juce::ToggleButton (caption));
                 const auto suid = sl.suid;
                 t->setToggleState (sl.online, juce::dontSendNotification);
+                t->setTooltip (fr ("Active ce slot dans VB-Matrix et l'affiche dans la Grille de routage"));
                 t->onClick = [this, t, suid] { core.setMatrixSlotOnline (suid, t->getToggleState()); };
                 addAndMakeVisible (t);
                 ids.add (suid);
@@ -147,7 +153,7 @@ private:
         }
         void sync()
         {
-            if (toggles.size() != (int) core.getMatrixModel().getSlots().size()) { ids.clear(); rebuild(); return; }
+            if (toggles.size() != (int) core.getMatrixModel().getSlots().size()) { rebuild(); return; }
             for (int i = 0; i < toggles.size(); ++i)
                 if (auto* sl = core.getMatrixModel().findSlot (ids[i]))
                     if (sl->online != toggles[i]->getToggleState() && ! toggles[i]->isMouseButtonDown())
@@ -171,13 +177,41 @@ private:
     MatrixSlotsPanel matrixPanel { core };
     juce::Viewport matrixViewport;
     juce::ToggleButton matrixAutoToggle { fr ("Lancer VB-Matrix automatiquement avec Diligence (caché)") };
-    juce::TextButton matrixRestartButton { fr ("Relancer / renvoyer le patch") };
+    juce::TextButton matrixSyncButton { fr ("Renvoyer le patch maintenant") };
+    juce::TextButton matrixRestartButton { fr ("Redémarrer VB-Matrix & appliquer") };
+    juce::TextButton matrixEnableVaioButton { fr ("Activer les 8 VAIO") };
+    juce::TextButton matrixDisableUnusedButton { fr ("Désactiver les slots inutilisés") };
     juce::Label matrixStatus;
 
-    // 8. VBAN réseau natif
-    juce::TextEditor vbanEditor;
-    juce::TextButton vbanApply { fr ("Enregistrer et appliquer") };
-    juce::Label vbanNote;
+    // 8. VBAN réseau natif (interface visuelle par cartes : + Réception / + Émission)
+    struct VbanPanel : public juce::Component
+    {
+        struct Row : public juce::Component
+        {
+            juce::ComboBox dirBox;
+            juce::TextEditor hostEd, portEd, streamEd;
+            juce::Label statusLabel;
+            juce::TextButton routeBtn { fr ("Brancher…") };
+            juce::TextButton delBtn { "X" };
+        };
+
+        explicit VbanPanel (AppCore& c) : core (c) {}
+        void loadFromConfig();
+        void saveToConfig();
+        void updateStatus();
+        void addEndpoint (bool isInput);
+        int heightFor() const { return juce::jmax (64, rows.size() * 44 + 8); }
+        void resized() override;
+        void paint (juce::Graphics& g) override;
+
+        AppCore& core;
+        juce::OwnedArray<Row> rows;
+    };
+    VbanPanel vbanPanel { core };
+    juce::Viewport vbanViewport;
+    juce::Label vbanLocalIpLabel, vbanHelpLabel;
+    juce::TextButton vbanAddInBtn { fr ("+ Recevoir un flux (VBAN IN)") };
+    juce::TextButton vbanAddOutBtn { fr ("+ Envoyer un flux (VBAN OUT)") };
 
     // 6. Affichage
     juce::Label scaleCaption, scaleNote;

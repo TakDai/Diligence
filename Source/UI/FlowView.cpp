@@ -1,3 +1,4 @@
+#include "../Bridge/DawBridge.h"
 #include "FlowView.h"
 #include "../Bridge/AppCapture.h"
 
@@ -669,19 +670,34 @@ void GroupCard::addSourceMenu()
     m.addSubMenu (fr ("Micros virtuels (VB-Matrix Out, CABLE Output…)"), virtMenu, ! virtualIns.isEmpty());
     m.addSubMenu (fr ("Autres périphériques d'entrée Windows"), devMenu, ! otherIns.isEmpty());
 
-    // Ableton / DAW via le pilote ASIO « VB-Audio Matrix VASIO » : VASIO n.IN 1-2 → VAIO v.OUT 1-2 → entrée « VBMatrix Out v »
+    // Ableton / DAW en direct via le périphérique « Diligence ASIO » (sans VB-Matrix)
+    {
+        juce::PopupMenu dawMenu;
+        const auto dawIns = DawBridge::listDevices (true);
+        for (int i = 0; i < dawIns.size(); ++i)
+            dawMenu.addItem (8200 + i, dawIns[i] + fr ("   (sortie Ableton Out ") + juce::String (i * 2 + 1) + "-" + juce::String (i * 2 + 2) + ")");
+        m.addSubMenu (fr ("Ableton / DAW — direct (« Diligence ASIO »)"), dawMenu);
+    }
+
+    // Ableton / DAW via le pilote ASIO « VB-Audio Matrix VASIO » (uniquement les VASIO activés dans Paramètres)
     if (core.isVbFixed())
     {
         juce::PopupMenu vasio;
-        for (auto* slot : { "VASIO8", "VASIO32", "VASIO64A", "VASIO128" })
+        static const char* const vasioList[] = { "VASIO8", "VASIO32", "VASIO64A", "VASIO128" };
+        for (int k = 0; k < 4; ++k)
         {
+            const auto* sl = core.getMatrixModel().findSlot (vasioList[k]);
+            if (sl != nullptr && ! sl->online)
+                continue;
             juce::PopupMenu perOut;
             for (int v = 0; v < AppCore::numVb; ++v)
-                perOut.addItem (8100 + (int) (slot[5] == '8' ? 0 : slot[5] == '3' ? 1 : slot[5] == '6' ? 2 : 3) * 16 + v,
-                                core.vbInLabel (v));
-            vasio.addSubMenu (juce::String ("Ableton : ") + slot + fr (" → via…"), perOut);
+                if (const auto* vs = core.getMatrixModel().findSlot ("VAIO" + juce::String (v + 1)); vs == nullptr || vs->online)
+                    perOut.addItem (8100 + k * 16 + v, core.vbOutLabel (v));
+            if (perOut.getNumItems() > 0)
+                vasio.addSubMenu (juce::String (vasioList[k]) + fr (" → via…"), perOut);
         }
-        m.addSubMenu (fr ("Ableton / DAW (pilote ASIO VB-Audio Matrix VASIO)"), vasio);
+        if (vasio.getNumItems() > 0)
+            m.addSubMenu (fr ("Ableton / DAW — via VB-Matrix VASIO"), vasio);
     }
 
     m.addSectionHeader (fr ("AVANCÉ"));
@@ -826,6 +842,13 @@ void GroupCard::addSourceMenu()
             if (const int a = captureNew (AppCore::ExtInKind::Device, otherIns[r - 6000]); a >= 0)
                 connectSource (en.sourceForExtIn (a, 0), en.sourceForExtIn (a, 1));
         }
+        else if (r >= 8200 && r < 8200 + 8)
+        {
+            const auto dawIns = DawBridge::listDevices (true);
+            if (juce::isPositiveAndBelow (r - 8200, dawIns.size()))
+                if (const int a = captureNew (AppCore::ExtInKind::Device, dawIns[r - 8200]); a >= 0)
+                    connectSource (en.sourceForExtIn (a, 0), en.sourceForExtIn (a, 1));
+        }
         else if (r >= 8100 && r < 8100 + 64)
         {
             static const char* const vasioSlots[] = { "VASIO8", "VASIO32", "VASIO64A", "VASIO128" };
@@ -916,7 +939,7 @@ void GroupCard::addDestinationMenu()
     juce::PopupMenu m;
     const int l = srcL(), r = srcR();
 
-    m.addSectionHeader (fr ("SORTIES DE L'INTERFACE (TASCAM)"));
+    m.addSectionHeader (fr ("SORTIES DE L'INTERFACE"));
     const int pairs = core.engine.getNumOutputs() / 2;
     for (int p = 0; p < pairs; ++p)
         m.addItem (1 + p, "Out " + juce::String (p * 2 + 1) + "-" + juce::String (p * 2 + 2), true, core.isSourceSentToOutputPair (l, r, p));

@@ -114,6 +114,19 @@ jobs:
             "plugin_dir=$pluginDir" >> $env:GITHUB_OUTPUT
           }
 
+      - name: Build Diligence ASIO virtual driver (diligence-asio.dll)
+        id: asio_drv
+        shell: pwsh
+        run: |
+          $asioBuild = Join-Path $PWD 'build\asio-driver'
+          cmake -S asio-driver -B $asioBuild -A x64
+          cmake --build $asioBuild --config Release
+          $drvDir = Join-Path $asioBuild 'Release'
+          if (Test-Path (Join-Path $drvDir 'diligence-asio.dll')) {
+            Write-Host "Built Diligence ASIO driver at $drvDir\diligence-asio.dll"
+            "driver_dir=$drvDir" >> $env:GITHUB_OUTPUT
+          }
+
       - name: Build Windows Installer (Inno Setup)
         shell: pwsh
         run: |
@@ -129,6 +142,9 @@ jobs:
           )
           if ("${{ steps.obs.outputs.plugin_dir }}") {
             $argsList += "/DObsPluginDir=${{ steps.obs.outputs.plugin_dir }}"
+          }
+          if ("${{ steps.asio_drv.outputs.driver_dir }}") {
+            $argsList += "/DAsioDriverDir=${{ steps.asio_drv.outputs.driver_dir }}"
           }
           & $iscc @argsList "installer\Diligence.iss"
           Get-FileHash "dist\Diligence-Setup-${{ steps.version.outputs.version }}.exe" -Algorithm SHA256 | Format-List

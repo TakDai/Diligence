@@ -106,7 +106,7 @@ void RoutingGrid::rebuildLayout()
     srcGroups = {
         { "master",      "MASTER",                                  Colours::master, e.sourceForMaster (0),   2, true },
         { "bus",         "BUS",                                     Colours::bus,    e.sourceForBus (0, 0),   AudioEngine::numBuses * 2, true },
-        { "vb_in",       fr ("VB-MATRIX IN (applis / VAIO)"),       Colours::ext,    e.sourceForExtIn (0, 0), vb * 2, true, true, false },
+        { "vb_in",       fr ("VB-MATRIX · REÇU PAR DILIGENCE (Out)"), Colours::ext,   e.sourceForExtIn (0, 0), vb * 2, true, true, false },
         { "vb_extra_in", fr ("VB-MATRIX · VASIO & AUTRES (IN)"),    vbExtraColour,   -1,                      0, true, false, true },
         { "ext_in",      fr ("APPLIS & PÉRIPHÉRIQUES (IN)"),        Colours::ext,    e.sourceForExtIn (vb, 0), (AudioEngine::numExtIns - vb) * 2, true },
         { "input",       fr ("ENTRÉES DIRECTES (brutes)"),          Colours::mic,    e.sourceForInput (0),    n, false },
@@ -114,10 +114,10 @@ void RoutingGrid::rebuildLayout()
     };
     dstGroups = {
         { "bus",          "BUS",                                    Colours::bus,    e.destForBus (0, 0),     AudioEngine::numBuses * 2, true },
-        { "vb_out",       fr ("VB-MATRIX OUT (micros / VAIO)"),     Colours::ext,    e.destForExtOut (0, 0),  vb * 2, true, true, false },
+        { "vb_out",       fr ("VB-MATRIX · ENVOYÉ VERS APPLIS (In)"), Colours::ext,   e.destForExtOut (0, 0),  vb * 2, true, true, false },
         { "vb_extra_out", fr ("VB-MATRIX · VASIO & AUTRES (OUT)"),  vbExtraColour,   -1,                      0, true, false, true },
         { "ext_out",      "WINDOWS (OUT)",                          Colours::ext,    e.destForExtOut (vb, 0), (AudioEngine::numExtOuts - vb) * 2, true },
-        { "tascam",       "SORTIES TASCAM",                         Colours::output, e.destForOutput (0),     e.getNumOutputs(), true },
+        { "interface_out", fr ("SORTIES DE L'INTERFACE"),           Colours::output, e.destForOutput (0),     e.getNumOutputs(), true },
     };
 
     const int rowH = stereo ? cell + 4 : cell;
@@ -135,7 +135,7 @@ void RoutingGrid::rebuildLayout()
             for (auto& s : vbModel.getSlots())
             {
                 const bool isVaio = s.suid.startsWithIgnoreCase ("VAIO");
-                if (grp.vb != isVaio || s.numIns <= 0 || hiddenVbInSlots.contains (s.suid))
+                if (grp.vb != isVaio || ! s.online || s.numIns <= 0 || hiddenVbInSlots.contains (s.suid))
                     continue;
 
                 const int vaioIdx = isVaio ? s.suid.substring (4).getIntValue() - 1 : -1;
@@ -242,7 +242,7 @@ void RoutingGrid::rebuildLayout()
             for (auto& s : vbModel.getSlots())
             {
                 const bool isVaio = s.suid.startsWithIgnoreCase ("VAIO");
-                if (grp.vb != isVaio || s.numOuts <= 0 || hiddenVbOutSlots.contains (s.suid))
+                if (grp.vb != isVaio || ! s.online || s.numOuts <= 0 || hiddenVbOutSlots.contains (s.suid))
                     continue;
 
                 const int vaioIdx = isVaio ? s.suid.substring (4).getIntValue() - 1 : -1;
@@ -495,7 +495,7 @@ juce::String RoutingGrid::rowName (const Slot& r) const
         if (r.vbSlotHeader)
         {
             if (const int v = vbOfRow (r); v >= 0)
-                return core.vbInLabel (v);
+                return core.vbOutLabel (v);
             if (const auto* s = core.getMatrixModel().findSlot (r.vbSuid))
                 return s->label;
             return MatrixModel::labelFor (r.vbSuid);
@@ -514,7 +514,7 @@ juce::String RoutingGrid::colName (const Slot& c) const
         if (c.vbSlotHeader)
         {
             if (const int v = vbOfCol (c); v >= 0)
-                return core.vbOutLabel (v);
+                return core.vbInLabel (v);
             if (const auto* s = core.getMatrixModel().findSlot (c.vbSuid))
                 return s->label;
             return MatrixModel::labelFor (c.vbSuid);
@@ -1386,6 +1386,20 @@ void RoutingGrid::mouseMove (const juce::MouseEvent& e)
         setTooltip (c->vbSlotHeader ? colName (*c) + fr ("  (clic = déplier/replier les canaux, clic droit = options / masquer)")
                                     : colName (*c));
     }
+    else if (p.x >= scrollX + rowHeader && p.y >= scrollY + colHeader)
+    {
+        const auto* rr = rowAt (p.y);
+        const auto* cc = colAt (p.x);
+        if (rr != nullptr && cc != nullptr && ! rr->header && ! cc->header && ! isCellRoutable (*rr, *cc))
+        {
+            if ((isVbRow (*rr) && rr->index < 0) || (isVbCol (*cc) && cc->index < 0))
+                setTooltip (fr ("Case non patchable directement : un slot VASIO / VBAN passe par un VAIO dans VB-Matrix (patchez-le vers un VAIO, puis ce VAIO vers votre sortie)."));
+            else
+                setTooltip (fr ("Case non patchable (ex. Bus → Bus direct interdit : passez par la vue Groupes)."));
+        }
+        else
+            setTooltip ({});
+    }
     else
         setTooltip ({});
 }
@@ -1658,7 +1672,7 @@ RoutingView::RoutingView (AppCore& c)
     title.setFont (juce::FontOptions (16.0f, juce::Font::bold));
     title.setColour (juce::Label::textColourId, Colours::text);
 
-    help.setText (fr ("Clic = connecter · glisser sur un point = gain · double-clic = 0 dB · clic droit = gains · clic sur un groupe = replier"),
+    help.setText (fr ("Clic = connecter · glisser verticalement = gain · clic droit = options · seuls les slots VB-Matrix activés dans Paramètres sont affichés"),
                   juce::dontSendNotification);
     help.setFont (juce::FontOptions (12.0f));
     help.setColour (juce::Label::textColourId, Colours::textDim);

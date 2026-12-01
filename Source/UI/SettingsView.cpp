@@ -8,7 +8,7 @@ namespace diligence
 
 namespace
 {
-    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "VB-Matrix / VASIO", "VBAN réseau", "TASCAM US-16x08" };
+    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "VB-Matrix / VASIO", "VBAN réseau", "Diagnostic matériel" };
     const char* sectionTitles[] = {
         "INTERFACE AUDIO",
         "ENTRÉES / SORTIES WINDOWS",
@@ -18,10 +18,10 @@ namespace
         "AFFICHAGE",
         "VB-MATRIX / VASIO / VBAN",
         "VBAN RÉSEAU (NATIF)",
-        "TASCAM US-16x08",
+        "DIAGNOSTIC MATÉRIEL & PILOTE",
     };
     const char* sectionHelp[] = {
-        "Le pilote et l'interface qu'utilise Diligence. Avec la TASCAM : type ASIO, périphérique « US-16x08 ». "
+        "Le pilote et l'interface audio principale qu'utilise Diligence (ASIO recommandé pour la latence minimale). "
         "Plus le buffer est petit, plus la latence est faible (mais gare aux craquements).",
         "Ce qui remplace VB-Matrix : le son d'une appli ou d'un périphérique Windows entre dans la matrice (IN 1-8), "
         "et la matrice peut sortir vers n'importe quel périphérique Windows (OUT 1-8). VB-Cable est branché sur OUT 1 au premier lancement : "
@@ -38,7 +38,7 @@ namespace
         "Pour Ableton : choisissez « VB-Audio Matrix VASIO8 » comme pilote ASIO, activez VASIO8, puis patchez-le dans la grille ou les groupes.",
         "VBAN natif : Diligence reçoit et envoie de l'audio sur le réseau (PC, téléphone, Voicemeeter, VB-Matrix, OBS…) sans autre logiciel. "
         "Les points d'accès ci-dessous apparaissent comme des périphériques dans les entrées / sorties Windows, la grille et les groupes.",
-        "Profil de l'interface et état du DSP interne de la TASCAM.",
+        "Informations sur le profil matériel actif, les entrées/sorties détectées et le diagnostic du pilote ASIO.",
     };
 }
 
@@ -120,13 +120,13 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
                 bufferNote.setText (err, juce::dontSendNotification);
         }
     };
+    findTascamButton.setTooltip (fr ("Sélectionne automatiquement une interface ASIO physique disponible"));
     findTascamButton.onClick = [this]
     {
-        const bool ok = core.connectProfileDevice();
+        core.connectProfileDevice();
         refreshAudio();
-        if (! ok)
-            bufferNote.setText (fr ("TASCAM non trouvée : vérifiez qu'elle est branchée et que son pilote est installé, "
-                                    "puis choisissez-la à la main ci-dessus (pilote ASIO)."),
+        if (core.deviceManager.getCurrentAudioDevice() == nullptr)
+            bufferNote.setText (fr ("Aucune interface ASIO physique libre trouvée : vérifiez le branchement ou choisissez le pilote ci-dessus."),
                                 juce::dontSendNotification);
     };
     asioPanelButton.setTooltip (fr ("Ouvre le petit panneau du pilote (buffer quand le pilote l'impose). Diligence suit le changement tout seul."));
@@ -391,16 +391,16 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     };
     revealButton.onClick = [] { AppCore::getConfigFolder().createDirectory(); AppCore::getConfigFolder().startAsProcess(); };
 
-    // ---- 5. TASCAM ----
+    // ---- Diagnostic matériel ----
     juce::String info;
     info << core.profile.displayName << "  :  " << core.profile.numInputs() << fr (" entrées, ")
          << core.profile.numOutputs() << " sorties\n\n";
     for (auto& n : core.profile.notes)
         info << "-  " << n << "\n";
     profileInfo.setText (info, juce::dontSendNotification);
-    dspNote.setText (fr ("DSP Mixer interne : Diligence fait tout le traitement (EQ, compresseur, mixage, routage) dans le PC. "
-                         "Le DSP de la TASCAM doit donc rester neutre. Son pilotage direct depuis Diligence dépend du pilote : "
-                         "le diagnostic ci-dessous vérifie si c'est possible. Collez son rapport dans la conversation."),
+    dspNote.setText (fr ("Diligence effectue tout le traitement (EQ, compresseur, plugins VST3, mixage, routage) en temps réel dans le PC, "
+                         "et expose aussi le périphérique virtuel « Diligence ASIO » pour Ableton / DAW ainsi que le pont OBS. "
+                         "Si votre interface possède un mixeur DSP matériel interne, laissez-le neutre pour éviter un double monitoring."),
                      juce::dontSendNotification);
     for (auto* l : { &profileInfo, &dspNote })
     {
@@ -457,8 +457,49 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     add (matrixAutoToggle, vbmatrix);
     matrixAutoToggle.setToggleState (core.isMatrixAutoEnabled(), juce::dontSendNotification);
     matrixAutoToggle.onClick = [this] { core.setMatrixAutoEnabled (matrixAutoToggle.getToggleState()); };
+    add (matrixSyncButton, vbmatrix);
+    matrixSyncButton.setTooltip (fr ("Renvoie immédiatement l'état en ligne de tous les slots et tous les points de patch à VB-Matrix (VBAN-TEXT)"));
+    matrixSyncButton.onClick = [this]
+    {
+        core.persistMatrixConfig();
+        MatrixEngine::sendPatch();
+    };
     add (matrixRestartButton, vbmatrix);
-    matrixRestartButton.onClick = [this] { juce::Logger::writeToLog ("VB-Matrix : relance demandée"); MatrixEngine::start (true); MatrixEngine::sendPatch(); };
+    matrixRestartButton.setTooltip (fr ("Ferme proprement VB-Matrix, réécrit son fichier XML avec les slots/points de Diligence, puis le relance caché"));
+    matrixRestartButton.onClick = [this]
+    {
+        matrixStatus.setText (fr ("Redémarrage de VB-Matrix en cours…"), juce::dontSendNotification);
+        std::thread ([this]
+        {
+            MatrixEngine::closeForRestart();
+            juce::MessageManager::callAsync ([this]
+            {
+                core.persistMatrixConfig();
+                MatrixEngine::start (true);
+                MatrixEngine::sendPatch();
+            });
+        }).detach();
+    };
+    add (matrixEnableVaioButton, vbmatrix);
+    matrixEnableVaioButton.onClick = [this]
+    {
+        for (int i = 1; i <= 8; ++i)
+            core.setMatrixSlotOnline ("VAIO" + juce::String (i), true);
+        matrixPanel.sync();
+    };
+    add (matrixDisableUnusedButton, vbmatrix);
+    matrixDisableUnusedButton.setTooltip (fr ("Désactive dans VB-Matrix (et retire de la Grille) les slots qui n'ont aucun patch actif"));
+    matrixDisableUnusedButton.onClick = [this]
+    {
+        const auto& m = core.getMatrixModel();
+        for (auto& sl : m.getSlots())
+        {
+            const bool used = m.isSlotUsed (sl.suid, true) || m.isSlotUsed (sl.suid, false);
+            if (! used && sl.online)
+                core.setMatrixSlotOnline (sl.suid, false);
+        }
+        matrixPanel.sync();
+    };
     add (matrixStatus, vbmatrix);
     matrixStatus.setFont (juce::FontOptions (13.0f));
     add (matrixViewport, vbmatrix);
@@ -466,22 +507,29 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     matrixViewport.setScrollBarsShown (true, false);
     matrixPanel.rebuild();
 
-    // ---- VBAN réseau ----
-    add (vbanEditor, vban);
-    vbanEditor.setMultiLine (true, false);
-    vbanEditor.setReturnKeyStartsNewLine (true);
-    vbanEditor.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 14.0f, juce::Font::plain));
-    vbanEditor.setText (Vban::getConfigText(), juce::dontSendNotification);
-    add (vbanApply, vban);
-    vbanApply.onClick = [this]
+    // ---- VBAN réseau (cartes intuitives) ----
+    add (vbanLocalIpLabel, vban);
+    vbanLocalIpLabel.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    vbanLocalIpLabel.setColour (juce::Label::textColourId, Colours::on);
     {
-        Vban::setConfigText (vbanEditor.getText());
-        vbanNote.setText (fr ("Enregistré. Les nouveaux points d'accès sont disponibles dans les listes d'entrées / sorties."), juce::dontSendNotification);
-    };
-    add (vbanNote, vban);
-    vbanNote.setFont (juce::FontOptions (13.0f));
-    vbanNote.setText (fr ("Format : « in <port> <flux ou *> » pour recevoir, « out <IP> <port> <flux> » pour envoyer. Un flux = 2 canaux (16 bits)."),
-                      juce::dontSendNotification);
+        const auto ips = Vban::localIpAddresses();
+        vbanLocalIpLabel.setText (fr ("Adresse IP de ce PC (à indiquer sur l'émetteur distant) : ")
+                                  + (ips.isEmpty() ? juce::String ("127.0.0.1") : ips.joinIntoString ("  /  ")),
+                                  juce::dontSendNotification);
+    }
+    add (vbanHelpLabel, vban);
+    vbanHelpLabel.setFont (juce::FontOptions (12.5f));
+    vbanHelpLabel.setColour (juce::Label::textColourId, Colours::textDim);
+    vbanHelpLabel.setText (fr ("Créez un flux de réception ou d'émission en un clic, puis cliquez « Brancher… » pour l'affecter directement à un Groupe ou une entrée/sortie."),
+                           juce::dontSendNotification);
+    add (vbanAddInBtn, vban);
+    add (vbanAddOutBtn, vban);
+    vbanAddInBtn.onClick  = [this] { vbanPanel.addEndpoint (true);  resized(); };
+    vbanAddOutBtn.onClick = [this] { vbanPanel.addEndpoint (false); resized(); };
+    add (vbanViewport, vban);
+    vbanViewport.setViewedComponent (&vbanPanel, false);
+    vbanViewport.setScrollBarsShown (true, false);
+    vbanPanel.loadFromConfig();
 
     showSection (audio);
     startTimerHz (10);
@@ -573,7 +621,7 @@ void SettingsView::refreshAudio()
 
     if (dev == nullptr)
     {
-        audioStatus.setText (fr ("Aucune interface ouverte. Cliquez « Rechercher la TASCAM » ou choisissez le pilote et le périphérique."),
+        audioStatus.setText (fr ("Aucune interface ouverte. Cliquez « Détecter ASIO » ou choisissez le pilote et le périphérique."),
                              juce::dontSendNotification);
         audioStatus.setColour (juce::Label::textColourId, Colours::mute);
         bufferNote.setText ({}, juce::dontSendNotification);
@@ -819,10 +867,16 @@ void SettingsView::resized()
         auto m = body;
         matrixAutoToggle.setBounds (m.removeFromTop (28).withWidth (860));
         auto line = m.removeFromTop (30);
-        matrixRestartButton.setBounds (line.removeFromLeft (260).reduced (0, 2));
-        line.removeFromLeft (10);
-        matrixStatus.setBounds (line.withWidth (juce::jmin (line.getWidth(), 700)));
-        m.removeFromTop (8);
+        matrixSyncButton.setBounds (line.removeFromLeft (210).reduced (0, 2));
+        line.removeFromLeft (8);
+        matrixRestartButton.setBounds (line.removeFromLeft (230).reduced (0, 2));
+        line.removeFromLeft (8);
+        matrixEnableVaioButton.setBounds (line.removeFromLeft (155).reduced (0, 2));
+        line.removeFromLeft (8);
+        matrixDisableUnusedButton.setBounds (line.removeFromLeft (205).reduced (0, 2));
+        m.removeFromTop (4);
+        matrixStatus.setBounds (m.removeFromTop (24).withWidth (juce::jmin (m.getWidth(), 900)));
+        m.removeFromTop (6);
         matrixViewport.setBounds (m);
         matrixPanel.setSize (juce::jmax (200, matrixViewport.getMaximumVisibleWidth()), matrixPanel.heightFor (matrixViewport.getMaximumVisibleWidth()));
     }
@@ -830,9 +884,16 @@ void SettingsView::resized()
     // 8. VBAN réseau
     {
         auto v = body;
-        vbanApply.setBounds (v.removeFromBottom (30).removeFromLeft (200).reduced (0, 2));
-        vbanNote.setBounds (v.removeFromBottom (24).withWidth (juce::jmin (v.getWidth(), 900)));
-        vbanEditor.setBounds (v.reduced (0, 4));
+        vbanLocalIpLabel.setBounds (v.removeFromTop (24).withWidth (juce::jmin (v.getWidth(), 900)));
+        vbanHelpLabel.setBounds (v.removeFromTop (32).withWidth (juce::jmin (v.getWidth(), 900)));
+        v.removeFromTop (6);
+        auto btns = v.removeFromTop (30);
+        vbanAddInBtn.setBounds (btns.removeFromLeft (230).reduced (0, 1));
+        btns.removeFromLeft (10);
+        vbanAddOutBtn.setBounds (btns.removeFromLeft (230).reduced (0, 1));
+        v.removeFromTop (8);
+        vbanViewport.setBounds (v);
+        vbanPanel.setSize (juce::jmax (300, vbanViewport.getMaximumVisibleWidth()), vbanPanel.heightFor());
     }
 
     // 9. TASCAM
@@ -1011,12 +1072,269 @@ void SettingsView::timerCallback()
     }
     if (current == vbmatrix)
     {
-        const auto d = MatrixEngine::describe();
+        int onlineCount = 0;
+        for (auto& sl : core.getMatrixModel().getSlots())
+            if (sl.online) ++onlineCount;
+        const auto d = MatrixEngine::describe() + fr ("  ·  ") + juce::String (onlineCount)
+                     + fr (" slot(s) actif(s) affiché(s) sur la Grille  ·  ")
+                     + juce::String ((int) core.getMatrixModel().getPoints().size()) + fr (" point(s) VB-Matrix");
         if (matrixStatus.getText() != d)
             matrixStatus.setText (d, juce::dontSendNotification);
         matrixPanel.sync();
     }
+    if (current == vban)
+        vbanPanel.updateStatus();
+    if (current == tascam)
+    {
+        juce::String info;
+        info << core.profile.displayName << "  :  " << core.profile.numInputs() << fr (" entrées, ")
+             << core.profile.numOutputs() << " sorties\n\n";
+        for (auto& n : core.profile.notes)
+            info << "-  " << n << "\n";
+        if (profileInfo.getText() != info)
+            profileInfo.setText (info, juce::dontSendNotification);
+    }
     mappingList.repaint();
+}
+
+//==============================================================================
+void SettingsView::VbanPanel::loadFromConfig()
+{
+    rows.clear();
+    auto entries = Vban::getEntries();
+    if (entries.empty())
+    {
+        Vban::Endpoint defIn;
+        defIn.input = true; defIn.port = 6980; defIn.stream = "Stream1";
+        entries.push_back (defIn);
+    }
+
+    auto makeRow = [this] (const Vban::Endpoint& ep)
+    {
+        auto* r = rows.add (new Row());
+        r->dirBox.addItem (fr ("Réception (IN)"), 1);
+        r->dirBox.addItem (fr ("Émission (OUT)"), 2);
+        r->dirBox.setSelectedId (ep.input ? 1 : 2, juce::dontSendNotification);
+
+        r->hostEd.setTextToShowWhenEmpty (ep.input ? fr ("(toutes IP)") : fr ("IP destination (ex. 192.168.1.20)"), Colours::textDim);
+        r->hostEd.setText (ep.input ? juce::String() : (ep.host.isEmpty() ? "192.168.1.20" : ep.host), juce::dontSendNotification);
+        r->hostEd.setEnabled (! ep.input);
+
+        r->portEd.setInputRestrictions (5, "0123456789");
+        r->portEd.setText (juce::String (ep.port > 0 ? ep.port : 6980), juce::dontSendNotification);
+
+        r->streamEd.setInputRestrictions (16);
+        r->streamEd.setTextToShowWhenEmpty (ep.input ? fr ("Nom ou * (tous)") : fr ("Nom du flux"), Colours::textDim);
+        r->streamEd.setText (ep.stream.isEmpty() ? (ep.input ? "*" : "Stream1") : ep.stream, juce::dontSendNotification);
+
+        r->statusLabel.setFont (juce::FontOptions (11.5f));
+        r->statusLabel.setColour (juce::Label::textColourId, Colours::textDim);
+
+        r->dirBox.onChange = [this, r]
+        {
+            const bool isIn = r->dirBox.getSelectedId() == 1;
+            r->hostEd.setEnabled (! isIn);
+            if (! isIn && r->hostEd.getText().trim().isEmpty())
+                r->hostEd.setText ("192.168.1.20", juce::dontSendNotification);
+            if (isIn && r->streamEd.getText().trim().isEmpty())
+                r->streamEd.setText ("*", juce::dontSendNotification);
+            saveToConfig();
+        };
+        for (auto* ed : { &r->hostEd, &r->portEd, &r->streamEd })
+        {
+            ed->onFocusLost = [this] { saveToConfig(); };
+            ed->onReturnKey = [this] { saveToConfig(); };
+        }
+        r->delBtn.setTooltip (fr ("Supprimer ce flux VBAN"));
+        r->delBtn.onClick = [this, r]
+        {
+            rows.removeObject (r);
+            saveToConfig();
+            if (auto* p = getParentComponent()) p->resized();
+            resized();
+            repaint();
+        };
+        r->routeBtn.setTooltip (fr ("Affecter directement ce flux VBAN à un Groupe ou une entrée / sortie de Diligence"));
+        r->routeBtn.onClick = [this, r]
+        {
+            saveToConfig();
+            Vban::Endpoint cur;
+            cur.input = (r->dirBox.getSelectedId() == 1);
+            cur.host = r->hostEd.getText().trim();
+            cur.port = juce::jlimit (1, 65535, r->portEd.getText().getIntValue());
+            cur.stream = r->streamEd.getText().trim();
+            if (cur.stream.isEmpty()) cur.stream = cur.input ? "*" : "Stream1";
+            if (! cur.input && cur.host.isEmpty()) cur.host = "127.0.0.1";
+            const auto devName = cur.name();
+
+            juce::PopupMenu m;
+            if (cur.input)
+            {
+                m.addSectionHeader (fr ("Envoyer « ") + devName + fr (" » vers un groupe :"));
+                for (int b = 0; b < AudioEngine::numBuses; ++b)
+                    m.addItem (100 + b, core.engine.getBusName (b));
+                m.addSeparator();
+                m.addItem (10, fr ("Ouvrir seulement dans une entrée externe libre"));
+            }
+            else
+            {
+                m.addSectionHeader (fr ("Envoyer vers « ") + devName + fr (" » depuis :"));
+                m.addItem (200, "MASTER");
+                for (int b = 0; b < AudioEngine::numBuses; ++b)
+                    m.addItem (201 + b, core.engine.getBusName (b));
+            }
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&r->routeBtn), [this, devName, isIn = cur.input] (int res)
+            {
+                if (res <= 0) return;
+                if (isIn)
+                {
+                    int slot = -1;
+                    for (int a = 0; a < AudioEngine::numExtIns; ++a)
+                        if (core.getExtInKind (a) == AppCore::ExtInKind::Device && core.getExtInTarget (a) == devName)
+                            slot = a;
+                    if (slot < 0)
+                    {
+                        slot = core.firstFreeExtIn();
+                        if (slot >= 0)
+                            core.setExtIn (slot, AppCore::ExtInKind::Device, devName);
+                    }
+                    if (slot >= 0 && res >= 100 && res < 100 + AudioEngine::numBuses)
+                    {
+                        const int b = res - 100;
+                        core.matrix.setGain (core.engine.sourceForExtIn (slot, 0), core.engine.destForBus (b, 0), 1.0f);
+                        core.matrix.setGain (core.engine.sourceForExtIn (slot, 1), core.engine.destForBus (b, 1), 1.0f);
+                    }
+                }
+                else
+                {
+                    const int srcL = res == 200 ? core.engine.sourceForMaster (0) : core.engine.sourceForBus (res - 201, 0);
+                    const int srcR = res == 200 ? core.engine.sourceForMaster (1) : core.engine.sourceForBus (res - 201, 1);
+                    core.setSourceSentToDevice (srcL, srcR, devName, true);
+                }
+                updateStatus();
+            });
+        };
+
+        for (auto* c : std::initializer_list<juce::Component*> { &r->dirBox, &r->hostEd, &r->portEd, &r->streamEd, &r->statusLabel, &r->routeBtn, &r->delBtn })
+            r->addAndMakeVisible (c);
+        addAndMakeVisible (r);
+    };
+
+    for (auto& e : entries)
+        makeRow (e);
+    updateStatus();
+    resized();
+}
+
+void SettingsView::VbanPanel::saveToConfig()
+{
+    std::vector<Vban::Endpoint> list;
+    for (auto* r : rows)
+    {
+        Vban::Endpoint e;
+        e.input = (r->dirBox.getSelectedId() == 1);
+        e.host = r->hostEd.getText().trim();
+        e.port = juce::jlimit (1, 65535, r->portEd.getText().getIntValue() > 0 ? r->portEd.getText().getIntValue() : 6980);
+        e.stream = r->streamEd.getText().trim();
+        if (e.stream.isEmpty()) e.stream = e.input ? "*" : "Stream1";
+        if (! e.input && e.host.isEmpty()) e.host = "127.0.0.1";
+        list.push_back (e);
+    }
+    Vban::setEntries (list);
+    updateStatus();
+}
+
+void SettingsView::VbanPanel::addEndpoint (bool isInput)
+{
+    auto list = Vban::getEntries();
+    Vban::Endpoint e;
+    e.input = isInput;
+    e.port = 6980;
+    e.host = isInput ? juce::String() : juce::String ("192.168.1.20");
+    e.stream = isInput ? "*" : ("Stream" + juce::String ((int) list.size() + 1));
+    list.push_back (e);
+    Vban::setEntries (list);
+    loadFromConfig();
+}
+
+void SettingsView::VbanPanel::updateStatus()
+{
+    for (auto* r : rows)
+    {
+        Vban::Endpoint e;
+        e.input = (r->dirBox.getSelectedId() == 1);
+        e.host = r->hostEd.getText().trim();
+        e.port = juce::jlimit (1, 65535, r->portEd.getText().getIntValue() > 0 ? r->portEd.getText().getIntValue() : 6980);
+        e.stream = r->streamEd.getText().trim();
+        if (e.stream.isEmpty()) e.stream = e.input ? "*" : "Stream1";
+        if (! e.input && e.host.isEmpty()) e.host = "127.0.0.1";
+        const auto devName = e.name();
+
+        juce::String st = fr ("Prêt (non branché)");
+        bool active = false;
+        if (e.input)
+        {
+            for (int a = 0; a < AudioEngine::numExtIns; ++a)
+                if (core.getExtInKind (a) == AppCore::ExtInKind::Device && core.getExtInTarget (a) == devName)
+                {
+                    st = core.getExtInStatus (a);
+                    active = true;
+                    break;
+                }
+        }
+        else
+        {
+            for (int v = 0; v < AudioEngine::numExtOuts; ++v)
+                if (core.getExtOutDevice (v) == devName)
+                {
+                    st = core.getExtOutStatus (v);
+                    active = true;
+                    break;
+                }
+        }
+        if (r->statusLabel.getText() != st)
+        {
+            r->statusLabel.setText (st, juce::dontSendNotification);
+            r->statusLabel.setColour (juce::Label::textColourId, active ? Colours::on : Colours::textDim);
+        }
+    }
+}
+
+void SettingsView::VbanPanel::paint (juce::Graphics& g)
+{
+    for (auto* r : rows)
+    {
+        auto b = r->getBounds().toFloat().reduced (1.0f, 2.0f);
+        g.setColour (Colours::panelLight);
+        g.fillRoundedRectangle (b, 4.0f);
+        g.setColour (r->dirBox.getSelectedId() == 1 ? Colours::ext : Colours::output);
+        g.fillRect (b.removeFromLeft (3.0f));
+    }
+}
+
+void SettingsView::VbanPanel::resized()
+{
+    int y = 4;
+    const int w = getWidth();
+    for (auto* r : rows)
+    {
+        r->setBounds (0, y, w, 40);
+        auto line = r->getLocalBounds().reduced (10, 6);
+        r->dirBox.setBounds (line.removeFromLeft (140));
+        line.removeFromLeft (6);
+        r->hostEd.setBounds (line.removeFromLeft (155));
+        line.removeFromLeft (6);
+        r->portEd.setBounds (line.removeFromLeft (68));
+        line.removeFromLeft (6);
+        r->streamEd.setBounds (line.removeFromLeft (130));
+        line.removeFromLeft (8);
+        r->delBtn.setBounds (line.removeFromRight (30));
+        line.removeFromRight (6);
+        r->routeBtn.setBounds (line.removeFromRight (96));
+        line.removeFromRight (6);
+        r->statusLabel.setBounds (line);
+        y += 44;
+    }
 }
 
 } // namespace diligence

@@ -187,7 +187,7 @@ void HeaderBar::paint (juce::Graphics& g)
             pill ("INTERFACE", fr ("Service audio Windows en panne : redémarrez le PC"), interfaceW, Colours::mute);
         else
             pill ("INTERFACE", deviceText, interfaceW,
-                  deviceOk ? (core.isProfileDeviceActive() ? Colours::on : Colours::solo) : Colours::mute);
+                  deviceOk ? Colours::on : Colours::mute);
     }
 }
 

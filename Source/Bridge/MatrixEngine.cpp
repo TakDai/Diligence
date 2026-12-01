@@ -444,7 +444,7 @@ juce::String withPatch (const juce::String& original, const MatrixModel& model)
 {
     auto text = editTags (original, "Point", [] (const juce::String&) { return juce::String(); });
 
-    for (auto* slotTag : { "VAIOSlot", "VASIOSlot" })
+    for (auto* slotTag : { "VAIOSlot", "VASIOSlot", "VBANSlot", "VBANAUDIOIn", "VBANAUDIOOut" })
         text = editTags (text, slotTag, [&] (const juce::String& tag)
         {
             const auto* slot = model.findSlot (getAttribute (tag, "uniq"));

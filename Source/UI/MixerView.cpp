@@ -72,7 +72,7 @@ ChannelStripComponent::ChannelStripComponent (AppCore& c, int ch)
     for (auto* comp : std::initializer_list<juce::Component*> { &phase, &fxMono, &fxSlots, &solo, &mute, &pan, &fader, &inMeter, &outMeter })
         addAndMakeVisible (comp);
 
-    // LINK sur les voies impaires (1, 3, 5…) : lie la paire, comme sur la console TASCAM
+    // LINK sur les voies impaires (1, 3, 5…) : lie la paire stéréo (1-2, 3-4…)
     if (ch % 2 == 0)
         addAndMakeVisible (link);
 
@@ -217,7 +217,7 @@ void BusStripComponent::refreshSendButton()
     sendButton.setTooltip (fr ("Bus ") + juce::String (bus + 1) + fr (" : où envoyer ce groupe de pistes.\n")
                            + (sends.isEmpty() ? fr ("Pour l'instant, il ne va nulle part (sauf OBS, via la source « Diligence »).")
                                               : fr ("Envoyé vers : ") + sends)
-                           + fr ("\nClic : sorties TASCAM, micros virtuels, autres sorties Windows."));
+                           + fr ("\nClic : sorties de l'interface, DAW / VBAN, autres sorties Windows."));
 }
 
 void BusStripComponent::showSendMenu()

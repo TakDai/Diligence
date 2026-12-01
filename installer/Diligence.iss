@@ -68,6 +68,10 @@ Name: "vstdenoise"; Description: "Réduction de bruit micro gratuite (RNNoise, V
 
 [Files]
 Source: "{#BuildDir}\Diligence.exe"; DestDir: "{app}"; Flags: ignoreversion
+#ifdef AsioDriverDir
+; Pilote ASIO virtuel 64 bits « Diligence ASIO » : enregistré sous HKLM\SOFTWARE\ASIO pour Ableton Live, Reaper, FL Studio…
+Source: "{#AsioDriverDir}\diligence-asio.dll"; DestDir: "{app}"; Flags: ignoreversion regserver 64bit
+#endif
 Source: "..\README.md"; DestDir: "{app}"; DestName: "LISEZMOI.md"; Flags: ignoreversion
 Source: "..\docs\TASCAM-US16x08.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 #ifdef ObsPluginDir

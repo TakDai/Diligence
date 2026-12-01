@@ -195,6 +195,64 @@ juce::StringArray listDevices (bool inputs)
     return out;
 }
 
+
+std::vector<Endpoint> getEntries()
+{
+    std::vector<Endpoint> out;
+    for (auto line : juce::StringArray::fromLines (getConfigText()))
+    {
+        line = line.trim();
+        if (line.isEmpty() || line.startsWithChar ('#'))
+            continue;
+        auto t = juce::StringArray::fromTokens (line, " \t", "");
+        t.removeEmptyStrings();
+        Endpoint e;
+        if (t[0].equalsIgnoreCase ("in") && t.size() >= 2)
+        {
+            e.input = true;
+            e.port = t[1].getIntValue();
+            e.stream = t.size() >= 3 ? t[2] : "*";
+        }
+        else if (t[0].equalsIgnoreCase ("out") && t.size() >= 3)
+        {
+            e.input = false;
+            e.host = t[1];
+            e.port = t[2].getIntValue();
+            e.stream = t.size() >= 4 ? t[3] : "Stream1";
+        }
+        else continue;
+        if (e.port > 0 && e.port < 65536)
+            out.push_back (e);
+    }
+    return out;
+}
+
+void setEntries (const std::vector<Endpoint>& entries)
+{
+    juce::String txt = "# Flux VBAN configurés dans Diligence\n";
+    for (auto& e : entries)
+    {
+        if (e.input)
+            txt << "in " << e.port << " " << (e.stream.isEmpty() ? juce::String ("*") : e.stream) << "\n";
+        else
+            txt << "out " << (e.host.isEmpty() ? juce::String ("127.0.0.1") : e.host) << " " << e.port << " "
+                << (e.stream.isEmpty() ? juce::String ("Stream1") : e.stream) << "\n";
+    }
+    setConfigText (txt);
+}
+
+juce::StringArray localIpAddresses()
+{
+    juce::StringArray ips;
+    for (auto& a : juce::IPAddress::getAllAddresses (false))
+    {
+        const auto s = a.toString();
+        if (s != "127.0.0.1" && ! s.startsWith ("169.254.") && ! s.contains (":"))
+            ips.addIfNotAlreadyThere (s);
+    }
+    return ips;
+}
+
 //==============================================================================
 Session::Session (ClockBridge& b, const Endpoint& e, double rate, int block)
     : juce::Thread ("VBAN"), bridge (b), ep (e), engineRate (rate), engineBlock (block) {}

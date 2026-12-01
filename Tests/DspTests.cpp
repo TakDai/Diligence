@@ -6,6 +6,8 @@
 #include "../Source/Bridge/MatrixEngine.h"
 #include "../Source/Bridge/MatrixModel.h"
 #include "../Source/Bridge/Vban.h"
+#include "../Source/Bridge/AsioShare.h"
+#include "../Source/Bridge/DawBridge.h"
 #include <iostream>
 #include <juce_core/juce_core.h>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -994,3 +996,45 @@ struct VbanTests : public juce::UnitTest
     }
 };
 static VbanTests vbanTests;
+
+struct AsioShareTests : public juce::UnitTest
+{
+    AsioShareTests() : juce::UnitTest ("Diligence ASIO (pont DAW)", "Moteur") {}
+
+    void runTest() override
+    {
+        using namespace diligence;
+        beginTest ("Mémoire partagée DAW <-> Diligence");
+        asioshare::Mapping m1, m2;
+        expect (m1.createOrOpen (true));
+        expect (m2.createOrOpen (false));
+        auto* h1 = m1.header();
+        auto* h2 = m2.header();
+        expect (h1 != nullptr && h2 != nullptr);
+
+        std::vector<float> inL (256), inR (256), outL (256), outR (256);
+        for (int i = 0; i < 256; ++i)
+        {
+            inL[(size_t) i] = std::sin ((float) i * 0.05f);
+            inR[(size_t) i] = -inL[(size_t) i];
+        }
+        asioshare::PairReader reader;
+        reader.pos = h1->fromDaw[0].writePos.load();
+        reader.started = true;
+        asioshare::writePair (h1->fromDaw[0], asioshare::fromDawData (h1, 0), inL.data(), inR.data(), 256);
+        expectEquals (reader.readExact (h2->fromDaw[0], asioshare::fromDawData (h2, 0), outL.data(), outR.data(), 256, 256), 256);
+        expectWithinAbsoluteError (outL[10], inL[10], 1.0e-5f);
+        expectWithinAbsoluteError (outR[10], inR[10], 1.0e-5f);
+
+        beginTest ("Noms des points d'accès DAW");
+        const auto ins = DawBridge::listDevices (true);
+        const auto outs = DawBridge::listDevices (false);
+        expectEquals (ins.size(), 4);
+        expectEquals (outs.size(), 4);
+        bool dir = false;
+        int pair = -1;
+        expect (DawBridge::parseEndpoint (ins[2], dir, pair) && dir && pair == 2);
+        expect (DawBridge::parseEndpoint (outs[1], dir, pair) && ! dir && pair == 1);
+    }
+};
+static AsioShareTests asioShareTests;

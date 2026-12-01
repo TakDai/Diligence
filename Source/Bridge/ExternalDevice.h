@@ -3,6 +3,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "ClockBridge.h"
 #include "Vban.h"
+#include "DawBridge.h"
 
 namespace diligence
 {
@@ -39,8 +40,8 @@ public:
     bool open (juce::AudioDeviceManager& dm, const juce::String& deviceName, bool isInput, double engineRate, int engineBlock);
     void close();
 
-    bool isOpen() const noexcept              { return (device != nullptr && device->isPlaying()) || (vban != nullptr && vban->isRunning()); }
-    juce::String getStatus() const            { return vban != nullptr ? vban->getStatus() : status; }
+    bool isOpen() const noexcept              { return (device != nullptr && device->isPlaying()) || (vban != nullptr && vban->isRunning()) || (daw != nullptr && daw->isRunning()); }
+    juce::String getStatus() const            { return daw != nullptr ? daw->getStatus() : (vban != nullptr ? vban->getStatus() : status); }
     juce::String getDeviceName() const        { return name; }
 
 private:
@@ -51,7 +52,8 @@ private:
 
     ClockBridge& bridge;
     std::unique_ptr<juce::AudioIODevice> device;
-    std::unique_ptr<Vban::Session> vban;   // point d'accès VBAN réseau au lieu d'une carte son
+    std::unique_ptr<Vban::Session> vban;
+    std::unique_ptr<DawBridge::Session> daw;   // pont « Diligence ASIO » vers Ableton / DAW   // point d'accès VBAN réseau au lieu d'une carte son
     juce::String name, status { "Libre" };
     bool input = false;
 };

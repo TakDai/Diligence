@@ -56,6 +56,9 @@ namespace Vban
     juce::String getConfigText();
     void setConfigText (const juce::String& text);
     juce::StringArray listDevices (bool inputs);   // noms, prêts pour les listes de périphériques
+    std::vector<Endpoint> getEntries();
+    void setEntries (const std::vector<Endpoint>& entries);
+    juce::StringArray localIpAddresses();
 
     /** Une réception ou une émission en cours. Même rôle qu'un périphérique audio : alimente / lit un ClockBridge. */
     class Session : private juce::Thread

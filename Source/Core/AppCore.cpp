@@ -27,6 +27,7 @@ AppCore::AppCore()
 
     if (obsShare.create())
         engine.setBusShare (obsShare.header());
+    asioShare.createOrOpen (true);
 }
 
 AppCore::~AppCore()
@@ -45,6 +46,7 @@ AppCore::~AppCore()
     deviceManager.closeAudioDevice();
     engine.setBusShare (nullptr);
     obsShare.close();
+    asioShare.close();
 
     // les plugins sont libérés avant le gestionnaire de formats
     for (int t = 0; t < AudioEngine::numFxTargets; ++t)
@@ -805,6 +807,11 @@ void AppCore::reconfigureBridges()
 
     bridgedRate = dev->getCurrentSampleRate();
     bridgedBlock = dev->getCurrentBufferSizeSamples();
+    if (auto* ah = asioShare.header())
+    {
+        ah->engineSampleRate.store ((uint32_t) juce::roundToInt (bridgedRate), std::memory_order_relaxed);
+        ah->engineBlockSize.store ((uint32_t) juce::jmax (64, bridgedBlock), std::memory_order_relaxed);
+    }
     syncMatrixClock (juce::roundToInt (bridgedRate));
     alignWindowsAudio();   // avant d'ouvrir les périphériques Windows : ils s'ouvrent alors sans conversion
 
@@ -1056,6 +1063,8 @@ void AppCore::applySessionVbPatch()
             vbRemovals.add (MatrixModel::pointCommand (p, false));
     }
     vbModel.replacePoints (sessionVbPoints);
+    for (auto& sl : vbModel.getSlots())
+        vbModel.setOnline (sl.suid, sessionVbOnline.contains (sl.suid));
     for (auto& suid : sessionVbOnline)
         vbModel.setOnline (suid, true);
 }
@@ -1075,11 +1084,10 @@ juce::StringArray AppCore::vbPatchCommands()
         }
     };
     for (auto& slot : vbModel.getSlots())
-        if (slot.online || slot.suid.startsWithIgnoreCase ("VAIO"))
-        {
-            c << MatrixModel::onlineCommand (slot.suid, true) << " ";
-            flush (false);
-        }
+    {
+        c << MatrixModel::onlineCommand (slot.suid, slot.online) << " ";
+        flush (false);
+    }
     flush (true);
     for (auto& r : vbRemovals)
     {
@@ -1128,10 +1136,26 @@ void AppCore::setVbPatched (int in, int out, bool on)
         setMatrixPoints ("VAIO" + juce::String (in + 1), 1, "VAIO" + juce::String (out + 1), 1, 8, on);
 }
 
+void AppCore::persistMatrixConfig()
+{
+    if (! MatrixEngine::isRunning())
+    {
+        const auto cfg = MatrixEngine::configFile();
+        if (cfg.existsAsFile())
+        {
+            const auto fixed = MatrixEngine::withPatch (MatrixEngine::fixConfigForDiligence (cfg.loadFileAsString()), vbModel);
+            cfg.replaceWithText (fixed, false, false, nullptr);
+        }
+    }
+    saveSession (getDefaultSessionFile());
+}
+
 void AppCore::setMatrixSlotOnline (const juce::String& suid, bool online)
 {
     vbModel.setOnline (suid, online);
+    ++layoutSerial;
     MatrixEngine::sendCommand (MatrixModel::onlineCommand (suid, online));
+    persistMatrixConfig();
 }
 
 void AppCore::setMatrixPoints (const juce::String& slotIn, int in, const juce::String& slotOut, int out, int count, bool on, float dBGain)
@@ -1155,6 +1179,8 @@ void AppCore::setMatrixPoints (const juce::String& slotIn, int in, const juce::S
     }
     if (c.isNotEmpty())
         MatrixEngine::sendCommand (c.trim());
+    ++layoutSerial;
+    persistMatrixConfig();
 }
 
 void AppCore::setExtIn (int slot, ExtInKind kind, const juce::String& target)
@@ -1607,7 +1633,7 @@ juce::String AppCore::describeBusSends (int bus) const
 
 bool AppCore::isVirtualDevice (const juce::String& n)
 {
-    for (auto* k : { "VBAN", "VB-Audio", "CABLE", "VAIO", "Voicemeeter", "VBMatrix", "VB-Matrix", "Virtual" })
+    for (auto* k : { "Diligence ASIO", "VBAN", "VB-Audio", "CABLE", "VAIO", "Voicemeeter", "VBMatrix", "VB-Matrix", "Virtual" })
         if (n.containsIgnoreCase (k))
             return true;
     return false;
@@ -1672,32 +1698,49 @@ juce::String AppCore::shortName (const juce::String& deviceName)
 
 void AppCore::selectProfileDeviceIfAvailable()
 {
-    // 1) Préférer le type "ASIO" (Windows) — c'est lui qui donne la latence la plus basse.
+    // Cherche une interface ASIO physique disponible (évite les pilotes virtuels : Diligence ASIO, VB-Matrix, Voicemeeter).
+    auto isVirtualAsio = [] (const juce::String& n)
+    {
+        for (auto* k : { "Diligence ASIO", "VB-Audio", "VASIO", "Voicemeeter", "ASIO4ALL", "ReaRoute" })
+            if (n.containsIgnoreCase (k))
+                return true;
+        return false;
+    };
+
     for (auto* type : deviceManager.getAvailableDeviceTypes())
     {
         if (type->getTypeName() != "ASIO")
             continue;
 
         type->scanForDevices();
-        for (auto& name : type->getDeviceNames())
-        {
-            if (! getTascamUS16x08Profile().matchesDeviceName (name))
-                continue;
+        const auto names = type->getDeviceNames();
+        juce::StringArray ordered;
+        for (auto& n : names)
+            if (! isVirtualAsio (n) && getTascamUS16x08Profile().matchesDeviceName (n))
+                ordered.add (n);
+        for (auto& n : names)
+            if (! isVirtualAsio (n))
+                ordered.addIfNotAlreadyThere (n);
 
+        for (auto& name : ordered)
+        {
             deviceManager.setCurrentAudioDeviceType ("ASIO", true);
             auto setup = deviceManager.getAudioDeviceSetup();
             setup.inputDeviceName = name;
             setup.outputDeviceName = name;
             setup.useDefaultInputChannels = true;
             setup.useDefaultOutputChannels = true;
-            setup.inputChannels.setRange (0, profile.numInputs(), true);
-            setup.outputChannels.setRange (0, profile.numOutputs(), true);
+            setup.inputChannels.setRange (0, AudioEngine::maxChannels, true);
+            setup.outputChannels.setRange (0, AudioEngine::maxChannels, true);
             setup.sampleRate = 48000.0;
-            setup.bufferSize = 128;   // en ASIO, la taille réelle est imposée par le panneau TASCAM
+            setup.bufferSize = 128;
 
             const auto err = deviceManager.setAudioDeviceSetup (setup, true);
             if (err.isEmpty())
+            {
+                adaptProfileToDevice();
                 return;
+            }
             juce::Logger::writeToLog ("ASIO : ouverture de " + name + " impossible : " + err);
         }
     }
@@ -1884,8 +1927,6 @@ juce::String AppCore::getStatusText() const
       << " | " << juce::String (sr / 1000.0, 1) << " kHz | " << bs << fr (" éch.")
       << fr (" | latence ≈ ") << juce::String (latencyMs, 1) << " ms"
       << " | CPU " << juce::String (deviceManager.getCpuUsage() * 100.0, 1) << " %";
-    if (! isProfileDeviceActive())
-        s << " | (" << profile.displayName << fr (" non détectée)");
     return s;
 }
 

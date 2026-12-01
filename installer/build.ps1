@@ -222,10 +222,28 @@ if ($SkipObs) {
 }
 
 # ------------------------------------------------------------------------------
+Step "4b/5  Pilote virtuel Diligence ASIO (Ableton / DAW)"
+$asioDriverDir = $null
+try {
+    $asioBuild = Join-Path $Build 'asio-driver'
+    & $cmake -S (Join-Path $Root 'asio-driver') -B $asioBuild -G 'Visual Studio 17 2022' -A x64
+    if ($LASTEXITCODE -eq 0) {
+        & $cmake --build $asioBuild --config Release
+        if ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $asioBuild 'Release\diligence-asio.dll'))) {
+            $asioDriverDir = Join-Path $asioBuild 'Release'
+            Write-Host "Pilote Diligence ASIO : $asioDriverDir\diligence-asio.dll" -ForegroundColor Green
+        }
+    }
+} catch {
+    Write-Host "Pilote Diligence ASIO non construit : $_" -ForegroundColor Yellow
+}
+
+# ------------------------------------------------------------------------------
 Step "5/5  Installateur"
 $version = (Select-String -Path (Join-Path $Root 'CMakeLists.txt') -Pattern 'project\(Diligence VERSION ([0-9.]+)').Matches[0].Groups[1].Value
 $isccArgs = @("/DAppVersion=$version", "/DBuildDir=$(Split-Path -Parent $exe)", "/O$SetupDir")
 if ($obsPluginDir) { $isccArgs += "/DObsPluginDir=$obsPluginDir"; $isccArgs += "/DObsRootDir=$obsRoot" }
+if ($asioDriverDir) { $isccArgs += "/DAsioDriverDir=$asioDriverDir" }
 & $iscc @isccArgs (Join-Path $PSScriptRoot 'Diligence.iss')
 if ($LASTEXITCODE -ne 0) { Fail "Inno Setup a échoué." }
 
