@@ -152,9 +152,34 @@ void MatrixModel::replacePoints (const std::vector<Point>& newPoints)
 
 bool MatrixModel::hasPoint (const juce::String& slotIn, int in, const juce::String& slotOut, int out) const
 {
+    return findPoint (slotIn, in, slotOut, out) != nullptr;
+}
+
+const MatrixModel::Point* MatrixModel::findPoint (const juce::String& slotIn, int in, const juce::String& slotOut, int out) const
+{
     for (auto& p : points)
         if (p.in == in && p.out == out && p.slotIn.equalsIgnoreCase (slotIn) && p.slotOut.equalsIgnoreCase (slotOut))
+            return &p;
+    return nullptr;
+}
+
+bool MatrixModel::isSlotUsed (const juce::String& suid, bool asInput) const
+{
+    for (auto& p : points)
+        if ((asInput ? p.slotIn : p.slotOut).equalsIgnoreCase (suid))
             return true;
+    return false;
+}
+
+bool MatrixModel::hasPointsInRange (const juce::String& suid, bool asInput, int ch1, int ch2) const
+{
+    for (auto& p : points)
+    {
+        const auto& s = asInput ? p.slotIn : p.slotOut;
+        const int ch = asInput ? p.in : p.out;
+        if (s.equalsIgnoreCase (suid) && ch >= ch1 && ch <= ch2)
+            return true;
+    }
     return false;
 }
 

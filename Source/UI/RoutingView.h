@@ -40,38 +40,67 @@ public:
     void setStereoView (bool stereo);
     bool isStereoView() const noexcept { return stereo; }
 
-    static constexpr int cell = 24, groupBand = 22, rowHeader = 200, colHeader = 128;
+    /** Masque les groupes, slots et canaux non utilisés. */
+    void setHideUnused (bool hide);
+    bool isHideUnused() const noexcept { return hideUnused; }
+    void showAllHidden();
+    bool hasHiddenItems() const noexcept { return ! srcHiddenGroups.isEmpty() || ! dstHiddenGroups.isEmpty() || ! hiddenVbInSlots.isEmpty() || ! hiddenVbOutSlots.isEmpty(); }
+
+    static constexpr int cell = 24, groupBand = 22, rowHeader = 210, colHeader = 134;
 
 private:
-    // vb : famille VB-Matrix (lignes = VBMatrix In n, colonnes = VBMatrix Out n). Elles portent les index des entrées /
-    // sorties Windows fixes 1-8 ; Diligence pose en coulisses le point VB-Matrix qui va avec.
-    struct Group { juce::String name; juce::Colour colour; int first = 0, count = 0; bool stereo = false; bool vb = false; };
-    struct Slot  { int index = -1; int group = 0; int pos = 0; int size = 0; bool header = false; int width = 1; };
+    // vb : VAIO1..8 (lignes = VBMatrix In n / Out n, colonnes = VBMatrix Out n / In n).
+    // vbExtra : VASIO8..VASIO512 et autres slots de VB-Matrix (ASIO, VBAN, WDM...).
+    struct Group { juce::String id, name; juce::Colour colour; int first = 0, count = 0; bool stereo = false; bool vb = false; bool vbExtra = false; };
+    struct Slot
+    {
+        int index = -1;
+        int group = 0;
+        int pos = 0;
+        int size = 0;
+        bool header = false;
+        int width = 1;
+        juce::String vbSuid;
+        int vbFirst = 1;
+        int vbCount = 0;
+        bool vbSlotHeader = false;
+    };
     struct CellState { int connected = 0, total = 0; float gain = 0.0f; bool dry = false, mono = false, fx = false; };
     bool canBeDry (const Slot& r) const;
     bool canBeFx (const Slot& r) const;    // entrée brute (IN n) : peut prendre les effets de sa voie   // source avec une chaîne d'effets possible : voie de la console, groupe
 
     std::vector<std::pair<int, int>> links (const Slot& r, const Slot& c) const;
+    std::vector<std::pair<int, int>> vbLinks (const Slot& r, const Slot& c) const;
     CellState stateOf (const Slot& r, const Slot& c) const;
     void setGain (const Slot& r, const Slot& c, float gain);
     juce::String rowName (const Slot& r) const;
     juce::String colName (const Slot& c) const;
     juce::Colour sourceColour (int src) const;
+    juce::Colour rowColour (const Slot& r) const;
     const Slot* rowAt (int y) const;
     const Slot* colAt (int x) const;
+    bool isCellRoutable (const Slot& r, const Slot& c) const;
     bool cellAt (juce::Point<int> p, const Slot*& row, const Slot*& col) const;
     void showGainMenu (const Slot& r, const Slot& c);
-    bool isVbRow (const Slot& r) const { return ! r.header && srcGroups[(size_t) r.group].vb; }
-    bool isVbCol (const Slot& c) const { return ! c.header && dstGroups[(size_t) c.group].vb; }
+    void showGroupMenu (bool isSource, const Group& grp);
+    void showVbSlotMenu (bool isInput, const Slot& s);
+    void renameVaio (const juce::String& suid, bool input);
+    bool isVbRow (const Slot& r) const { return ! r.header && r.vbSuid.isNotEmpty(); }
+    bool isVbCol (const Slot& c) const { return ! c.header && c.vbSuid.isNotEmpty(); }
     int vbOfRow (const Slot& r) const;
     int vbOfCol (const Slot& c) const;
 
     AppCore& core;
     bool stereo = true;
+    bool hideUnused = false;
     std::vector<Group> srcGroups, dstGroups;
     std::vector<Slot> rows, cols;
-    std::array<bool, 8> srcCollapsed {}, dstCollapsed {};
-    int layoutSources = -1, layoutDests = -1;
+    juce::StringArray srcCollapsed, dstCollapsed;
+    juce::StringArray srcHiddenGroups, dstHiddenGroups;
+    juce::StringArray hiddenVbInSlots, hiddenVbOutSlots;
+    juce::StringArray vbExpandedIn, vbExpandedOut;
+    int layoutSources = -1, layoutDests = -1, layoutVbSlots = -1, layoutSerial = -1;
+    bool layoutVbFixed = false;
 
     enum class DragMode { None, Paint, Gain };
     DragMode dragMode = DragMode::None;
@@ -144,6 +173,7 @@ private:
     juce::TextButton directButton { fr ("Entrées → sorties") };
     juce::TextButton clearButton { "Tout effacer" };
     juce::TextButton foldButton { "Tout replier" }, unfoldButton { fr ("Tout déplier") };
+    juce::TextButton hideUnusedButton { fr ("Masquer inutilisés") };
     juce::TextButton stereoButton { fr ("STÉRÉO") }, monoButton { "MONO (L / R)" };
     juce::Viewport viewport;
     RoutingGrid grid;

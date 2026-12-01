@@ -32,19 +32,30 @@ namespace
 //==============================================================================
 RoutingGrid::RoutingGrid (AppCore& c) : core (c)
 {
-    srcCollapsed[3] = true;   // entrées directes (brutes) repliées par défaut
+    srcCollapsed.add ("input");   // entrées directes (brutes) repliées par défaut
     rebuildLayout();
 }
 
 bool RoutingGrid::needsRebuild() const
 {
-    return layoutSources != core.engine.getNumSources() || layoutDests != core.engine.getNumDestinations();
+    return layoutSources != core.engine.getNumSources()
+        || layoutDests != core.engine.getNumDestinations()
+        || layoutVbSlots != (int) core.getMatrixModel().getSlots().size()
+        || layoutVbFixed != core.isVbFixed()
+        || layoutSerial != core.getLayoutSerial();
 }
 
 void RoutingGrid::setAllCollapsed (bool collapsed)
 {
-    srcCollapsed.fill (collapsed);
-    dstCollapsed.fill (collapsed);
+    srcCollapsed.clear();
+    dstCollapsed.clear();
+    if (collapsed)
+    {
+        for (auto& g : srcGroups) srcCollapsed.add (g.id);
+        for (auto& g : dstGroups) dstCollapsed.add (g.id);
+        vbExpandedIn.clear();
+        vbExpandedOut.clear();
+    }
     rebuildLayout();
 }
 
@@ -54,27 +65,59 @@ void RoutingGrid::setStereoView (bool s)
     rebuildLayout();
 }
 
+void RoutingGrid::setHideUnused (bool hide)
+{
+    hideUnused = hide;
+    rebuildLayout();
+}
+
+void RoutingGrid::showAllHidden()
+{
+    srcHiddenGroups.clear();
+    dstHiddenGroups.clear();
+    hiddenVbInSlots.clear();
+    hiddenVbOutSlots.clear();
+    rebuildLayout();
+}
+
 void RoutingGrid::rebuildLayout()
 {
     auto& e = core.engine;
     const int n = e.getNumChannels();
-
-    // Une seule grille : avec VB-Matrix, ses 8 VBMatrix In (où jouent les applis) sont des lignes et ses 8 VBMatrix Out
-    // (micros virtuels pour Discord, OBS…) des colonnes, à côté de tout le reste.
     const int vb = core.isVbFixed() ? AppCore::numVb : 0;
+    const auto& vbModel = core.getMatrixModel();
+    const auto vbExtraColour = Colours::ext.brighter (0.18f);
+
+    auto srcHasConnection = [this, &e] (int src)
+    {
+        for (int d = 0; d < e.getNumDestinations(); ++d)
+            if (core.matrix.isConnected (src, d))
+                return true;
+        return false;
+    };
+    auto dstHasConnection = [this, &e] (int dst)
+    {
+        for (int s = 0; s < e.getNumSources(); ++s)
+            if (core.matrix.isConnected (s, dst))
+                return true;
+        return false;
+    };
+
     srcGroups = {
-        { "MASTER",                         Colours::master, e.sourceForMaster (0),   2, true },
-        { "BUS",                            Colours::bus,    e.sourceForBus (0, 0),   AudioEngine::numBuses * 2, true },
-        { fr ("VB-MATRIX IN (le son des applis Windows)"), Colours::ext, e.sourceForExtIn (0, 0), vb * 2, true, true },
-        { fr ("APPLIS & PÉRIPHÉRIQUES (IN)"), Colours::ext,  e.sourceForExtIn (vb, 0), (AudioEngine::numExtIns - vb) * 2, true },
-        { fr ("ENTRÉES DIRECTES (brutes)"), Colours::mic,    e.sourceForInput (0),    n, false },
-        { fr ("VOIES DE LA CONSOLE"),       Colours::line,   e.sourceForStrip (0),    n, false },
+        { "master",      "MASTER",                                  Colours::master, e.sourceForMaster (0),   2, true },
+        { "bus",         "BUS",                                     Colours::bus,    e.sourceForBus (0, 0),   AudioEngine::numBuses * 2, true },
+        { "vb_in",       fr ("VB-MATRIX IN (applis / VAIO)"),       Colours::ext,    e.sourceForExtIn (0, 0), vb * 2, true, true, false },
+        { "vb_extra_in", fr ("VB-MATRIX · VASIO & AUTRES (IN)"),    vbExtraColour,   -1,                      0, true, false, true },
+        { "ext_in",      fr ("APPLIS & PÉRIPHÉRIQUES (IN)"),        Colours::ext,    e.sourceForExtIn (vb, 0), (AudioEngine::numExtIns - vb) * 2, true },
+        { "input",       fr ("ENTRÉES DIRECTES (brutes)"),          Colours::mic,    e.sourceForInput (0),    n, false },
+        { "strip",       fr ("VOIES DE LA CONSOLE"),                Colours::line,   e.sourceForStrip (0),    n, false },
     };
     dstGroups = {
-        { "BUS",                       Colours::bus,    e.destForBus (0, 0),    AudioEngine::numBuses * 2, true },
-        { fr ("VB-MATRIX OUT (micros virtuels)"), Colours::ext, e.destForExtOut (0, 0), vb * 2, true, true },
-        { "WINDOWS (OUT)",             Colours::ext,    e.destForExtOut (vb, 0), (AudioEngine::numExtOuts - vb) * 2, true },
-        { "SORTIES TASCAM",            Colours::output, e.destForOutput (0),    e.getNumOutputs(), true },
+        { "bus",          "BUS",                                    Colours::bus,    e.destForBus (0, 0),     AudioEngine::numBuses * 2, true },
+        { "vb_out",       fr ("VB-MATRIX OUT (micros / VAIO)"),     Colours::ext,    e.destForExtOut (0, 0),  vb * 2, true, true, false },
+        { "vb_extra_out", fr ("VB-MATRIX · VASIO & AUTRES (OUT)"),  vbExtraColour,   -1,                      0, true, false, true },
+        { "ext_out",      "WINDOWS (OUT)",                          Colours::ext,    e.destForExtOut (vb, 0), (AudioEngine::numExtOuts - vb) * 2, true },
+        { "tascam",       "SORTIES TASCAM",                         Colours::output, e.destForOutput (0),     e.getNumOutputs(), true },
     };
 
     const int rowH = stereo ? cell + 4 : cell;
@@ -83,15 +126,103 @@ void RoutingGrid::rebuildLayout()
     for (int gi = 0; gi < (int) srcGroups.size(); ++gi)
     {
         auto& grp = srcGroups[(size_t) gi];
-        if (grp.count <= 0) continue;
-        rows.push_back ({ -1, gi, y, groupBand, true, 1 });
-        y += groupBand;
-        if (srcCollapsed[(size_t) gi])
+        if (srcHiddenGroups.contains (grp.id))
             continue;
-        const int step = (stereo || grp.vb) && grp.stereo ? 2 : 1;
-        for (int i = 0; i + step <= grp.count; i += step)
+
+        std::vector<Slot> groupRows;
+        if (grp.vb || grp.vbExtra)
         {
-            rows.push_back ({ grp.first + i, gi, y, rowH, false, step });
+            for (auto& s : vbModel.getSlots())
+            {
+                const bool isVaio = s.suid.startsWithIgnoreCase ("VAIO");
+                if (grp.vb != isVaio || s.numIns <= 0 || hiddenVbInSlots.contains (s.suid))
+                    continue;
+
+                const int vaioIdx = isVaio ? s.suid.substring (4).getIntValue() - 1 : -1;
+                const bool fixed = isVaio && core.isVbFixed() && juce::isPositiveAndBelow (vaioIdx, AppCore::numVb);
+                const int engIdx = fixed ? e.sourceForExtIn (vaioIdx, 0) : -1;
+                const bool engUsed = fixed && (srcHasConnection (engIdx) || srcHasConnection (engIdx + 1)
+                                               || ! core.appsOnOutput (core.getExtOutDevice (vaioIdx)).isEmpty()
+                                               || core.defaultAppsVb() == vaioIdx
+                                               || core.getVbInName (vaioIdx).isNotEmpty()
+                                               || core.getVbOutName (vaioIdx).isNotEmpty());
+
+                if (hideUnused)
+                {
+                    if (isVaio && ! vbModel.isSlotUsed (s.suid, true) && ! engUsed)
+                        continue;
+                    if (! isVaio && ! s.online && ! vbModel.isSlotUsed (s.suid, true))
+                        continue;
+                }
+
+                groupRows.push_back ({ engIdx, gi, 0, rowH, false, fixed ? 2 : 1, s.suid, 1, s.numIns, true });
+                if (vbExpandedIn.contains (s.suid))
+                {
+                    const int step = stereo ? 2 : 1;
+                    for (int ch = 1; ch <= s.numIns; ch += step)
+                    {
+                        const int cnt = juce::jmin (step, s.numIns - ch + 1);
+                        const bool chEng = fixed && ch == 1;
+                        if (hideUnused && ! vbModel.hasPointsInRange (s.suid, true, ch, ch + cnt - 1)
+                            && ! (chEng && (srcHasConnection (engIdx) || srcHasConnection (engIdx + 1))))
+                            continue;
+                        groupRows.push_back ({ chEng ? engIdx : -1, gi, 0, rowH, false, chEng ? 2 : 1, s.suid, ch, cnt, false });
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (grp.count <= 0)
+                continue;
+            const int step = stereo && grp.stereo ? 2 : 1;
+            for (int i = 0; i + step <= grp.count; i += step)
+            {
+                const int idx = grp.first + i;
+                if (hideUnused)
+                {
+                    bool used = srcHasConnection (idx) || (step == 2 && srcHasConnection (idx + 1));
+                    if (grp.id == "bus")
+                    {
+                        const int b = (idx - e.sourceForBus (0, 0)) / 2;
+                        if (! used && core.isBusHidden (b)) continue;
+                        if (core.isBusHidden (b) && ! used) continue;
+                        used = used || ! core.isBusHidden (b);
+                    }
+                    else if (grp.id == "ext_in")
+                    {
+                        const int slot = (idx - e.sourceForExtIn (0, 0)) / 2;
+                        used = used || core.getExtInKind (slot) != AppCore::ExtInKind::None;
+                    }
+                    else if (grp.id == "input")
+                    {
+                        // entrées directes : affichées seulement si connectées quand Masquer inutilisés est actif
+                    }
+                    else if (grp.id == "strip")
+                    {
+                        const int ch = idx - e.sourceForStrip (0);
+                        used = used || ! core.isStripHidden (ch);
+                    }
+                    else
+                        used = true;
+
+                    if (! used)
+                        continue;
+                }
+                groupRows.push_back ({ idx, gi, 0, rowH, false, step, {}, 1, 0, false });
+            }
+        }
+
+        if (groupRows.empty())
+            continue;
+        rows.push_back ({ -1, gi, y, groupBand, true, 1, {}, 1, 0, false });
+        y += groupBand;
+        if (srcCollapsed.contains (grp.id))
+            continue;
+        for (auto& sr : groupRows)
+        {
+            sr.pos = y;
+            rows.push_back (sr);
             y += rowH;
         }
     }
@@ -101,20 +232,96 @@ void RoutingGrid::rebuildLayout()
     for (int gi = 0; gi < (int) dstGroups.size(); ++gi)
     {
         auto& grp = dstGroups[(size_t) gi];
-        if (grp.count <= 0) continue;
-        if (dstCollapsed[(size_t) gi])
+        if (dstHiddenGroups.contains (grp.id))
+            continue;
+
+        std::vector<Slot> groupCols;
+        if (grp.vb || grp.vbExtra)
         {
-            cols.push_back ({ -1, gi, x, groupBand + 4, true, 1 });
+            const int w = cell + 14;
+            for (auto& s : vbModel.getSlots())
+            {
+                const bool isVaio = s.suid.startsWithIgnoreCase ("VAIO");
+                if (grp.vb != isVaio || s.numOuts <= 0 || hiddenVbOutSlots.contains (s.suid))
+                    continue;
+
+                const int vaioIdx = isVaio ? s.suid.substring (4).getIntValue() - 1 : -1;
+                const bool fixed = isVaio && core.isVbFixed() && juce::isPositiveAndBelow (vaioIdx, AppCore::numVb);
+                const int engIdx = fixed ? e.destForExtOut (vaioIdx, 0) : -1;
+                const bool engUsed = fixed && (dstHasConnection (engIdx) || dstHasConnection (engIdx + 1)
+                                               || core.getVbInName (vaioIdx).isNotEmpty()
+                                               || core.getVbOutName (vaioIdx).isNotEmpty());
+
+                if (hideUnused)
+                {
+                    if (isVaio && ! vbModel.isSlotUsed (s.suid, false) && ! engUsed)
+                        continue;
+                    if (! isVaio && ! s.online && ! vbModel.isSlotUsed (s.suid, false))
+                        continue;
+                }
+
+                groupCols.push_back ({ engIdx, gi, 0, w, false, fixed ? 2 : 1, s.suid, 1, s.numOuts, true });
+                if (vbExpandedOut.contains (s.suid))
+                {
+                    const int step = stereo ? 2 : 1;
+                    for (int ch = 1; ch <= s.numOuts; ch += step)
+                    {
+                        const int cnt = juce::jmin (step, s.numOuts - ch + 1);
+                        const bool chEng = fixed && ch == 1;
+                        if (hideUnused && ! vbModel.hasPointsInRange (s.suid, false, ch, ch + cnt - 1)
+                            && ! (chEng && (dstHasConnection (engIdx) || dstHasConnection (engIdx + 1))))
+                            continue;
+                        groupCols.push_back ({ chEng ? engIdx : -1, gi, 0, w, false, chEng ? 2 : 1, s.suid, ch, cnt, false });
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (grp.count <= 0)
+                continue;
+            const int step = stereo && grp.stereo ? 2 : 1;
+            const int w = stereo ? cell + 14 : cell;
+            for (int i = 0; i + step <= grp.count; i += step)
+            {
+                const int idx = grp.first + i;
+                if (hideUnused)
+                {
+                    bool used = dstHasConnection (idx) || (step == 2 && dstHasConnection (idx + 1));
+                    if (grp.id == "bus")
+                    {
+                        const int b = (idx - e.destForBus (0, 0)) / 2;
+                        used = used || ! core.isBusHidden (b);
+                    }
+                    else if (grp.id == "ext_out")
+                    {
+                        const int slot = (idx - e.destForExtOut (0, 0)) / 2;
+                        used = used || core.getExtOutDevice (slot).isNotEmpty();
+                    }
+                    else
+                        used = true;
+
+                    if (! used)
+                        continue;
+                }
+                groupCols.push_back ({ idx, gi, 0, w, false, step, {}, 1, 0, false });
+            }
+        }
+
+        if (groupCols.empty())
+            continue;
+        if (dstCollapsed.contains (grp.id))
+        {
+            cols.push_back ({ -1, gi, x, groupBand + 4, true, 1, {}, 1, 0, false });
             x += groupBand + 4;
         }
         else
         {
-            const int step = (stereo || grp.vb) && grp.stereo ? 2 : 1;
-            const int w = stereo || grp.vb ? cell + 14 : cell;
-            for (int i = 0; i + step <= grp.count; i += step)
+            for (auto& sc : groupCols)
             {
-                cols.push_back ({ grp.first + i, gi, x, w, false, step });
-                x += w;
+                sc.pos = x;
+                cols.push_back (sc);
+                x += sc.size;
             }
         }
         x += 4;
@@ -122,6 +329,9 @@ void RoutingGrid::rebuildLayout()
 
     layoutSources = e.getNumSources();
     layoutDests = e.getNumDestinations();
+    layoutVbSlots = (int) vbModel.getSlots().size();
+    layoutVbFixed = core.isVbFixed();
+    layoutSerial = core.getLayoutSerial();
     setSize (x + 1, y + 1);
     repaint();
 }
@@ -137,18 +347,92 @@ std::vector<std::pair<int, int>> RoutingGrid::links (const Slot& r, const Slot& 
     return out;
 }
 
-int RoutingGrid::vbOfRow (const Slot& r) const { return (r.index - core.engine.sourceForExtIn (0, 0)) / 2; }
-int RoutingGrid::vbOfCol (const Slot& c) const { return (c.index - core.engine.destForExtOut (0, 0)) / 2; }
+std::vector<std::pair<int, int>> RoutingGrid::vbLinks (const Slot& r, const Slot& c) const
+{
+    std::vector<std::pair<int, int>> out;
+    if (r.vbCount == 2 && c.vbCount == 2)      { out.push_back ({ r.vbFirst, c.vbFirst }); out.push_back ({ r.vbFirst + 1, c.vbFirst + 1 }); }
+    else if (r.vbCount == 1 && c.vbCount == 2) { out.push_back ({ r.vbFirst, c.vbFirst }); out.push_back ({ r.vbFirst, c.vbFirst + 1 }); }
+    else if (r.vbCount == 2 && c.vbCount == 1) { out.push_back ({ r.vbFirst, c.vbFirst }); out.push_back ({ r.vbFirst + 1, c.vbFirst }); }
+    else                                       out.push_back ({ r.vbFirst, c.vbFirst });
+    return out;
+}
+
+int RoutingGrid::vbOfRow (const Slot& r) const
+{
+    return r.index >= 0 && r.vbSuid.startsWithIgnoreCase ("VAIO") ? (r.index - core.engine.sourceForExtIn (0, 0)) / 2 : -1;
+}
+
+int RoutingGrid::vbOfCol (const Slot& c) const
+{
+    return c.index >= 0 && c.vbSuid.startsWithIgnoreCase ("VAIO") ? (c.index - core.engine.destForExtOut (0, 0)) / 2 : -1;
+}
+
+bool RoutingGrid::isCellRoutable (const Slot& r, const Slot& c) const
+{
+    if (r.header || c.header)
+        return false;
+    if (isVbRow (r) && isVbCol (c))
+        return true;
+    return r.index >= 0 && c.index >= 0 && core.engine.isRoutable (r.index, c.index);
+}
 
 RoutingGrid::CellState RoutingGrid::stateOf (const Slot& r, const Slot& c) const
 {
     CellState st;
-    if (isVbRow (r) && isVbCol (c))   // point de VB-Matrix : VBMatrix In n → VBMatrix Out m
+    if (isVbRow (r) && isVbCol (c))   // point interne de VB-Matrix (VAIO, VASIO, ASIO, VBAN...)
     {
-        st.total = 1;
-        if (core.isVbPatched (vbOfRow (r), vbOfCol (c))) { st.connected = 1; st.gain = 1.0f; }
+        const auto& m = core.getMatrixModel();
+        if (r.vbSlotHeader != c.vbSlotHeader)
+        {
+            st.total = 2;
+            if (m.countPoints (r.vbSuid, r.vbFirst, r.vbFirst + r.vbCount - 1, c.vbSuid, c.vbFirst, c.vbFirst + c.vbCount - 1) > 0)
+            {
+                st.connected = 1;
+                st.gain = 1.0f;
+            }
+            return st;
+        }
+        if (r.vbSlotHeader && c.vbSlotHeader)
+        {
+            const int n = juce::jmin (r.vbCount, c.vbCount);
+            int diag = 0;
+            float maxDb = minDb;
+            for (int k = 0; k < n; ++k)
+                if (const auto* pt = m.findPoint (r.vbSuid, 1 + k, c.vbSuid, 1 + k))
+                {
+                    ++diag;
+                    maxDb = juce::jmax (maxDb, pt->dBGain);
+                }
+            if (diag == n && n > 0)
+            {
+                st.connected = 1;
+                st.total = 1;
+                st.gain = juce::Decibels::decibelsToGain (maxDb);
+            }
+            else if (diag > 0 || m.countPoints (r.vbSuid, 1, r.vbCount, c.vbSuid, 1, c.vbCount) > 0)
+            {
+                st.connected = 1;
+                st.total = 2;
+                st.gain = diag > 0 ? juce::Decibels::decibelsToGain (maxDb) : 1.0f;
+            }
+            else
+                st.total = 1;
+            return st;
+        }
+
+        for (auto [inCh, outCh] : vbLinks (r, c))
+        {
+            st.total++;
+            if (const auto* pt = m.findPoint (r.vbSuid, inCh, c.vbSuid, outCh))
+            {
+                st.connected++;
+                st.gain = juce::jmax (st.gain, juce::Decibels::decibelsToGain (pt->dBGain));
+            }
+        }
         return st;
     }
+    if (r.index < 0 || c.index < 0)
+        return st;
     for (auto [s, d] : links (r, c))
     {
         const float gn = core.matrix.getGain (s, d);
@@ -160,7 +444,7 @@ RoutingGrid::CellState RoutingGrid::stateOf (const Slot& r, const Slot& c) const
 
 bool RoutingGrid::canBeDry (const Slot& r) const
 {
-    if (isVbRow (r))
+    if (isVbRow (r) || r.index < 0)
         return false;
     auto& e = core.engine;
     return e.isBusSource (r.index) || (r.index >= e.sourceForStrip (0) && r.index < e.sourceForStrip (e.getNumChannels()));
@@ -176,9 +460,22 @@ void RoutingGrid::setGain (const Slot& r, const Slot& c, float gain)
 {
     if (isVbRow (r) && isVbCol (c))
     {
-        core.setVbPatched (vbOfRow (r), vbOfCol (c), gain > 0.0f);
+        const bool on = gain > 0.0f;
+        const float db = juce::jlimit (minDb, maxDb, juce::Decibels::gainToDecibels (gain, minDb));
+        if (r.vbSlotHeader && c.vbSlotHeader)
+        {
+            const int n = juce::jmin (r.vbCount, c.vbCount);
+            core.setMatrixPoints (r.vbSuid, 1, c.vbSuid, 1, n, on, db);
+        }
+        else if (! r.vbSlotHeader && ! c.vbSlotHeader)
+        {
+            for (auto [inCh, outCh] : vbLinks (r, c))
+                core.setMatrixPoints (r.vbSuid, inCh, c.vbSuid, outCh, 1, on, db);
+        }
         return;
     }
+    if (r.index < 0 || c.index < 0)
+        return;
     for (auto [s, d] : links (r, c))
         if (core.engine.isRoutable (s, d))
             core.matrix.setGain (s, d, gain);
@@ -186,15 +483,25 @@ void RoutingGrid::setGain (const Slot& r, const Slot& c, float gain)
     {
         // en coulisses : le son d'un VBMatrix In arrive par son VBMatrix Out, et ce qu'on envoie vers un VBMatrix Out
         // entre par son VBMatrix In ; le point VB-Matrix n → n doit exister
-        if (isVbRow (r) && ! core.isVbPatched (vbOfRow (r), vbOfRow (r))) core.setVbPatched (vbOfRow (r), vbOfRow (r), true);
-        if (isVbCol (c) && ! core.isVbPatched (vbOfCol (c), vbOfCol (c))) core.setVbPatched (vbOfCol (c), vbOfCol (c), true);
+        if (const int vr = vbOfRow (r); vr >= 0 && ! core.isVbPatched (vr, vr)) core.setVbPatched (vr, vr, true);
+        if (const int vc = vbOfCol (c); vc >= 0 && ! core.isVbPatched (vc, vc)) core.setVbPatched (vc, vc, true);
     }
 }
 
 juce::String RoutingGrid::rowName (const Slot& r) const
 {
-    if (isVbRow (r))
-        return core.vbInLabel (vbOfRow (r));
+    if (r.vbSuid.isNotEmpty())
+    {
+        if (r.vbSlotHeader)
+        {
+            if (const int v = vbOfRow (r); v >= 0)
+                return core.vbInLabel (v);
+            if (const auto* s = core.getMatrixModel().findSlot (r.vbSuid))
+                return s->label;
+            return MatrixModel::labelFor (r.vbSuid);
+        }
+        return "    ch " + (r.vbCount == 2 ? juce::String (r.vbFirst) + "-" + juce::String (r.vbFirst + 1) : juce::String (r.vbFirst));
+    }
     if (r.width == 2)
         return pairName (core.engine.getSourceName (r.index), core.engine.getSourceName (r.index + 1));
     return core.engine.getSourceName (r.index);
@@ -202,8 +509,18 @@ juce::String RoutingGrid::rowName (const Slot& r) const
 
 juce::String RoutingGrid::colName (const Slot& c) const
 {
-    if (isVbCol (c))
-        return core.vbOutLabel (vbOfCol (c));
+    if (c.vbSuid.isNotEmpty())
+    {
+        if (c.vbSlotHeader)
+        {
+            if (const int v = vbOfCol (c); v >= 0)
+                return core.vbOutLabel (v);
+            if (const auto* s = core.getMatrixModel().findSlot (c.vbSuid))
+                return s->label;
+            return MatrixModel::labelFor (c.vbSuid);
+        }
+        return "  ch " + (c.vbCount == 2 ? juce::String (c.vbFirst) + "-" + juce::String (c.vbFirst + 1) : juce::String (c.vbFirst));
+    }
     if (c.width == 2)
         return pairName (plainName (core.engine.getDestinationName (c.index)), plainName (core.engine.getDestinationName (c.index + 1)));
     return plainName (core.engine.getDestinationName (c.index));
@@ -211,6 +528,7 @@ juce::String RoutingGrid::colName (const Slot& c) const
 
 juce::Colour RoutingGrid::sourceColour (int src) const
 {
+    if (src < 0) return Colours::ext;
     auto& e = core.engine;
     if (src < e.sourceForBus (0, 0))   return Colours::master;
     if (e.isBusSource (src))           return Colours::bus;
@@ -219,6 +537,13 @@ juce::Colour RoutingGrid::sourceColour (int src) const
     if (juce::isPositiveAndBelow (ch, core.profile.numInputs()))
         return core.profile.inputs[ch].name.startsWithIgnoreCase ("Mic") ? Colours::mic : Colours::line;
     return Colours::line;
+}
+
+juce::Colour RoutingGrid::rowColour (const Slot& r) const
+{
+    if (r.vbSuid.isNotEmpty())
+        return srcGroups[(size_t) r.group].colour;
+    return sourceColour (r.index);
 }
 
 const RoutingGrid::Slot* RoutingGrid::rowAt (int y) const
@@ -243,25 +568,41 @@ bool RoutingGrid::cellAt (juce::Point<int> p, const Slot*& row, const Slot*& col
     col = colAt (p.x);
     if (row == nullptr || col == nullptr || row->header || col->header || p.x < rowHeader || p.y < colHeader)
         return false;
-    return core.engine.isRoutable (row->index, col->index);
+    return isCellRoutable (*row, *col);
 }
 
 void RoutingGrid::paint (juce::Graphics& g)
 {
     g.fillAll (Colours::background);
     const int w = getWidth(), h = getHeight();
+    const auto& vbModel = core.getMatrixModel();
 
-    auto groupHasConnection = [this] (const Group& sg, int srcOnly, const Group& dg, int dstOnly)
+    auto groupHasConnection = [this, &vbModel] (const Group& sg, const Slot* srcSlot, const Group& dg, const Slot* dstSlot)
     {
-        for (int s = sg.first; s < sg.first + sg.count; ++s)
+        if ((sg.vb || sg.vbExtra) && (dg.vb || dg.vbExtra))
         {
-            if (srcOnly >= 0 && s != srcOnly && s != srcOnly + 1) continue;
-            for (int d = dg.first; d < dg.first + dg.count; ++d)
+            for (auto& p : vbModel.getPoints())
             {
-                if (dstOnly >= 0 && d != dstOnly && d != dstOnly + 1) continue;
-                if (core.matrix.isConnected (s, d)) return true;
+                const bool inMatch = srcSlot != nullptr
+                    ? (p.slotIn.equalsIgnoreCase (srcSlot->vbSuid) && p.in >= srcSlot->vbFirst && p.in < srcSlot->vbFirst + srcSlot->vbCount)
+                    : (sg.vb == p.slotIn.startsWithIgnoreCase ("VAIO"));
+                const bool outMatch = dstSlot != nullptr
+                    ? (p.slotOut.equalsIgnoreCase (dstSlot->vbSuid) && p.out >= dstSlot->vbFirst && p.out < dstSlot->vbFirst + dstSlot->vbCount)
+                    : (dg.vb == p.slotOut.startsWithIgnoreCase ("VAIO"));
+                if (inMatch && outMatch)
+                    return true;
             }
         }
+        const int s0 = srcSlot != nullptr ? srcSlot->index : sg.first;
+        const int s1 = srcSlot != nullptr ? (srcSlot->index >= 0 ? srcSlot->index + srcSlot->width : -1) : (sg.first + sg.count);
+        const int d0 = dstSlot != nullptr ? dstSlot->index : dg.first;
+        const int d1 = dstSlot != nullptr ? (dstSlot->index >= 0 ? dstSlot->index + dstSlot->width : -1) : (dg.first + dg.count);
+        if (s0 < 0 || d0 < 0)
+            return false;
+        for (int s = s0; s < s1; ++s)
+            for (int d = d0; d < d1; ++d)
+                if (core.matrix.isConnected (s, d))
+                    return true;
         return false;
     };
 
@@ -278,24 +619,35 @@ void RoutingGrid::paint (juce::Graphics& g)
             g.setColour (grp.colour);
             g.fillRect (0, r.pos, 4, r.size);
             g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
-            const auto arrow = juce::String (juce::CharPointer_UTF8 (srcCollapsed[(size_t) r.group] ? "\xe2\x96\xb8  " : "\xe2\x96\xbe  "));
+            const auto arrow = juce::String (juce::CharPointer_UTF8 (srcCollapsed.contains (grp.id) ? "\xe2\x96\xb8  " : "\xe2\x96\xbe  "));
             g.drawText (arrow + grp.name, 10, r.pos, rowHeader - 12, r.size, juce::Justification::centredLeft, true);
             continue;
         }
 
         g.setColour ((stripe++ % 2) ? Colours::panel : Colours::panel.darker (0.18f));
         g.fillRect (0, r.pos, w, r.size);
-        g.setColour (sourceColour (r.index));
+        g.setColour (rowColour (r));
         g.fillRect (0, r.pos, 4, r.size);
         const bool hot = hoverRow == &r - rows.data();
-        g.setColour (hot ? Colours::text : Colours::text.withAlpha (0.88f));
-        g.setFont (juce::FontOptions (13.0f, hot ? juce::Font::bold : juce::Font::plain));
-        g.drawText (rowName (r), 12, r.pos, rowHeader - 40, r.size, juce::Justification::centredLeft, true);
-        if (r.width == 2)
+        const bool isOfflineVb = r.vbSlotHeader && ! r.vbSuid.startsWithIgnoreCase ("VAIO")
+                                 && [&] { auto* s = vbModel.findSlot (r.vbSuid); return s != nullptr && ! s->online; }();
+        g.setColour (hot ? Colours::text : (isOfflineVb ? Colours::textDim : Colours::text.withAlpha (0.88f)));
+        g.setFont (juce::FontOptions (r.vbSlotHeader ? 12.5f : 12.5f, (hot || r.vbSlotHeader) ? juce::Font::bold : juce::Font::plain));
+        const auto prefix = r.vbSlotHeader
+            ? juce::String (juce::CharPointer_UTF8 (vbExpandedIn.contains (r.vbSuid) ? "\xe2\x96\xbe " : "\xe2\x96\xb8 "))
+            : juce::String();
+        g.drawText (prefix + rowName (r), 12, r.pos, rowHeader - 42, r.size, juce::Justification::centredLeft, true);
+        if (r.width == 2 && ! r.vbSlotHeader)
         {
             g.setColour (Colours::textDim);
             g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
             g.drawText ("ST", rowHeader - 28, r.pos, 22, r.size, juce::Justification::centredRight);
+        }
+        else if (r.vbSlotHeader)
+        {
+            g.setColour (Colours::textDim);
+            g.setFont (juce::FontOptions (9.5f));
+            g.drawText (juce::String (r.vbCount) + "ch", rowHeader - 30, r.pos, 24, r.size, juce::Justification::centredRight);
         }
     }
 
@@ -322,7 +674,7 @@ void RoutingGrid::paint (juce::Graphics& g)
             if (c.group == (int) gi) { if (x0 < 0) x0 = c.pos; x1 = c.pos + c.size; }
         if (x0 < 0) continue;
 
-        if (dstCollapsed[gi])
+        if (dstCollapsed.contains (grp.id))
         {
             g.setColour (grp.colour.withAlpha (0.14f));
             g.fillRect (x0, 0, x1 - x0, h);
@@ -351,22 +703,30 @@ void RoutingGrid::paint (juce::Graphics& g)
         auto& c = cols[ci];
         if (c.header) continue;
         const bool hot = hoverCol == (int) ci;
+        const bool isOfflineVb = c.vbSlotHeader && ! c.vbSuid.startsWithIgnoreCase ("VAIO")
+                                 && [&] { auto* s = vbModel.findSlot (c.vbSuid); return s != nullptr && ! s->online; }();
         g.saveState();
         g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) c.pos + c.size * 0.5f, colHeader - 12.0f));
-        g.setColour (hot ? Colours::text : Colours::text.withAlpha (0.88f));
-        g.setFont (juce::FontOptions (12.5f, hot ? juce::Font::bold : juce::Font::plain));
-        g.drawText (colName (c), c.pos + c.size / 2, colHeader - 12 - c.size / 2, colHeader - groupBand - 16, c.size,
+        g.setColour (hot ? Colours::text : (isOfflineVb ? Colours::textDim : Colours::text.withAlpha (0.88f)));
+        g.setFont (juce::FontOptions (12.0f, (hot || c.vbSlotHeader) ? juce::Font::bold : juce::Font::plain));
+        const auto prefix = c.vbSlotHeader
+            ? juce::String (juce::CharPointer_UTF8 (vbExpandedOut.contains (c.vbSuid) ? "\xe2\x96\xbe " : "\xe2\x96\xb8 "))
+            : juce::String();
+        g.drawText (prefix + colName (c), c.pos + c.size / 2, colHeader - 12 - c.size / 2, colHeader - groupBand - 16, c.size,
                     juce::Justification::centredLeft, true);
         g.restoreState();
 
-        // vu-mètre de colonne (max des deux côtés en stéréo)
-        float pk = outLevels[(size_t) c.index];
-        if (c.width == 2) pk = juce::jmax (pk, outLevels[(size_t) c.index + 1]);
-        const float lvl = juce::jmap (juce::Decibels::gainToDecibels (pk, -60.0f), -60.0f, 0.0f, 0.0f, 1.0f);
-        g.setColour (Colours::raised);
-        g.fillRect (c.pos + 3, colHeader - 7, c.size - 6, 4);
-        g.setColour (lvl > 0.95f ? Colours::mute : Colours::on);
-        g.fillRect ((float) c.pos + 3.0f, (float) colHeader - 7.0f, (c.size - 6.0f) * lvl, 4.0f);
+        // vu-mètre de colonne (uniquement pour les destinations du moteur audio Diligence)
+        if (c.index >= 0)
+        {
+            float pk = outLevels[(size_t) c.index];
+            if (c.width == 2) pk = juce::jmax (pk, outLevels[(size_t) c.index + 1]);
+            const float lvl = juce::jmap (juce::Decibels::gainToDecibels (pk, -60.0f), -60.0f, 0.0f, 0.0f, 1.0f);
+            g.setColour (Colours::raised);
+            g.fillRect (c.pos + 3, colHeader - 7, c.size - 6, 4);
+            g.setColour (lvl > 0.95f ? Colours::mute : Colours::on);
+            g.fillRect ((float) c.pos + 3.0f, (float) colHeader - 7.0f, (c.size - 6.0f) * lvl, 4.0f);
+        }
     }
 
     // ---- points de croisement ----
@@ -383,21 +743,21 @@ void RoutingGrid::paint (juce::Graphics& g)
                 const auto& sg = srcGroups[(size_t) r.group];
                 const auto& dg = dstGroups[(size_t) c.group];
                 bool any = false;
-                if (r.header && ! c.header)      any = srcCollapsed[(size_t) r.group] && groupHasConnection (sg, -1, dg, c.index);
-                else if (c.header && ! r.header) any = groupHasConnection (sg, r.index, dg, -1);
+                if (r.header && ! c.header)      any = srcCollapsed.contains (sg.id) && groupHasConnection (sg, nullptr, dg, &c);
+                else if (c.header && ! r.header) any = dstCollapsed.contains (dg.id) && groupHasConnection (sg, &r, dg, nullptr);
                 if (any)
                 {
-                    g.setColour ((r.header ? sg.colour : sourceColour (r.index)).withAlpha (0.9f));
+                    g.setColour ((r.header ? sg.colour : rowColour (r)).withAlpha (0.9f));
                     g.fillRect (box.toFloat().withSizeKeepingCentre (7.0f, 7.0f));
                 }
                 continue;
             }
 
-            if (! core.engine.isRoutable (r.index, c.index))
+            if (! isCellRoutable (r, c))
             {
                 g.setColour (Colours::background.withAlpha (0.7f));
                 g.fillRect (box.reduced (1));
-                continue;   // bus -> bus interdit (pas de boucle)
+                continue;
             }
 
             auto rf = box.reduced (3).toFloat();
@@ -405,11 +765,11 @@ void RoutingGrid::paint (juce::Graphics& g)
             if (st.connected > 0)
             {
                 const float db = juce::Decibels::gainToDecibels (st.gain);
-                const auto col = sourceColour (r.index);
+                const auto col = rowColour (r);
                 g.setColour (col.withAlpha (juce::jmap (juce::jlimit (minDb, 0.0f, db), minDb, 0.0f, 0.35f, 1.0f)));
                 if (st.connected < st.total)
                 {
-                    // connexion partielle (un seul côté de la paire) : moitié remplie
+                    // connexion partielle (un seul côté de la paire, ou slot replié avec points partiels) : moitié remplie
                     g.fillRect (rf.withWidth (rf.getWidth() * 0.5f));
                     g.setColour (col);
                     g.drawRect (rf, 1.0f);
@@ -478,6 +838,114 @@ void RoutingGrid::paint (juce::Graphics& g)
     g.drawText (fr ("SOURCES  ↓"), 12, colHeader - 26, rowHeader - 20, 18, juce::Justification::centredLeft);
 }
 
+void RoutingGrid::showGroupMenu (bool isSource, const Group& grp)
+{
+    juce::PopupMenu m;
+    m.addSectionHeader (grp.name);
+    auto& collapsed = isSource ? srcCollapsed : dstCollapsed;
+    const bool isCollapsed = collapsed.contains (grp.id);
+    m.addItem (1, isCollapsed ? fr ("Déplier") : fr ("Replier"));
+    m.addItem (2, fr ("Masquer ce groupe"));
+    if (hasHiddenItems())
+    {
+        m.addSeparator();
+        m.addItem (3, fr ("Réafficher tout ce qui est masqué"));
+    }
+    const auto id = grp.id;
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
+                     [this, isSource, id, isCollapsed] (int res)
+                     {
+                         auto& col = isSource ? srcCollapsed : dstCollapsed;
+                         auto& hid = isSource ? srcHiddenGroups : dstHiddenGroups;
+                         if (res == 1)
+                         {
+                             if (isCollapsed) col.removeString (id); else col.addIfNotAlreadyThere (id);
+                             rebuildLayout();
+                         }
+                         else if (res == 2)
+                         {
+                             hid.addIfNotAlreadyThere (id);
+                             rebuildLayout();
+                         }
+                         else if (res == 3)
+                         {
+                             showAllHidden();
+                         }
+                     });
+}
+
+void RoutingGrid::renameVaio (const juce::String& suid, bool input)
+{
+    const int n = suid.substring (4).getIntValue() - 1;
+    if (! juce::isPositiveAndBelow (n, AppCore::numVb))
+        return;
+    auto* w = new juce::AlertWindow (fr ("Renommer"), (input ? "VBMatrix In " : "VBMatrix Out ") + juce::String (n + 1)
+                                     + fr ("  (vide = nom d'origine)"), juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("name", input ? core.getVbInName (n) : core.getVbOutName (n));
+    w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("Annuler", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<RoutingGrid> safe (this);
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w, n, input] (int res)
+    {
+        if (res == 1 && safe != nullptr)
+        {
+            const auto t = w->getTextEditorContents ("name");
+            if (input) safe->core.setVbInName (n, t); else safe->core.setVbOutName (n, t);
+            safe->rebuildLayout();
+        }
+    }), true);
+}
+
+void RoutingGrid::showVbSlotMenu (bool isInput, const Slot& s)
+{
+    juce::PopupMenu m;
+    const auto suid = s.vbSuid;
+    const auto* slotInfo = core.getMatrixModel().findSlot (suid);
+    const bool online = slotInfo != nullptr && slotInfo->online;
+    auto& expanded = isInput ? vbExpandedIn : vbExpandedOut;
+    const bool isExpanded = expanded.contains (suid);
+
+    m.addSectionHeader (isInput ? rowName (s) : colName (s));
+    m.addItem (1, isExpanded ? fr ("Replier les canaux") : fr ("Déplier les canaux (") + juce::String (s.vbCount) + ")");
+    m.addItem (2, online ? fr ("Mettre hors ligne (Offline)") : fr ("Mettre en ligne (Online)"), true, online);
+    if (suid.startsWithIgnoreCase ("VAIO") && core.isVbFixed())
+        m.addItem (3, fr ("Renommer..."));
+    m.addSeparator();
+    m.addItem (4, fr ("Masquer ce slot"));
+    if (hasHiddenItems())
+        m.addItem (5, fr ("Réafficher tout ce qui est masqué"));
+
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
+                     [this, isInput, suid, isExpanded, online] (int res)
+                     {
+                         auto& exp = isInput ? vbExpandedIn : vbExpandedOut;
+                         auto& hid = isInput ? hiddenVbInSlots : hiddenVbOutSlots;
+                         if (res == 1)
+                         {
+                             if (isExpanded) exp.removeString (suid); else exp.addIfNotAlreadyThere (suid);
+                             rebuildLayout();
+                         }
+                         else if (res == 2)
+                         {
+                             core.setMatrixSlotOnline (suid, ! online);
+                             rebuildLayout();
+                         }
+                         else if (res == 3)
+                         {
+                             renameVaio (suid, isInput);
+                         }
+                         else if (res == 4)
+                         {
+                             hid.addIfNotAlreadyThere (suid);
+                             rebuildLayout();
+                         }
+                         else if (res == 5)
+                         {
+                             showAllHidden();
+                         }
+                     });
+}
+
 void RoutingGrid::showGainMenu (const Slot& r, const Slot& c)
 {
     juce::PopupMenu m;
@@ -523,8 +991,8 @@ void RoutingGrid::showGainMenu (const Slot& r, const Slot& c)
                          const auto& cc = cols[(size_t) ci];
                          if (res >= 1 && res <= (int) std::size (dbs)) setGain (rr, cc, juce::Decibels::decibelsToGain (dbs[res - 1]));
                          else if (res == 100) setGain (rr, cc, 0.0f);
-                         else if (res == 101) { for (auto& c2 : cols) if (! c2.header) setGain (rr, c2, 0.0f); }
-                         else if (res == 102) { for (auto& r2 : rows) if (! r2.header) setGain (r2, cc, 0.0f); }
+                         else if (res == 101) { for (auto& c2 : cols) if (! c2.header && isCellRoutable (rr, c2)) setGain (rr, c2, 0.0f); }
+                         else if (res == 102) { for (auto& r2 : rows) if (! r2.header && isCellRoutable (r2, cc)) setGain (r2, cc, 0.0f); }
                          else if (res == 103 || res == 104)
                              for (auto [s, d] : links (rr, cc))
                                  core.matrix.setDry (s, d, res == 104);
@@ -543,18 +1011,59 @@ void RoutingGrid::mouseDown (const juce::MouseEvent& e)
     dragMode = DragMode::None;
     const auto p = e.getPosition();
 
-    // en-tête de groupe : replier / déplier
-    if (auto* r = rowAt (p.y); r != nullptr && r->header && p.x < rowHeader)
+    // coin haut-gauche : réafficher les éléments masqués
+    if (p.x < rowHeader && p.y < colHeader)
     {
-        srcCollapsed[(size_t) r->group] = ! srcCollapsed[(size_t) r->group];
-        rebuildLayout();
+        if (hasHiddenItems())
+        {
+            juce::PopupMenu m;
+            m.addItem (1, fr ("Réafficher tout ce qui est masqué"));
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
+                             [this] (int res) { if (res == 1) showAllHidden(); });
+        }
         return;
     }
-    if (auto* c = colAt (p.x); c != nullptr && (c->header || p.y < groupBand))
+
+    // en-tête de groupe : clic = replier / déplier, clic droit = masquer
+    if (auto* r = rowAt (p.y); r != nullptr && p.x < rowHeader)
     {
-        dstCollapsed[(size_t) c->group] = ! dstCollapsed[(size_t) c->group];
-        rebuildLayout();
-        return;
+        if (r->header)
+        {
+            const auto& grp = srcGroups[(size_t) r->group];
+            if (e.mods.isPopupMenu()) { showGroupMenu (true, grp); return; }
+            if (srcCollapsed.contains (grp.id)) srcCollapsed.removeString (grp.id);
+            else                                srcCollapsed.add (grp.id);
+            rebuildLayout();
+            return;
+        }
+        if (r->vbSlotHeader)
+        {
+            if (e.mods.isPopupMenu()) { showVbSlotMenu (true, *r); return; }
+            if (vbExpandedIn.contains (r->vbSuid)) vbExpandedIn.removeString (r->vbSuid);
+            else                                   vbExpandedIn.add (r->vbSuid);
+            rebuildLayout();
+            return;
+        }
+    }
+    if (auto* c = colAt (p.x); c != nullptr && p.y < colHeader)
+    {
+        if (c->header || p.y < groupBand)
+        {
+            const auto& grp = dstGroups[(size_t) c->group];
+            if (e.mods.isPopupMenu()) { showGroupMenu (false, grp); return; }
+            if (dstCollapsed.contains (grp.id)) dstCollapsed.removeString (grp.id);
+            else                                dstCollapsed.add (grp.id);
+            rebuildLayout();
+            return;
+        }
+        if (c->vbSlotHeader)
+        {
+            if (e.mods.isPopupMenu()) { showVbSlotMenu (false, *c); return; }
+            if (vbExpandedOut.contains (c->vbSuid)) vbExpandedOut.removeString (c->vbSuid);
+            else                                    vbExpandedOut.add (c->vbSuid);
+            rebuildLayout();
+            return;
+        }
     }
 
     const Slot* r = nullptr;
@@ -564,7 +1073,18 @@ void RoutingGrid::mouseDown (const juce::MouseEvent& e)
 
     if (e.mods.isPopupMenu())
     {
+        if (isVbRow (*r) && isVbCol (*c) && r->vbSlotHeader != c->vbSlotHeader)
+            return;
         showGainMenu (*r, *c);
+        return;
+    }
+
+    // case mixte VB-Matrix (slot replié vs canal déplié) : clic = déplier le slot replié
+    if (isVbRow (*r) && isVbCol (*c) && r->vbSlotHeader != c->vbSlotHeader)
+    {
+        if (r->vbSlotHeader) vbExpandedIn.addIfNotAlreadyThere (r->vbSuid);
+        else                 vbExpandedOut.addIfNotAlreadyThere (c->vbSuid);
+        rebuildLayout();
         return;
     }
 
@@ -608,6 +1128,8 @@ void RoutingGrid::mouseDrag (const juce::MouseEvent& e)
     const Slot* c = nullptr;
     if (dragMode != DragMode::Paint || ! cellAt (e.getPosition(), r, c))
         return;
+    if (isVbRow (*r) && isVbCol (*c) && r->vbSlotHeader != c->vbSlotHeader)
+        return;
     const int ri = (int) (r - rows.data()), ci = (int) (c - cols.data());
     if (ri == lastPaintRow && ci == lastPaintCol)
         return;
@@ -630,6 +1152,8 @@ void RoutingGrid::mouseDoubleClick (const juce::MouseEvent& e)
     const Slot* c = nullptr;
     if (cellAt (e.getPosition(), r, c) && ! e.mods.isPopupMenu())
     {
+        if (isVbRow (*r) && isVbCol (*c) && r->vbSlotHeader != c->vbSlotHeader)
+            return;
         setGain (*r, *c, 1.0f);
         repaint();
     }
@@ -657,10 +1181,19 @@ void RoutingGrid::mouseMove (const juce::MouseEvent& e)
 
     if (on)
     {
-        const auto st = stateOf (*r, *c);
-        setTooltip (rowName (*r) + fr (" → ") + colName (*c)
-                    + (st.connected > 0 ? " : " + dbText (st.gain) + fr ("  (glisser = gain, clic = couper)") : fr ("  (clic = connecter)")));
+        if (isVbRow (*r) && isVbCol (*c) && r->vbSlotHeader != c->vbSlotHeader)
+            setTooltip (rowName (*r) + fr (" → ") + colName (*c) + fr ("  (clic = déplier les canaux)"));
+        else
+        {
+            const auto st = stateOf (*r, *c);
+            setTooltip (rowName (*r) + fr (" → ") + colName (*c)
+                        + (st.connected > 0 ? " : " + dbText (st.gain) + fr ("  (glisser = gain, clic = couper)") : fr ("  (clic = connecter)")));
+        }
     }
+    else if (r != nullptr && r->vbSlotHeader && e.x < rowHeader)
+        setTooltip (rowName (*r) + fr ("  (clic = déplier/replier les canaux, clic droit = options / masquer)"));
+    else if (c != nullptr && c->vbSlotHeader && e.y >= groupBand && e.y < colHeader)
+        setTooltip (colName (*c) + fr ("  (clic = déplier/replier les canaux, clic droit = options / masquer)"));
     else
         setTooltip ({});
 }
@@ -949,6 +1482,10 @@ RoutingView::RoutingView (AppCore& c)
     clearButton.onClick = [this] { core.matrix.clear(); grid.repaint(); };
     foldButton.onClick = [this] { grid.setAllCollapsed (true); };
     unfoldButton.onClick = [this] { grid.setAllCollapsed (false); };
+    hideUnusedButton.setClickingTogglesState (true);
+    hideUnusedButton.setColour (juce::TextButton::buttonOnColourId, Colours::accent);
+    hideUnusedButton.setTooltip (fr ("Masque les groupes, slots VB-Matrix (VASIO...) et canaux non utilisés"));
+    hideUnusedButton.onClick = [this] { grid.setHideUnused (hideUnusedButton.getToggleState()); };
 
     // Vue stéréo (par défaut) ou mono : bouton segmenté
     for (auto* b : { &stereoButton, &monoButton })
@@ -967,14 +1504,14 @@ RoutingView::RoutingView (AppCore& c)
     title.setColour (juce::Label::textColourId, Colours::textDim);
 
     for (auto* comp : std::initializer_list<juce::Component*> { &title, &stereoButton, &monoButton, &resetButton, &directButton, &clearButton,
-                                                                &foldButton, &unfoldButton, &viewport, &sideViewport })
+                                                                &foldButton, &unfoldButton, &hideUnusedButton, &viewport, &sideViewport })
         addAndMakeVisible (comp);
 
     viewport.setViewedComponent (&grid, false);
     viewport.setScrollBarsShown (true, true);
     sideViewport.setViewedComponent (&ioPanel, false);
     sideViewport.setScrollBarsShown (true, false);
-    ioPanel.onRoutingChanged = [this] { grid.repaint(); };
+    ioPanel.onRoutingChanged = [this] { if (grid.isHideUnused()) grid.rebuildLayout(); else grid.repaint(); };
 
     startTimerHz (20);
     setSimpleMode (true);
@@ -992,7 +1529,7 @@ void RoutingView::setSimpleMode (bool simple)
         apps.refresh (true);
     flowViewport.setVisible (simple);
     for (auto* comp : std::initializer_list<juce::Component*> { &title, &stereoButton, &monoButton, &resetButton, &directButton, &clearButton,
-                                                                &foldButton, &unfoldButton, &viewport, &sideViewport })
+                                                                &foldButton, &unfoldButton, &hideUnusedButton, &viewport, &sideViewport })
         comp->setVisible (! simple);
     if (simple)
         flow.refresh();
@@ -1041,15 +1578,17 @@ void RoutingView::resized()
     r = r.reduced (8, 6);
     auto top = r.removeFromTop (26);
     title.setBounds (top.removeFromLeft (36));
-    stereoButton.setBounds (top.removeFromLeft (84));
-    monoButton.setBounds (top.removeFromLeft (110));
-    top.removeFromLeft (12);
-    foldButton.setBounds (top.removeFromLeft (110));
+    stereoButton.setBounds (top.removeFromLeft (80));
+    monoButton.setBounds (top.removeFromLeft (106));
+    top.removeFromLeft (10);
+    foldButton.setBounds (top.removeFromLeft (96));
     top.removeFromLeft (2);
-    unfoldButton.setBounds (top.removeFromLeft (110));
+    unfoldButton.setBounds (top.removeFromLeft (96));
+    top.removeFromLeft (8);
+    hideUnusedButton.setBounds (top.removeFromLeft (142));
     for (auto* b : { &clearButton, &directButton, &resetButton })
     {
-        b->setBounds (top.removeFromRight (b == &directButton ? 150 : 110));
+        b->setBounds (top.removeFromRight (b == &directButton ? 142 : 104));
         top.removeFromRight (2);
     }
     r.removeFromTop (6);

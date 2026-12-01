@@ -919,6 +919,12 @@ public:
         s2.loadDefaults();
         s2.replacePoints ({ { "VAIO1", 2, "VASIO64A", 5, -3.0f } });
         expect (s2.hasPoint ("VAIO1", 2, "VASIO64A", 5) && s2.findSlot ("VASIO64A") != nullptr);
+        const auto* pt = s2.findPoint ("VAIO1", 2, "VASIO64A", 5);
+        expect (pt != nullptr && std::abs (pt->dBGain - (-3.0f)) < 1.0e-4f);
+        expect (s2.isSlotUsed ("VAIO1", true) && ! s2.isSlotUsed ("VAIO1", false));
+        expect (s2.isSlotUsed ("VASIO64A", false) && ! s2.isSlotUsed ("VASIO64A", true));
+        expect (s2.hasPointsInRange ("VAIO1", true, 1, 2) && ! s2.hasPointsInRange ("VAIO1", true, 3, 4));
+        expect (s2.hasPointsInRange ("VASIO64A", false, 5, 6) && ! s2.hasPointsInRange ("VASIO64A", false, 1, 4));
     }
 };
 

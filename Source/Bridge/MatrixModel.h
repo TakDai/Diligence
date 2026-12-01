@@ -48,6 +48,9 @@ public:
     void setOnline (const juce::String& suid, bool online);
 
     bool hasPoint (const juce::String& slotIn, int in, const juce::String& slotOut, int out) const;
+    const Point* findPoint (const juce::String& slotIn, int in, const juce::String& slotOut, int out) const;
+    bool isSlotUsed (const juce::String& suid, bool asInput) const;
+    bool hasPointsInRange (const juce::String& suid, bool asInput, int ch1, int ch2) const;
     /** Ajoute / retire un point ; renvoie la commande VBAN-TEXT correspondante. */
     juce::String setPoint (const juce::String& slotIn, int in, const juce::String& slotOut, int out, bool on, float dBGain = 0.0f);
     /** Nombre de points entre deux plages de canaux (pour les slots repliés). */

@@ -142,7 +142,7 @@ public:
     /** Matrice VB-Matrix complète (VAIO, VASIO…), lue dans sa config au démarrage. */
     const MatrixModel& getMatrixModel() const noexcept { return vbModel; }
     /** Relie / coupe `count` canaux à la suite : slotIn[in..] → slotOut[out..]. Met les slots en ligne si besoin. */
-    void setMatrixPoints (const juce::String& slotIn, int in, const juce::String& slotOut, int out, int count, bool on);
+    void setMatrixPoints (const juce::String& slotIn, int in, const juce::String& slotOut, int out, int count, bool on, float dBGain = 0.0f);
     void setMatrixSlotOnline (const juce::String& suid, bool online);
 
     //==============================================================================

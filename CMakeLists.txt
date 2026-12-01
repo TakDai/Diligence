@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Diligence VERSION 0.15.0 LANGUAGES C CXX)
+project(Diligence VERSION 0.15.1 LANGUAGES C CXX)
 
 # Windows : runtime C++ lié statiquement -> l'exe tourne sans installer
 # « Visual C++ Redistributable » (indispensable pour un installateur autonome).

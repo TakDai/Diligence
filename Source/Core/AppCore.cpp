@@ -1137,7 +1137,7 @@ void AppCore::setMatrixSlotOnline (const juce::String& suid, bool online)
     MatrixEngine::sendCommand (MatrixModel::onlineCommand (suid, online));
 }
 
-void AppCore::setMatrixPoints (const juce::String& slotIn, int in, const juce::String& slotOut, int out, int count, bool on)
+void AppCore::setMatrixPoints (const juce::String& slotIn, int in, const juce::String& slotOut, int out, int count, bool on, float dBGain)
 {
     juce::String c;
     for (auto* suid : { &slotIn, &slotOut })
@@ -1149,7 +1149,7 @@ void AppCore::setMatrixPoints (const juce::String& slotIn, int in, const juce::S
             }
     for (int k = 0; k < count; ++k)
     {
-        c << vbModel.setPoint (slotIn, in + k, slotOut, out + k, on) << " ";
+        c << vbModel.setPoint (slotIn, in + k, slotOut, out + k, on, dBGain) << " ";
         if (c.length() > 1200)   // un paquet VBAN-TEXT reste sous ~1 400 octets
         {
             MatrixEngine::sendCommand (c.trim());
