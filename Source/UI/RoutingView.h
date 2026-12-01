@@ -46,7 +46,12 @@ public:
     void showAllHidden();
     bool hasHiddenItems() const noexcept { return ! srcHiddenGroups.isEmpty() || ! dstHiddenGroups.isEmpty() || ! hiddenVbInSlots.isEmpty() || ! hiddenVbOutSlots.isEmpty(); }
 
-    static constexpr int cell = 24, groupBand = 22, rowHeader = 210, colHeader = 134;
+    void setScrollOffset (int x, int y);
+    void repaintRowHeaders();
+    int getRowHeaderWidth() const noexcept { return rowHeader; }
+    int getColHeaderHeight() const noexcept { return colHeader; }
+
+    static constexpr int cell = 24, groupBand = 22;
 
 private:
     // vb : VAIO1..8 (lignes = VBMatrix In n / Out n, colonnes = VBMatrix Out n / In n).
@@ -93,6 +98,8 @@ private:
     AppCore& core;
     bool stereo = true;
     bool hideUnused = false;
+    int rowHeader = 240, colHeader = 160;
+    int scrollX = 0, scrollY = 0;
     std::vector<Group> srcGroups, dstGroups;
     std::vector<Slot> rows, cols;
     juce::StringArray srcCollapsed, dstCollapsed;
@@ -102,7 +109,7 @@ private:
     int layoutSources = -1, layoutDests = -1, layoutVbSlots = -1, layoutSerial = -1;
     bool layoutVbFixed = false;
 
-    enum class DragMode { None, Paint, Gain };
+    enum class DragMode { None, Paint, Gain, ResizeRowHeader, ResizeColHeader };
     DragMode dragMode = DragMode::None;
     bool dragMoved = false;
     int dragRow = -1, dragCol = -1, lastPaintRow = -1, lastPaintCol = -1;
@@ -175,7 +182,15 @@ private:
     juce::TextButton foldButton { "Tout replier" }, unfoldButton { fr ("Tout déplier") };
     juce::TextButton hideUnusedButton { fr ("Masquer inutilisés") };
     juce::TextButton stereoButton { fr ("STÉRÉO") }, monoButton { "MONO (L / R)" };
-    juce::Viewport viewport;
+    struct StickyViewport : public juce::Viewport
+    {
+        std::function<void (int, int)> onScroll;
+        void visibleAreaChanged (const juce::Rectangle<int>& area) override
+        {
+            if (onScroll) onScroll (area.getX(), area.getY());
+        }
+    };
+    StickyViewport viewport;
     RoutingGrid grid;
 
     juce::Viewport sideViewport;

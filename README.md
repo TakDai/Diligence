@@ -7,13 +7,13 @@
 **Console de mixage logicielle basse latence, matrice de routage universelle & hôte VST3 pour Windows**  
 *Conçue en C++20 / JUCE 8 / ASIO pour remplacer **Reaper + VB-Audio Matrix Coconut + TASCAM US-16x08 Settings Panel** au sein d'une seule et même application.*
 
-[![Version](https://img.shields.io/badge/version-0.15.2-ff8c00?style=for-the-badge)](https://github.com/TakDai/Diligence/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.15.3-ff8c00?style=for-the-badge)](https://github.com/TakDai/Diligence/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows)](https://github.com/TakDai/Diligence/releases/latest)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=for-the-badge&logo=c%2B%2B)](CMakeLists.txt)
 [![JUCE 8](https://img.shields.io/badge/JUCE-8.0.4-8BC34A?style=for-the-badge)](https://juce.com/)
 [![Audio](https://img.shields.io/badge/Audio-ASIO%20%7C%20WASAPI%20%7C%20VST3-e91e63?style=for-the-badge)](docs/TASCAM-US16x08.md)
 
-[**📥 Télécharger l'installateur Windows (`Diligence-Setup-0.15.2.exe`)**](https://github.com/TakDai/Diligence/releases/latest) · [**📖 Tutoriel & Guide d'utilisation**](#-tutoriel--guide-dutilisation-pas-à-pas) · [**🎛️ Fonctionnalités**](#-fonctionnalités-principales) · [**🛠️ Compilation**](#-compilation--développement)
+[**📥 Télécharger l'installateur Windows (`Diligence-Setup-0.15.3.exe`)**](https://github.com/TakDai/Diligence/releases/latest) · [**📖 Tutoriel & Guide d'utilisation**](#-tutoriel--guide-dutilisation-pas-à-pas) · [**🎛️ Fonctionnalités**](#-fonctionnalités-principales) · [**🛠️ Compilation**](#-compilation--développement)
 
 </div>
 
@@ -108,8 +108,8 @@
 
 ### Option A : Utiliser l'installateur Windows clé en main (Recommandé)
 
-1. Rendez-vous dans la section [**Releases GitHub**](https://github.com/TakDai/Diligence/releases/latest) et téléchargez **`Diligence-Setup-0.15.2.exe`**.
-2. Exécutez **`Diligence-Setup-0.15.2.exe`** :
+1. Rendez-vous dans la section [**Releases GitHub**](https://github.com/TakDai/Diligence/releases/latest) et téléchargez **`Diligence-Setup-0.15.3.exe`**.
+2. Exécutez **`Diligence-Setup-0.15.3.exe`** :
    - **Application autonome** : installe `Diligence.exe` (le runtime C++ est lié statiquement, aucun paquet Microsoft Visual C++ Redistributable n'est requis) et crée les raccourcis Menu Démarrer / Bureau.
    - **VB-Cable automatique** : si le pilote virtuel **VB-Cable** n'est pas détecté sur votre machine, l'installateur propose de le télécharger directement depuis `vb-audio.com` et de l'installer silencieusement (un redémarrage Windows sera conseillé pour activer le pilote audio).
    - **Plugin OBS automatique** : si **OBS Studio (64 bits)** est détecté sur votre PC, le plugin `diligence-obs.dll` est automatiquement installé dans le répertoire des plugins OBS.
@@ -286,7 +286,7 @@ Ce script s'occupe de tout de A à Z :
 2. Télécharge le **SDK ASIO de Steinberg** dans `installer/deps` (après acceptation de la licence Steinberg) — *utilisé uniquement à la compilation, jamais redistribué*.
 3. Compile **Diligence** en mode `Release` (x64, runtime C++ statique) dans `C:\DiligenceBuild` (hors du dossier source pour éviter toute synchronisation inutile avec OneDrive) et exécute la suite de tests automatisés **`DiligenceTests.exe`** (`TOUS LES TESTS PASSENT`).
 4. Détecte si **OBS Studio** est installé sur la machine et compile le plugin **`diligence-obs.dll`**.
-5. Génère l'installateur final **`dist\Diligence-Setup-0.15.2.exe`** avec Inno Setup.
+5. Génère l'installateur final **`dist\Diligence-Setup-0.15.3.exe`** avec Inno Setup.
 
 ### 2. Compilation manuelle avec CMake
 

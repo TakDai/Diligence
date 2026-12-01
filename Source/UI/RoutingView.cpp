@@ -562,11 +562,28 @@ const RoutingGrid::Slot* RoutingGrid::colAt (int x) const
     return nullptr;
 }
 
+void RoutingGrid::setScrollOffset (int x, int y)
+{
+    if (scrollX != x || scrollY != y)
+    {
+        scrollX = x;
+        scrollY = y;
+        repaint();
+    }
+}
+
+void RoutingGrid::repaintRowHeaders()
+{
+    repaint (scrollX, scrollY, rowHeader, getHeight() - scrollY);
+}
+
 bool RoutingGrid::cellAt (juce::Point<int> p, const Slot*& row, const Slot*& col) const
 {
+    if (p.x < scrollX + rowHeader || p.y < scrollY + colHeader)
+        return false;
     row = rowAt (p.y);
     col = colAt (p.x);
-    if (row == nullptr || col == nullptr || row->header || col->header || p.x < rowHeader || p.y < colHeader)
+    if (row == nullptr || col == nullptr || row->header || col->header)
         return false;
     return isCellRoutable (*row, *col);
 }
@@ -575,6 +592,8 @@ void RoutingGrid::paint (juce::Graphics& g)
 {
     g.fillAll (Colours::background);
     const int w = getWidth(), h = getHeight();
+    const int rhX = scrollX, chY = scrollY;
+    const int gridX0 = rhX + rowHeader, gridY0 = chY + colHeader;
     const auto& vbModel = core.getMatrixModel();
 
     auto groupHasConnection = [this, &vbModel] (const Group& sg, const Slot* srcSlot, const Group& dg, const Slot* dstSlot)
@@ -606,236 +625,314 @@ void RoutingGrid::paint (juce::Graphics& g)
         return false;
     };
 
-    // ---- lignes ----
-    int stripe = 0;
-    for (auto& r : rows)
+    // ---- 1. Zone des cellules (clippée sous les en-têtes figés) ----
     {
-        auto& grp = srcGroups[(size_t) r.group];
-        if (r.header)
+        juce::Graphics::ScopedSaveState clipCells (g);
+        g.reduceClipRegion (gridX0, gridY0, juce::jmax (0, w - gridX0), juce::jmax (0, h - gridY0));
+
+        // fonds des lignes dans la grille
+        int stripe = 0;
+        for (auto& r : rows)
         {
-            stripe = 0;
-            g.setColour (grp.colour.withAlpha (0.14f));
-            g.fillRect (0, r.pos, w, r.size);
-            g.setColour (grp.colour);
-            g.fillRect (0, r.pos, 4, r.size);
-            g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
-            const auto arrow = juce::String (juce::CharPointer_UTF8 (srcCollapsed.contains (grp.id) ? "\xe2\x96\xb8  " : "\xe2\x96\xbe  "));
-            g.drawText (arrow + grp.name, 10, r.pos, rowHeader - 12, r.size, juce::Justification::centredLeft, true);
-            continue;
-        }
-
-        g.setColour ((stripe++ % 2) ? Colours::panel : Colours::panel.darker (0.18f));
-        g.fillRect (0, r.pos, w, r.size);
-        g.setColour (rowColour (r));
-        g.fillRect (0, r.pos, 4, r.size);
-        const bool hot = hoverRow == &r - rows.data();
-        const bool isOfflineVb = r.vbSlotHeader && ! r.vbSuid.startsWithIgnoreCase ("VAIO")
-                                 && [&] { auto* s = vbModel.findSlot (r.vbSuid); return s != nullptr && ! s->online; }();
-        g.setColour (hot ? Colours::text : (isOfflineVb ? Colours::textDim : Colours::text.withAlpha (0.88f)));
-        g.setFont (juce::FontOptions (r.vbSlotHeader ? 12.5f : 12.5f, (hot || r.vbSlotHeader) ? juce::Font::bold : juce::Font::plain));
-        const auto prefix = r.vbSlotHeader
-            ? juce::String (juce::CharPointer_UTF8 (vbExpandedIn.contains (r.vbSuid) ? "\xe2\x96\xbe " : "\xe2\x96\xb8 "))
-            : juce::String();
-        g.drawText (prefix + rowName (r), 12, r.pos, rowHeader - 42, r.size, juce::Justification::centredLeft, true);
-        if (r.width == 2 && ! r.vbSlotHeader)
-        {
-            g.setColour (Colours::textDim);
-            g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
-            g.drawText ("ST", rowHeader - 28, r.pos, 22, r.size, juce::Justification::centredRight);
-        }
-        else if (r.vbSlotHeader)
-        {
-            g.setColour (Colours::textDim);
-            g.setFont (juce::FontOptions (9.5f));
-            g.drawText (juce::String (r.vbCount) + "ch", rowHeader - 30, r.pos, 24, r.size, juce::Justification::centredRight);
-        }
-    }
-
-    // ---- croix de survol ----
-    if (juce::isPositiveAndBelow (hoverRow, (int) rows.size()) && ! rows[(size_t) hoverRow].header)
-    {
-        g.setColour (Colours::accent.withAlpha (0.12f));
-        g.fillRect (0, rows[(size_t) hoverRow].pos, w, rows[(size_t) hoverRow].size);
-    }
-    if (juce::isPositiveAndBelow (hoverCol, (int) cols.size()) && ! cols[(size_t) hoverCol].header)
-    {
-        g.setColour (Colours::accent.withAlpha (0.12f));
-        g.fillRect (cols[(size_t) hoverCol].pos, 0, cols[(size_t) hoverCol].size, h);
-    }
-
-    // ---- en-têtes de colonnes ----
-    g.setColour (Colours::panel);
-    g.fillRect (rowHeader, 0, w - rowHeader, colHeader - 1);
-    for (size_t gi = 0; gi < dstGroups.size(); ++gi)
-    {
-        auto& grp = dstGroups[gi];
-        int x0 = -1, x1 = -1;
-        for (auto& c : cols)
-            if (c.group == (int) gi) { if (x0 < 0) x0 = c.pos; x1 = c.pos + c.size; }
-        if (x0 < 0) continue;
-
-        if (dstCollapsed.contains (grp.id))
-        {
-            g.setColour (grp.colour.withAlpha (0.14f));
-            g.fillRect (x0, 0, x1 - x0, h);
-            g.setColour (grp.colour);
-            g.fillRect (x0, 0, x1 - x0, 3);
-            g.saveState();
-            g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) x0 + (x1 - x0) * 0.5f, colHeader - 8.0f));
-            g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-            g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb8 ")) + grp.name,
-                        x0 + (x1 - x0) / 2, (int) (colHeader - 8 - (x1 - x0) / 2), colHeader - 12, x1 - x0, juce::Justification::centredLeft);
-            g.restoreState();
-            continue;
-        }
-
-        g.setColour (grp.colour.withAlpha (0.20f));
-        g.fillRect (x0, 0, x1 - x0, groupBand);
-        g.setColour (grp.colour);
-        g.fillRect (x0, groupBand - 2, x1 - x0, 2);
-        g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-        g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xbe ")) + grp.name, x0 + 4, 0, x1 - x0 - 8, groupBand - 2,
-                    juce::Justification::centred, true);
-    }
-
-    for (size_t ci = 0; ci < cols.size(); ++ci)
-    {
-        auto& c = cols[ci];
-        if (c.header) continue;
-        const bool hot = hoverCol == (int) ci;
-        const bool isOfflineVb = c.vbSlotHeader && ! c.vbSuid.startsWithIgnoreCase ("VAIO")
-                                 && [&] { auto* s = vbModel.findSlot (c.vbSuid); return s != nullptr && ! s->online; }();
-        g.saveState();
-        g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) c.pos + c.size * 0.5f, colHeader - 12.0f));
-        g.setColour (hot ? Colours::text : (isOfflineVb ? Colours::textDim : Colours::text.withAlpha (0.88f)));
-        g.setFont (juce::FontOptions (12.0f, (hot || c.vbSlotHeader) ? juce::Font::bold : juce::Font::plain));
-        const auto prefix = c.vbSlotHeader
-            ? juce::String (juce::CharPointer_UTF8 (vbExpandedOut.contains (c.vbSuid) ? "\xe2\x96\xbe " : "\xe2\x96\xb8 "))
-            : juce::String();
-        g.drawText (prefix + colName (c), c.pos + c.size / 2, colHeader - 12 - c.size / 2, colHeader - groupBand - 16, c.size,
-                    juce::Justification::centredLeft, true);
-        g.restoreState();
-
-        // vu-mètre de colonne (uniquement pour les destinations du moteur audio Diligence)
-        if (c.index >= 0)
-        {
-            float pk = outLevels[(size_t) c.index];
-            if (c.width == 2) pk = juce::jmax (pk, outLevels[(size_t) c.index + 1]);
-            const float lvl = juce::jmap (juce::Decibels::gainToDecibels (pk, -60.0f), -60.0f, 0.0f, 0.0f, 1.0f);
-            g.setColour (Colours::raised);
-            g.fillRect (c.pos + 3, colHeader - 7, c.size - 6, 4);
-            g.setColour (lvl > 0.95f ? Colours::mute : Colours::on);
-            g.fillRect ((float) c.pos + 3.0f, (float) colHeader - 7.0f, (c.size - 6.0f) * lvl, 4.0f);
-        }
-    }
-
-    // ---- points de croisement ----
-    for (auto& r : rows)
-        for (auto& c : cols)
-        {
-            auto box = juce::Rectangle<int> (c.pos, r.pos, c.size, r.size);
-            if (r.header && c.header)
-                continue;
-
-            if (r.header || c.header)
+            if (r.pos + r.size < gridY0) { if (r.header) stripe = 0; else ++stripe; continue; }
+            auto& grp = srcGroups[(size_t) r.group];
+            if (r.header)
             {
-                // groupe replié : un point signale au moins une connexion à l'intérieur
-                const auto& sg = srcGroups[(size_t) r.group];
-                const auto& dg = dstGroups[(size_t) c.group];
-                bool any = false;
-                if (r.header && ! c.header)      any = srcCollapsed.contains (sg.id) && groupHasConnection (sg, nullptr, dg, &c);
-                else if (c.header && ! r.header) any = dstCollapsed.contains (dg.id) && groupHasConnection (sg, &r, dg, nullptr);
-                if (any)
-                {
-                    g.setColour ((r.header ? sg.colour : rowColour (r)).withAlpha (0.9f));
-                    g.fillRect (box.toFloat().withSizeKeepingCentre (7.0f, 7.0f));
-                }
-                continue;
-            }
-
-            if (! isCellRoutable (r, c))
-            {
-                g.setColour (Colours::background.withAlpha (0.7f));
-                g.fillRect (box.reduced (1));
-                continue;
-            }
-
-            auto rf = box.reduced (3).toFloat();
-            const auto st = stateOf (r, c);
-            if (st.connected > 0)
-            {
-                const float db = juce::Decibels::gainToDecibels (st.gain);
-                const auto col = rowColour (r);
-                g.setColour (col.withAlpha (juce::jmap (juce::jlimit (minDb, 0.0f, db), minDb, 0.0f, 0.35f, 1.0f)));
-                if (st.connected < st.total)
-                {
-                    // connexion partielle (un seul côté de la paire, ou slot replié avec points partiels) : moitié remplie
-                    g.fillRect (rf.withWidth (rf.getWidth() * 0.5f));
-                    g.setColour (col);
-                    g.drawRect (rf, 1.0f);
-                }
-                else
-                    g.fillRect (rf);
-                if (db > 0.05f)
-                {
-                    g.setColour (Colours::mute);
-                    g.drawRect (rf, 1.5f);
-                }
-                if (st.dry)   // envoi sans effets : coin sombre en haut à droite
-                {
-                    juce::Path corner;
-                    corner.addTriangle (rf.getRight() - 9.0f, rf.getY(), rf.getRight(), rf.getY(), rf.getRight(), rf.getY() + 9.0f);
-                    g.setColour (juce::Colours::black.withAlpha (0.8f));
-                    g.fillPath (corner);
-                }
-                if (st.fx)   // entrée brute avec les effets de sa voie : coin orange en haut à droite
-                {
-                    juce::Path corner;
-                    corner.addTriangle (rf.getRight() - 10.0f, rf.getY(), rf.getRight(), rf.getY(), rf.getRight(), rf.getY() + 10.0f);
-                    g.setColour (juce::Colours::black.withAlpha (0.8f));
-                    g.strokePath (corner, juce::PathStrokeType (1.0f));
-                    g.setColour (Colours::lcd);
-                    g.fillPath (corner);
-                }
-                if (st.mono)   // envoi en mono (G+D mélangés) : point sombre en bas à gauche
-                {
-                    g.setColour (juce::Colours::black.withAlpha (0.8f));
-                    g.fillEllipse (rf.getX() + 2.5f, rf.getBottom() - 8.5f, 6.0f, 6.0f);
-                }
-                const int rounded = juce::roundToInt (db);
-                if (rounded != 0)
-                {
-                    g.setColour (db > -20.0f ? juce::Colours::black.withAlpha (0.85f) : Colours::text);
-                    g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
-                    g.drawText (rounded > 0 ? "+" + juce::String (rounded) : juce::String (rounded), box, juce::Justification::centred);
-                }
+                stripe = 0;
+                g.setColour (grp.colour.withAlpha (0.14f));
+                g.fillRect (gridX0, r.pos, w - gridX0, r.size);
             }
             else
             {
-                const bool hot = (&r - rows.data()) == hoverRow || (&c - cols.data()) == hoverCol;
-                g.setColour (Colours::raised.withAlpha (hot ? 0.95f : 0.5f));
-                g.fillRect (rf.reduced (2.0f));
+                g.setColour ((stripe++ % 2) ? Colours::panel : Colours::panel.darker (0.18f));
+                g.fillRect (gridX0, r.pos, w - gridX0, r.size);
             }
         }
 
-    // ---- séparations ----
-    g.setColour (Colours::border);
-    for (auto& r : rows)
-        if (r.header)
-            g.drawHorizontalLine (r.pos, 0.0f, (float) w);
-    g.drawHorizontalLine (colHeader - 1, 0.0f, (float) w);
-    g.drawVerticalLine (rowHeader - 1, 0.0f, (float) h);
-    for (size_t i = 1; i < cols.size(); ++i)
-        if (cols[i].group != cols[i - 1].group)
-            g.drawVerticalLine (cols[i].pos - 2, 0.0f, (float) h);
+        // croix de survol dans la grille
+        if (juce::isPositiveAndBelow (hoverRow, (int) rows.size()) && ! rows[(size_t) hoverRow].header)
+        {
+            g.setColour (Colours::accent.withAlpha (0.12f));
+            g.fillRect (gridX0, rows[(size_t) hoverRow].pos, w - gridX0, rows[(size_t) hoverRow].size);
+        }
+        if (juce::isPositiveAndBelow (hoverCol, (int) cols.size()) && ! cols[(size_t) hoverCol].header)
+        {
+            g.setColour (Colours::accent.withAlpha (0.12f));
+            g.fillRect (cols[(size_t) hoverCol].pos, gridY0, cols[(size_t) hoverCol].size, h - gridY0);
+        }
 
-    // coin haut-gauche : légende
+        // points de croisement
+        for (auto& r : rows)
+        {
+            if (r.pos + r.size < gridY0) continue;
+            for (auto& c : cols)
+            {
+                if (c.pos + c.size < gridX0) continue;
+                auto box = juce::Rectangle<int> (c.pos, r.pos, c.size, r.size);
+                if (r.header && c.header)
+                    continue;
+
+                if (r.header || c.header)
+                {
+                    const auto& sg = srcGroups[(size_t) r.group];
+                    const auto& dg = dstGroups[(size_t) c.group];
+                    bool any = false;
+                    if (r.header && ! c.header)      any = srcCollapsed.contains (sg.id) && groupHasConnection (sg, nullptr, dg, &c);
+                    else if (c.header && ! r.header) any = dstCollapsed.contains (dg.id) && groupHasConnection (sg, &r, dg, nullptr);
+                    if (any)
+                    {
+                        g.setColour ((r.header ? sg.colour : rowColour (r)).withAlpha (0.9f));
+                        g.fillRect (box.toFloat().withSizeKeepingCentre (7.0f, 7.0f));
+                    }
+                    continue;
+                }
+
+                auto rf = box.reduced (3).toFloat();
+                if (! isCellRoutable (r, c))
+                {
+                    // case impossible à patcher : grisée + diagonale discrète
+                    g.setColour (Colours::background.darker (0.28f));
+                    g.fillRect (box.reduced (2));
+                    g.setColour (Colours::border.withAlpha (0.35f));
+                    g.drawLine (rf.getX() + 2.0f, rf.getBottom() - 2.0f, rf.getRight() - 2.0f, rf.getY() + 2.0f, 1.0f);
+                    continue;
+                }
+
+                const auto st = stateOf (r, c);
+                if (st.connected > 0)
+                {
+                    const float db = juce::Decibels::gainToDecibels (st.gain);
+                    const auto col = rowColour (r);
+                    g.setColour (col.withAlpha (juce::jmap (juce::jlimit (minDb, 0.0f, db), minDb, 0.0f, 0.35f, 1.0f)));
+                    if (st.connected < st.total)
+                    {
+                        g.fillRect (rf.withWidth (rf.getWidth() * 0.5f));
+                        g.setColour (col);
+                        g.drawRect (rf, 1.0f);
+                    }
+                    else
+                        g.fillRect (rf);
+                    if (db > 0.05f)
+                    {
+                        g.setColour (Colours::mute);
+                        g.drawRect (rf, 1.5f);
+                    }
+                    if (st.dry)
+                    {
+                        juce::Path corner;
+                        corner.addTriangle (rf.getRight() - 9.0f, rf.getY(), rf.getRight(), rf.getY(), rf.getRight(), rf.getY() + 9.0f);
+                        g.setColour (juce::Colours::black.withAlpha (0.8f));
+                        g.fillPath (corner);
+                    }
+                    if (st.fx)
+                    {
+                        juce::Path corner;
+                        corner.addTriangle (rf.getRight() - 10.0f, rf.getY(), rf.getRight(), rf.getY(), rf.getRight(), rf.getY() + 10.0f);
+                        g.setColour (juce::Colours::black.withAlpha (0.8f));
+                        g.strokePath (corner, juce::PathStrokeType (1.0f));
+                        g.setColour (Colours::lcd);
+                        g.fillPath (corner);
+                    }
+                    if (st.mono)
+                    {
+                        g.setColour (juce::Colours::black.withAlpha (0.8f));
+                        g.fillEllipse (rf.getX() + 2.5f, rf.getBottom() - 8.5f, 6.0f, 6.0f);
+                    }
+                    const int rounded = juce::roundToInt (db);
+                    if (rounded != 0)
+                    {
+                        g.setColour (db > -20.0f ? juce::Colours::black.withAlpha (0.85f) : Colours::text);
+                        g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+                        g.drawText (rounded > 0 ? "+" + juce::String (rounded) : juce::String (rounded), box, juce::Justification::centred);
+                    }
+                }
+                else
+                {
+                    const bool hot = (&r - rows.data()) == hoverRow || (&c - cols.data()) == hoverCol;
+                    g.setColour (Colours::raised.withAlpha (hot ? 0.95f : 0.5f));
+                    g.fillRect (rf.reduced (2.0f));
+                }
+            }
+        }
+
+        // séparations dans la grille
+        g.setColour (Colours::border);
+        for (auto& r : rows)
+            if (r.header)
+                g.drawHorizontalLine (r.pos, (float) gridX0, (float) w);
+        for (size_t i = 1; i < cols.size(); ++i)
+            if (cols[i].group != cols[i - 1].group)
+                g.drawVerticalLine (cols[i].pos - 2, (float) gridY0, (float) h);
+    }
+
+    // ---- 2. En-têtes de colonnes figés en haut (y = scrollY) ----
+    {
+        juce::Graphics::ScopedSaveState clipCols (g);
+        g.reduceClipRegion (gridX0, chY, juce::jmax (0, w - gridX0), colHeader);
+
+        g.setColour (Colours::panel);
+        g.fillRect (gridX0, chY, w - gridX0, colHeader - 1);
+
+        if (juce::isPositiveAndBelow (hoverCol, (int) cols.size()) && ! cols[(size_t) hoverCol].header)
+        {
+            g.setColour (Colours::accent.withAlpha (0.12f));
+            g.fillRect (cols[(size_t) hoverCol].pos, chY, cols[(size_t) hoverCol].size, colHeader - 1);
+        }
+
+        for (size_t gi = 0; gi < dstGroups.size(); ++gi)
+        {
+            auto& grp = dstGroups[gi];
+            int x0 = -1, x1 = -1;
+            for (auto& c : cols)
+                if (c.group == (int) gi) { if (x0 < 0) x0 = c.pos; x1 = c.pos + c.size; }
+            if (x0 < 0 || x1 < gridX0) continue;
+
+            if (dstCollapsed.contains (grp.id))
+            {
+                g.setColour (grp.colour.withAlpha (0.14f));
+                g.fillRect (x0, chY, x1 - x0, colHeader - 1);
+                g.setColour (grp.colour);
+                g.fillRect (x0, chY, x1 - x0, 3);
+                g.saveState();
+                g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) x0 + (x1 - x0) * 0.5f, (float) chY + colHeader - 8.0f));
+                g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+                g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb8 ")) + grp.name,
+                            x0 + (x1 - x0) / 2, chY + colHeader - 8 - (x1 - x0) / 2, colHeader - 12, x1 - x0, juce::Justification::centredLeft, true);
+                g.restoreState();
+                continue;
+            }
+
+            g.setColour (grp.colour.withAlpha (0.20f));
+            g.fillRect (x0, chY, x1 - x0, groupBand);
+            g.setColour (grp.colour);
+            g.fillRect (x0, chY + groupBand - 2, x1 - x0, 2);
+            g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+            g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xbe ")) + grp.name, x0 + 4, chY, x1 - x0 - 8, groupBand - 2,
+                        juce::Justification::centred, true);
+        }
+
+        for (size_t ci = 0; ci < cols.size(); ++ci)
+        {
+            auto& c = cols[ci];
+            if (c.header || c.pos + c.size < gridX0) continue;
+            const bool hot = hoverCol == (int) ci;
+            const bool isOfflineVb = c.vbSlotHeader && ! c.vbSuid.startsWithIgnoreCase ("VAIO")
+                                     && [&] { auto* s = vbModel.findSlot (c.vbSuid); return s != nullptr && ! s->online; }();
+            g.saveState();
+            g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) c.pos + c.size * 0.5f, (float) chY + colHeader - 12.0f));
+            g.setColour (hot ? Colours::text : (isOfflineVb ? Colours::textDim : Colours::text.withAlpha (0.88f)));
+            g.setFont (juce::FontOptions (11.5f, (hot || c.vbSlotHeader) ? juce::Font::bold : juce::Font::plain));
+            const auto prefix = c.vbSlotHeader
+                ? juce::String (juce::CharPointer_UTF8 (vbExpandedOut.contains (c.vbSuid) ? "\xe2\x96\xbe " : "\xe2\x96\xb8 "))
+                : juce::String();
+            g.drawText (prefix + colName (c), c.pos + c.size / 2, chY + colHeader - 12 - c.size / 2, colHeader - groupBand - 16, c.size,
+                        juce::Justification::centredLeft, true);
+            g.restoreState();
+
+            if (c.index >= 0)
+            {
+                float pk = outLevels[(size_t) c.index];
+                if (c.width == 2) pk = juce::jmax (pk, outLevels[(size_t) c.index + 1]);
+                const float lvl = juce::jmap (juce::Decibels::gainToDecibels (pk, -60.0f), -60.0f, 0.0f, 0.0f, 1.0f);
+                g.setColour (Colours::raised);
+                g.fillRect (c.pos + 3, chY + colHeader - 7, c.size - 6, 4);
+                g.setColour (lvl > 0.95f ? Colours::mute : Colours::on);
+                g.fillRect ((float) c.pos + 3.0f, (float) chY + colHeader - 7.0f, (c.size - 6.0f) * lvl, 4.0f);
+            }
+        }
+
+        g.setColour (Colours::border);
+        for (size_t i = 1; i < cols.size(); ++i)
+            if (cols[i].group != cols[i - 1].group)
+                g.drawVerticalLine (cols[i].pos - 2, (float) chY, (float) gridY0);
+        g.drawHorizontalLine (gridY0 - 1, (float) gridX0, (float) w);
+    }
+
+    // ---- 3. En-têtes de lignes figés à gauche (x = scrollX) ----
+    {
+        juce::Graphics::ScopedSaveState clipRows (g);
+        g.reduceClipRegion (rhX, gridY0, rowHeader, juce::jmax (0, h - gridY0));
+
+        int stripe = 0;
+        for (auto& r : rows)
+        {
+            if (r.pos + r.size < gridY0) { if (r.header) stripe = 0; else ++stripe; continue; }
+            auto& grp = srcGroups[(size_t) r.group];
+            if (r.header)
+            {
+                stripe = 0;
+                g.setColour (Colours::background);
+                g.fillRect (rhX, r.pos, rowHeader - 1, r.size);
+                g.setColour (grp.colour.withAlpha (0.14f));
+                g.fillRect (rhX, r.pos, rowHeader - 1, r.size);
+                g.setColour (grp.colour);
+                g.fillRect (rhX, r.pos, 4, r.size);
+                g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+                const auto arrow = juce::String (juce::CharPointer_UTF8 (srcCollapsed.contains (grp.id) ? "\xe2\x96\xb8  " : "\xe2\x96\xbe  "));
+                g.drawText (arrow + grp.name, rhX + 10, r.pos, rowHeader - 14, r.size, juce::Justification::centredLeft, true);
+                continue;
+            }
+
+            g.setColour ((stripe++ % 2) ? Colours::panel : Colours::panel.darker (0.18f));
+            g.fillRect (rhX, r.pos, rowHeader - 1, r.size);
+            if (hoverRow == &r - rows.data())
+            {
+                g.setColour (Colours::accent.withAlpha (0.12f));
+                g.fillRect (rhX, r.pos, rowHeader - 1, r.size);
+            }
+            g.setColour (rowColour (r));
+            g.fillRect (rhX, r.pos, 4, r.size);
+            const bool hot = hoverRow == &r - rows.data();
+            const bool isOfflineVb = r.vbSlotHeader && ! r.vbSuid.startsWithIgnoreCase ("VAIO")
+                                     && [&] { auto* s = vbModel.findSlot (r.vbSuid); return s != nullptr && ! s->online; }();
+            g.setColour (hot ? Colours::text : (isOfflineVb ? Colours::textDim : Colours::text.withAlpha (0.88f)));
+            g.setFont (juce::FontOptions (12.0f, (hot || r.vbSlotHeader) ? juce::Font::bold : juce::Font::plain));
+            const auto prefix = r.vbSlotHeader
+                ? juce::String (juce::CharPointer_UTF8 (vbExpandedIn.contains (r.vbSuid) ? "\xe2\x96\xbe " : "\xe2\x96\xb8 "))
+                : juce::String();
+            const bool hasBadge = (r.width == 2 && ! r.vbSlotHeader) || r.vbSlotHeader;
+            g.drawText (prefix + rowName (r), rhX + 10, r.pos, rowHeader - (hasBadge ? 38 : 14), r.size, juce::Justification::centredLeft, true);
+            if (r.width == 2 && ! r.vbSlotHeader)
+            {
+                g.setColour (Colours::textDim);
+                g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+                g.drawText ("ST", rhX + rowHeader - 28, r.pos, 22, r.size, juce::Justification::centredRight);
+            }
+            else if (r.vbSlotHeader)
+            {
+                g.setColour (Colours::textDim);
+                g.setFont (juce::FontOptions (9.5f));
+                g.drawText (juce::String (r.vbCount) + "ch", rhX + rowHeader - 32, r.pos, 26, r.size, juce::Justification::centredRight);
+            }
+        }
+
+        g.setColour (Colours::border);
+        for (auto& r : rows)
+            if (r.header)
+                g.drawHorizontalLine (r.pos, (float) rhX, (float) gridX0);
+        g.drawVerticalLine (gridX0 - 1, (float) gridY0, (float) h);
+    }
+
+    // ---- 4. Coin haut-gauche figé (légende + poignées de redimensionnement) ----
     g.setColour (Colours::panel);
-    g.fillRect (0, 0, rowHeader - 1, colHeader - 1);
+    g.fillRect (rhX, chY, rowHeader - 1, colHeader - 1);
+    g.setColour (Colours::border);
+    g.drawHorizontalLine (gridY0 - 1, (float) rhX, (float) gridX0);
+    g.drawVerticalLine (gridX0 - 1, (float) chY, (float) gridY0);
     g.setColour (Colours::textDim);
     g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
-    g.drawText (fr ("DESTINATIONS  →"), 12, colHeader - 52, rowHeader - 20, 18, juce::Justification::centredRight);
-    g.drawText (fr ("SOURCES  ↓"), 12, colHeader - 26, rowHeader - 20, 18, juce::Justification::centredLeft);
+    g.drawText (fr ("DESTINATIONS  →"), rhX + 12, chY + colHeader - 52, rowHeader - 20, 18, juce::Justification::centredRight);
+    g.drawText (fr ("SOURCES  ↓"), rhX + 12, chY + colHeader - 26, rowHeader - 20, 18, juce::Justification::centredLeft);
+    if (hasHiddenItems())
+    {
+        g.setColour (Colours::accent);
+        g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+        g.drawText (fr ("Clic : réafficher tout"), rhX + 12, chY + 8, rowHeader - 20, 16, juce::Justification::centredLeft);
+    }
+    // discrets repères de redimensionnement sur les bords
+    g.setColour (Colours::textDim.withAlpha (0.45f));
+    g.fillRect (gridX0 - 3, chY + colHeader / 2 - 10, 2, 20);
+    g.fillRect (rhX + rowHeader / 2 - 10, gridY0 - 3, 20, 2);
 }
 
 void RoutingGrid::showGroupMenu (bool isSource, const Group& grp)
@@ -1011,8 +1108,20 @@ void RoutingGrid::mouseDown (const juce::MouseEvent& e)
     dragMode = DragMode::None;
     const auto p = e.getPosition();
 
-    // coin haut-gauche : réafficher les éléments masqués
-    if (p.x < rowHeader && p.y < colHeader)
+    // redimensionnement des libellés (bord droit des lignes ou bord bas des colonnes)
+    if (std::abs (p.x - (scrollX + rowHeader)) <= 4 && p.y >= scrollY)
+    {
+        dragMode = DragMode::ResizeRowHeader;
+        return;
+    }
+    if (std::abs (p.y - (scrollY + colHeader)) <= 4 && p.x >= scrollX)
+    {
+        dragMode = DragMode::ResizeColHeader;
+        return;
+    }
+
+    // coin haut-gauche figé : réafficher les éléments masqués
+    if (p.x < scrollX + rowHeader && p.y < scrollY + colHeader)
     {
         if (hasHiddenItems())
         {
@@ -1024,46 +1133,56 @@ void RoutingGrid::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    // en-tête de groupe : clic = replier / déplier, clic droit = masquer
-    if (auto* r = rowAt (p.y); r != nullptr && p.x < rowHeader)
+    // en-tête de groupe / slot figé à gauche
+    if (p.x < scrollX + rowHeader && p.y >= scrollY + colHeader)
     {
-        if (r->header)
+        if (auto* r = rowAt (p.y))
         {
-            const auto& grp = srcGroups[(size_t) r->group];
-            if (e.mods.isPopupMenu()) { showGroupMenu (true, grp); return; }
-            if (srcCollapsed.contains (grp.id)) srcCollapsed.removeString (grp.id);
-            else                                srcCollapsed.add (grp.id);
-            rebuildLayout();
-            return;
+            if (r->header)
+            {
+                const auto& grp = srcGroups[(size_t) r->group];
+                if (e.mods.isPopupMenu()) { showGroupMenu (true, grp); return; }
+                if (srcCollapsed.contains (grp.id)) srcCollapsed.removeString (grp.id);
+                else                                srcCollapsed.add (grp.id);
+                rebuildLayout();
+                return;
+            }
+            if (r->vbSlotHeader)
+            {
+                if (e.mods.isPopupMenu()) { showVbSlotMenu (true, *r); return; }
+                if (vbExpandedIn.contains (r->vbSuid)) vbExpandedIn.removeString (r->vbSuid);
+                else                                   vbExpandedIn.add (r->vbSuid);
+                rebuildLayout();
+                return;
+            }
         }
-        if (r->vbSlotHeader)
-        {
-            if (e.mods.isPopupMenu()) { showVbSlotMenu (true, *r); return; }
-            if (vbExpandedIn.contains (r->vbSuid)) vbExpandedIn.removeString (r->vbSuid);
-            else                                   vbExpandedIn.add (r->vbSuid);
-            rebuildLayout();
-            return;
-        }
+        return;
     }
-    if (auto* c = colAt (p.x); c != nullptr && p.y < colHeader)
+
+    // en-tête de groupe / slot figé en haut
+    if (p.y < scrollY + colHeader && p.x >= scrollX + rowHeader)
     {
-        if (c->header || p.y < groupBand)
+        if (auto* c = colAt (p.x))
         {
-            const auto& grp = dstGroups[(size_t) c->group];
-            if (e.mods.isPopupMenu()) { showGroupMenu (false, grp); return; }
-            if (dstCollapsed.contains (grp.id)) dstCollapsed.removeString (grp.id);
-            else                                dstCollapsed.add (grp.id);
-            rebuildLayout();
-            return;
+            if (c->header || p.y < scrollY + groupBand)
+            {
+                const auto& grp = dstGroups[(size_t) c->group];
+                if (e.mods.isPopupMenu()) { showGroupMenu (false, grp); return; }
+                if (dstCollapsed.contains (grp.id)) dstCollapsed.removeString (grp.id);
+                else                                dstCollapsed.add (grp.id);
+                rebuildLayout();
+                return;
+            }
+            if (c->vbSlotHeader)
+            {
+                if (e.mods.isPopupMenu()) { showVbSlotMenu (false, *c); return; }
+                if (vbExpandedOut.contains (c->vbSuid)) vbExpandedOut.removeString (c->vbSuid);
+                else                                    vbExpandedOut.add (c->vbSuid);
+                rebuildLayout();
+                return;
+            }
         }
-        if (c->vbSlotHeader)
-        {
-            if (e.mods.isPopupMenu()) { showVbSlotMenu (false, *c); return; }
-            if (vbExpandedOut.contains (c->vbSuid)) vbExpandedOut.removeString (c->vbSuid);
-            else                                    vbExpandedOut.add (c->vbSuid);
-            rebuildLayout();
-            return;
-        }
+        return;
     }
 
     const Slot* r = nullptr;
@@ -1108,6 +1227,27 @@ void RoutingGrid::mouseDown (const juce::MouseEvent& e)
 
 void RoutingGrid::mouseDrag (const juce::MouseEvent& e)
 {
+    if (dragMode == DragMode::ResizeRowHeader)
+    {
+        const int w = juce::jlimit (130, 520, e.x - scrollX);
+        if (w != rowHeader)
+        {
+            rowHeader = w;
+            rebuildLayout();
+        }
+        return;
+    }
+    if (dragMode == DragMode::ResizeColHeader)
+    {
+        const int h = juce::jlimit (100, 320, e.y - scrollY);
+        if (h != colHeader)
+        {
+            colHeader = h;
+            rebuildLayout();
+        }
+        return;
+    }
+
     if (dragMode == DragMode::Gain)
     {
         const int dy = e.getDistanceFromDragStartY();
@@ -1148,9 +1288,36 @@ void RoutingGrid::mouseUp (const juce::MouseEvent&)
 
 void RoutingGrid::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    const auto p = e.getPosition();
+    if (std::abs (p.x - (scrollX + rowHeader)) <= 4 && p.y >= scrollY)
+    {
+        // double-clic sur le séparateur : ajuster à la largeur du plus long libellé
+        juce::Font f (juce::FontOptions (12.0f, juce::Font::bold));
+        int maxW = 180;
+        for (auto& r : rows)
+        {
+            const auto t = r.header ? srcGroups[(size_t) r.group].name : rowName (r);
+            maxW = juce::jmax (maxW, juce::roundToInt (f.getStringWidthFloat (t)) + 56);
+        }
+        rowHeader = juce::jlimit (130, 520, maxW);
+        rebuildLayout();
+        return;
+    }
+    if (std::abs (p.y - (scrollY + colHeader)) <= 4 && p.x >= scrollX)
+    {
+        juce::Font f (juce::FontOptions (11.5f, juce::Font::bold));
+        int maxH = 130;
+        for (auto& c : cols)
+            if (! c.header)
+                maxH = juce::jmax (maxH, juce::roundToInt (f.getStringWidthFloat (colName (c))) + groupBand + 34);
+        colHeader = juce::jlimit (100, 320, maxH);
+        rebuildLayout();
+        return;
+    }
+
     const Slot* r = nullptr;
     const Slot* c = nullptr;
-    if (cellAt (e.getPosition(), r, c) && ! e.mods.isPopupMenu())
+    if (cellAt (p, r, c) && ! e.mods.isPopupMenu())
     {
         if (isVbRow (*r) && isVbCol (*c) && r->vbSlotHeader != c->vbSlotHeader)
             return;
@@ -1161,15 +1328,34 @@ void RoutingGrid::mouseDoubleClick (const juce::MouseEvent& e)
 
 void RoutingGrid::mouseMove (const juce::MouseEvent& e)
 {
+    const auto p = e.getPosition();
+    const bool onRowEdge = std::abs (p.x - (scrollX + rowHeader)) <= 4 && p.y >= scrollY;
+    const bool onColEdge = std::abs (p.y - (scrollY + colHeader)) <= 4 && p.x >= scrollX;
+    if (onRowEdge)
+    {
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        setTooltip (fr ("Glisser pour redimensionner la largeur des libellés (double-clic = ajuster)"));
+        return;
+    }
+    if (onColEdge)
+    {
+        setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+        setTooltip (fr ("Glisser pour redimensionner la hauteur des libellés (double-clic = ajuster)"));
+        return;
+    }
+    setMouseCursor (juce::MouseCursor::NormalCursor);
+
     const Slot* r = nullptr;
     const Slot* c = nullptr;
-    const bool on = cellAt (e.getPosition(), r, c);
+    const bool on = cellAt (p, r, c);
     if (! on)
     {
-        r = rowAt (e.y);
-        c = colAt (e.x);
+        if (p.y >= scrollY + colHeader)
+            r = rowAt (p.y);
+        if (p.x >= scrollX + rowHeader && p.y < scrollY + colHeader)
+            c = colAt (p.x);
         if (r != nullptr && r->header) r = nullptr;
-        if (c != nullptr && (c->header || e.y >= colHeader)) c = nullptr;
+        if (c != nullptr && (c->header || p.y < scrollY + groupBand)) c = nullptr;
     }
     const int ri = r != nullptr ? (int) (r - rows.data()) : -1;
     const int ci = c != nullptr ? (int) (c - cols.data()) : -1;
@@ -1190,16 +1376,23 @@ void RoutingGrid::mouseMove (const juce::MouseEvent& e)
                         + (st.connected > 0 ? " : " + dbText (st.gain) + fr ("  (glisser = gain, clic = couper)") : fr ("  (clic = connecter)")));
         }
     }
-    else if (r != nullptr && r->vbSlotHeader && e.x < rowHeader)
-        setTooltip (rowName (*r) + fr ("  (clic = déplier/replier les canaux, clic droit = options / masquer)"));
-    else if (c != nullptr && c->vbSlotHeader && e.y >= groupBand && e.y < colHeader)
-        setTooltip (colName (*c) + fr ("  (clic = déplier/replier les canaux, clic droit = options / masquer)"));
+    else if (r != nullptr && p.x < scrollX + rowHeader)
+    {
+        setTooltip (r->vbSlotHeader ? rowName (*r) + fr ("  (clic = déplier/replier les canaux, clic droit = options / masquer)")
+                                    : rowName (*r));
+    }
+    else if (c != nullptr && p.y >= scrollY + groupBand && p.y < scrollY + colHeader)
+    {
+        setTooltip (c->vbSlotHeader ? colName (*c) + fr ("  (clic = déplier/replier les canaux, clic droit = options / masquer)")
+                                    : colName (*c));
+    }
     else
         setTooltip ({});
 }
 
 void RoutingGrid::mouseExit (const juce::MouseEvent&)
 {
+    setMouseCursor (juce::MouseCursor::NormalCursor);
     hoverRow = hoverCol = -1;
     repaint();
 }
@@ -1211,7 +1404,7 @@ void RoutingGrid::updateMeters()
         const float pk = core.engine.takeDestinationPeak (d);
         outLevels[(size_t) d] = juce::jmax (pk, outLevels[(size_t) d] * 0.85f);
     }
-    repaint (rowHeader, colHeader - 8, getWidth() - rowHeader, 6);
+    repaint (scrollX + rowHeader, scrollY + colHeader - 8, getWidth() - scrollX - rowHeader, 6);
 }
 
 //==============================================================================
@@ -1509,6 +1702,7 @@ RoutingView::RoutingView (AppCore& c)
 
     viewport.setViewedComponent (&grid, false);
     viewport.setScrollBarsShown (true, true);
+    viewport.onScroll = [this] (int x, int y) { grid.setScrollOffset (x, y); };
     sideViewport.setViewedComponent (&ioPanel, false);
     sideViewport.setScrollBarsShown (true, false);
     ioPanel.onRoutingChanged = [this] { if (grid.isHideUnused()) grid.rebuildLayout(); else grid.repaint(); };
@@ -1653,7 +1847,7 @@ void RoutingView::timerCallback()
             core.retryPendingExternal();
         }
         ioPanel.updateStatus();
-        grid.repaint (0, 0, RoutingGrid::rowHeader, grid.getHeight());   // noms des entrées externes
+        grid.repaintRowHeaders();   // noms des entrées externes
     }
 }
 
