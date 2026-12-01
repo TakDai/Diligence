@@ -2,6 +2,7 @@
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "ClockBridge.h"
+#include "Vban.h"
 
 namespace diligence
 {
@@ -38,8 +39,8 @@ public:
     bool open (juce::AudioDeviceManager& dm, const juce::String& deviceName, bool isInput, double engineRate, int engineBlock);
     void close();
 
-    bool isOpen() const noexcept              { return device != nullptr && device->isPlaying(); }
-    juce::String getStatus() const            { return status; }
+    bool isOpen() const noexcept              { return (device != nullptr && device->isPlaying()) || (vban != nullptr && vban->isRunning()); }
+    juce::String getStatus() const            { return vban != nullptr ? vban->getStatus() : status; }
     juce::String getDeviceName() const        { return name; }
 
 private:
@@ -50,6 +51,7 @@ private:
 
     ClockBridge& bridge;
     std::unique_ptr<juce::AudioIODevice> device;
+    std::unique_ptr<Vban::Session> vban;   // point d'accès VBAN réseau au lieu d'une carte son
     juce::String name, status { "Libre" };
     bool input = false;
 };

@@ -8,7 +8,7 @@ namespace diligence
 
 namespace
 {
-    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "VB-Matrix / VASIO", "TASCAM US-16x08" };
+    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "VB-Matrix / VASIO", "VBAN réseau", "TASCAM US-16x08" };
     const char* sectionTitles[] = {
         "INTERFACE AUDIO",
         "ENTRÉES / SORTIES WINDOWS",
@@ -17,6 +17,7 @@ namespace
         "SESSION",
         "AFFICHAGE",
         "VB-MATRIX / VASIO / VBAN",
+        "VBAN RÉSEAU (NATIF)",
         "TASCAM US-16x08",
     };
     const char* sectionHelp[] = {
@@ -35,6 +36,8 @@ namespace
         "(ils ne changent pas avec la session).",
         "Active ou coupe chaque entrée/sortie de VB-Matrix (VAIO, VASIO pour Ableton, VBAN…). Un slot hors ligne ne passe aucun son. "
         "Pour Ableton : choisissez « VB-Audio Matrix VASIO8 » comme pilote ASIO, activez VASIO8, puis patchez-le dans la grille ou les groupes.",
+        "VBAN natif : Diligence reçoit et envoie de l'audio sur le réseau (PC, téléphone, Voicemeeter, VB-Matrix, OBS…) sans autre logiciel. "
+        "Les points d'accès ci-dessous apparaissent comme des périphériques dans les entrées / sorties Windows, la grille et les groupes.",
         "Profil de l'interface et état du DSP interne de la TASCAM.",
     };
 }
@@ -463,6 +466,23 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     matrixViewport.setScrollBarsShown (true, false);
     matrixPanel.rebuild();
 
+    // ---- VBAN réseau ----
+    add (vbanEditor, vban);
+    vbanEditor.setMultiLine (true, false);
+    vbanEditor.setReturnKeyStartsNewLine (true);
+    vbanEditor.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 14.0f, juce::Font::plain));
+    vbanEditor.setText (Vban::getConfigText(), juce::dontSendNotification);
+    add (vbanApply, vban);
+    vbanApply.onClick = [this]
+    {
+        Vban::setConfigText (vbanEditor.getText());
+        vbanNote.setText (fr ("Enregistré. Les nouveaux points d'accès sont disponibles dans les listes d'entrées / sorties."), juce::dontSendNotification);
+    };
+    add (vbanNote, vban);
+    vbanNote.setFont (juce::FontOptions (13.0f));
+    vbanNote.setText (fr ("Format : « in <port> <flux ou *> » pour recevoir, « out <IP> <port> <flux> » pour envoyer. Un flux = 2 canaux (16 bits)."),
+                      juce::dontSendNotification);
+
     showSection (audio);
     startTimerHz (10);
 }
@@ -807,7 +827,15 @@ void SettingsView::resized()
         matrixPanel.setSize (juce::jmax (200, matrixViewport.getMaximumVisibleWidth()), matrixPanel.heightFor (matrixViewport.getMaximumVisibleWidth()));
     }
 
-    // 8. TASCAM
+    // 8. VBAN réseau
+    {
+        auto v = body;
+        vbanApply.setBounds (v.removeFromBottom (30).removeFromLeft (200).reduced (0, 2));
+        vbanNote.setBounds (v.removeFromBottom (24).withWidth (juce::jmin (v.getWidth(), 900)));
+        vbanEditor.setBounds (v.reduced (0, 4));
+    }
+
+    // 9. TASCAM
     {
         auto t = body;
         profileInfo.setBounds (t.removeFromTop (160));

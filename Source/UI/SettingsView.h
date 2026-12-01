@@ -32,7 +32,7 @@ public:
     static constexpr int sessionSectionIndex = 4;   // Session (configurations)
 
 private:
-    enum Section { audio = 0, external, midiSection, plugins, session, display, vbmatrix, tascam, numSections };
+    enum Section { audio = 0, external, midiSection, plugins, session, display, vbmatrix, vban, tascam, numSections };
     NavIndicator navIndicator { *this, true };
 
     // ListBoxModel (liens MIDI)
@@ -173,6 +173,11 @@ private:
     juce::ToggleButton matrixAutoToggle { fr ("Lancer VB-Matrix automatiquement avec Diligence (caché)") };
     juce::TextButton matrixRestartButton { fr ("Relancer / renvoyer le patch") };
     juce::Label matrixStatus;
+
+    // 8. VBAN réseau natif
+    juce::TextEditor vbanEditor;
+    juce::TextButton vbanApply { fr ("Enregistrer et appliquer") };
+    juce::Label vbanNote;
 
     // 6. Affichage
     juce::Label scaleCaption, scaleNote;

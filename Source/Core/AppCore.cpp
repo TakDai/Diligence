@@ -1607,7 +1607,7 @@ juce::String AppCore::describeBusSends (int bus) const
 
 bool AppCore::isVirtualDevice (const juce::String& n)
 {
-    for (auto* k : { "VB-Audio", "CABLE", "VAIO", "Voicemeeter", "VBMatrix", "VB-Matrix", "Virtual" })
+    for (auto* k : { "VBAN", "VB-Audio", "CABLE", "VAIO", "Voicemeeter", "VBMatrix", "VB-Matrix", "Virtual" })
         if (n.containsIgnoreCase (k))
             return true;
     return false;

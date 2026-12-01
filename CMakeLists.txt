@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Diligence VERSION 0.18.1 LANGUAGES C CXX)
+project(Diligence VERSION 0.19.0 LANGUAGES C CXX)
 
 # Windows : runtime C++ lié statiquement -> l'exe tourne sans installer
 # « Visual C++ Redistributable » (indispensable pour un installateur autonome).
@@ -39,6 +39,7 @@ set(DILIGENCE_CORE_SOURCES
     Source/Dsp/FxUnits.cpp
     Source/Bridge/MatrixEngine.cpp
     Source/Bridge/MatrixModel.cpp
+    Source/Bridge/Vban.cpp
     Source/Midi/MidiMapper.cpp
     Source/Audio/AudioEngine.cpp)
 

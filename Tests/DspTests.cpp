@@ -5,6 +5,7 @@
 
 #include "../Source/Bridge/MatrixEngine.h"
 #include "../Source/Bridge/MatrixModel.h"
+#include "../Source/Bridge/Vban.h"
 #include <iostream>
 #include <juce_core/juce_core.h>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -950,3 +951,46 @@ int main()
     return failures == 0 ? 0 : 1;
 }
 static MatrixConfigTests matrixConfigTests;
+
+struct VbanTests : public juce::UnitTest
+{
+    VbanTests() : juce::UnitTest ("VBAN natif", "Routage") {}
+
+    void runTest() override
+    {
+        using namespace diligence;
+        beginTest ("Paquet : construction puis lecture");
+        float l[4] = { 0.0f, 0.5f, -0.5f, 1.0f }, r[4] = { 0.25f, -0.25f, 0.0f, -1.0f };
+        juce::MemoryBlock pkt;
+        expect (Vban::buildPacket (pkt, "Stream1", 48000, l, r, 4, 7));
+        Vban::Packet p;
+        expect (Vban::parsePacket (pkt.getData(), (int) pkt.getSize(), p));
+        expectEquals (p.stream, juce::String ("Stream1"));
+        expectEquals (p.sampleRate, 48000);
+        expectEquals (p.numSamples, 4);
+        expectEquals (p.numChannels, 2);
+        expectEquals ((int) p.counter, 7);
+        float ol[4], orr[4];
+        expectEquals (Vban::decodeStereo (p, ol, orr, 4), 4);
+        for (int i = 0; i < 4; ++i)
+            expect (std::abs (ol[i] - l[i]) < 0.001f && std::abs (orr[i] - r[i]) < 0.001f);
+
+        beginTest ("Paquets invalides refusés");
+        expect (! Vban::buildPacket (pkt, "x", 12345, l, r, 4, 0));
+        uint8_t junk[40] {};
+        expect (! Vban::parsePacket (junk, 40, p));
+        auto* b = static_cast<uint8_t*> (pkt.getData());
+        Vban::buildPacket (pkt, "x", 44100, l, r, 4, 0);
+        b = static_cast<uint8_t*> (pkt.getData());
+        b[4] |= 0x20;   // sous-protocole série : pas de l'audio
+        expect (! Vban::parsePacket (pkt.getData(), (int) pkt.getSize(), p));
+
+        beginTest ("Noms de points d'accès");
+        Vban::Endpoint e;
+        expect (Vban::Endpoint::parse ("VBAN IN  :6980/*", e) && e.input && e.port == 6980 && e.stream == "*");
+        expect (Vban::Endpoint::parse ("VBAN OUT 192.168.1.20:6981/Casque", e) && ! e.input && e.host == "192.168.1.20" && e.port == 6981 && e.stream == "Casque");
+        expect (! Vban::Endpoint::parse ("Haut-parleurs", e));
+        expectEquals (e.name(), juce::String ("VBAN OUT 192.168.1.20:6981/Casque"));
+    }
+};
+static VbanTests vbanTests;

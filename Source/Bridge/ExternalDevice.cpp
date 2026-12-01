@@ -47,12 +47,14 @@ void ExternalDevice::rescan (juce::AudioDeviceManager& dm)
 
 juce::StringArray ExternalDevice::listDevices (juce::AudioDeviceManager& dm, bool inputs)
 {
+    juce::StringArray names;
     if (auto* t = findType (dm))
     {
         ensureScanned (t);
-        return t->getDeviceNames (inputs);
+        names = t->getDeviceNames (inputs);
     }
-    return {};
+    names.addArray (Vban::listDevices (inputs));   // points d'accès VBAN réseau (Paramètres → VBAN réseau)
+    return names;
 }
 
 juce::String ExternalDevice::findDevice (juce::AudioDeviceManager& dm, bool inputs, const juce::String& fragment)
@@ -68,6 +70,15 @@ bool ExternalDevice::open (juce::AudioDeviceManager& dm, const juce::String& dev
     close();
     name = deviceName;
     input = isInput;
+
+    if (Vban::Endpoint ep; Vban::Endpoint::parse (deviceName, ep) && ep.input == isInput)
+    {
+        vban = std::make_unique<Vban::Session> (bridge, ep, engineRate, engineBlock);
+        if (vban->start())
+            return true;
+        status = vban->getStatus();
+        return false;
+    }
 
     auto* type = findType (dm);
     if (type == nullptr || deviceName.isEmpty())
@@ -145,6 +156,11 @@ bool ExternalDevice::open (juce::AudioDeviceManager& dm, const juce::String& dev
 
 void ExternalDevice::close()
 {
+    if (vban != nullptr)
+    {
+        vban->stop();
+        vban.reset();
+    }
     if (device != nullptr)
     {
         device->stop();
