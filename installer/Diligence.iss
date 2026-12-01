@@ -58,6 +58,13 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"
 Name: "vbcable"; Description: "Installer VB-Cable (micro virtuel pour Discord, donationware de www.vb-cable.com, téléchargé depuis vb-audio.com)"; GroupDescription: "Composants optionnels (décochés par défaut) :"; Flags: unchecked; Check: not IsVBCableInstalled
+Name: "coconut"; Description: "VB-Audio Matrix Coconut (routeur audio, ASIO virtuel pour Ableton / DAW) : ouvre la page de téléchargement officielle"; GroupDescription: "Autres logiciels VB-Audio (optionnels, ouvrent le site officiel) :"; Flags: unchecked
+Name: "voicemeeter"; Description: "Voicemeeter (Banana / Potato : mixeur virtuel) : ouvre la page de téléchargement officielle"; GroupDescription: "Autres logiciels VB-Audio (optionnels, ouvrent le site officiel) :"; Flags: unchecked
+Name: "vban"; Description: "VBAN / VB-Audio Apps (Cable A+B, HiFi Cable, Virtual Apps) : ouvre la page officielle"; GroupDescription: "Autres logiciels VB-Audio (optionnels, ouvrent le site officiel) :"; Flags: unchecked
+Name: "vstreaplugs"; Description: "ReaPlugs (EQ, compresseur, gate, de-esser… gratuits, VST) : ouvre la page officielle"; GroupDescription: "Plugins VST pratiques (optionnels, gratuits, ouvrent le site officiel) :"; Flags: unchecked
+Name: "vsttdr"; Description: "TDR Nova (EQ dynamique gratuit, VST3) : ouvre la page officielle"; GroupDescription: "Plugins VST pratiques (optionnels, gratuits, ouvrent le site officiel) :"; Flags: unchecked
+Name: "vstmeter"; Description: "Youlean Loudness Meter (mesure du volume, VST3 gratuit) : ouvre la page officielle"; GroupDescription: "Plugins VST pratiques (optionnels, gratuits, ouvrent le site officiel) :"; Flags: unchecked
+Name: "vstdenoise"; Description: "Réduction de bruit micro gratuite (RNNoise, VST3, projet « noise-suppression-for-voice ») : ouvre la page des versions"; GroupDescription: "Plugins VST pratiques (optionnels, gratuits, ouvrent le site officiel) :"; Flags: unchecked
 
 [Files]
 Source: "{#BuildDir}\Diligence.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -74,6 +81,13 @@ Name: "{group}\Désinstaller Diligence"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Diligence"; Filename: "{app}\Diligence.exe"; Tasks: desktopicon
 
 [Run]
+Filename: "https://vb-audio.com/Matrix/coconut.htm"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: coconut
+Filename: "https://vb-audio.com/Voicemeeter/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: voicemeeter
+Filename: "https://vb-audio.com/Cable/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vban
+Filename: "https://www.reaper.fm/reaplugs/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vstreaplugs
+Filename: "https://www.tokyodawn.net/tdr-nova/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vsttdr
+Filename: "https://youlean.co/youlean-loudness-meter/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vstmeter
+Filename: "https://github.com/werman/noise-suppression-for-voice/releases"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vstdenoise
 Filename: "{app}\Diligence.exe"; Description: "Lancer Diligence"; Flags: nowait postinstall skipifsilent
 
 [Code]
