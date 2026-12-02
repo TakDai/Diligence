@@ -339,11 +339,11 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     {
         updateCheckButton.setEnabled (false);
         updateStatus.setText (fr ("Vérification des mises à jour…"), juce::dontSendNotification);
-        const juce::String current (JUCE_APPLICATION_VERSION_STRING);
+        const juce::String curVersion (JUCE_APPLICATION_VERSION_STRING);
         juce::Component::SafePointer<SettingsView> safe (this);
-        AutoUpdater::checkAsync (current, [safe, current] (bool ok, bool hasUpdate,
-                                                           const AutoUpdater::ReleaseInfo& info,
-                                                           const juce::String& error)
+        AutoUpdater::checkAsync (curVersion, [safe, curVersion] (bool ok, bool hasUpdate,
+                                                                 const AutoUpdater::ReleaseInfo& info,
+                                                                 const juce::String& error)
         {
             if (safe == nullptr)
                 return;
@@ -355,12 +355,12 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
             }
             if (! hasUpdate)
             {
-                safe->updateStatus.setText (fr ("Diligence est à jour (v") + current + ").", juce::dontSendNotification);
+                safe->updateStatus.setText (fr ("Diligence est à jour (v") + curVersion + ").", juce::dontSendNotification);
                 return;
             }
             safe->updateStatus.setText (fr ("Nouvelle version disponible : ") + info.tagName, juce::dontSendNotification);
             safe->core.setSkippedUpdateVersion ({});
-            AutoUpdater::promptUpdate (info, current, [safe] (const juce::String& skipped)
+            AutoUpdater::promptUpdate (info, curVersion, [safe] (const juce::String& skipped)
             {
                 if (safe != nullptr)
                 {

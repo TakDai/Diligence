@@ -1,6 +1,7 @@
 #include "MainComponent.h"
 #include "Tray.h"
 #include "Configs.h"
+#include "BugReport.h"
 
 namespace diligence
 {
@@ -36,6 +37,12 @@ HeaderBar::HeaderBar (AppCore& c) : core (c)
     windowButtons[0]->onClick = [this] { Tray::minimiseRequested (*this); };
     windowButtons[1]->onClick = [this] { toggleMaximised(); };
     windowButtons[2]->onClick = [] { Tray::closeRequested(); };
+
+    bugReportButton.setTooltip (fr ("Signaler un bug sur GitHub (pré-remplit la version, l'interface audio et le journal)"));
+    bugReportButton.setColour (juce::TextButton::buttonColourId, Colours::lcdBack);
+    bugReportButton.setColour (juce::TextButton::textColourOffId, Colours::solo);
+    bugReportButton.onClick = [this] { BugReport::openDialog (core); };
+    addAndMakeVisible (bugReportButton);
     startTimerHz (5);
 }
 
@@ -100,7 +107,7 @@ void HeaderBar::paint (juce::Graphics& g)
 
     // Pastilles d'état (à droite)
     auto right = getLocalBounds().withTrimmedBottom (3).reduced (8, 6);
-    right.removeFromRight (3 * 40 + 8);   // boutons de la fenêtre
+    right.removeFromRight (3 * 40 + 58);   // boutons de la fenêtre + bouton Bug
     auto pill = [&] (const juce::String& label, const juce::String& value, int w, juce::Colour dot) -> juce::Rectangle<int>
     {
         const auto area = right.removeFromRight (w);
@@ -284,6 +291,8 @@ void HeaderBar::resized()
     auto wb = r.reduced (0, 8).withTrimmedBottom (3);
     for (int i = windowButtons.size(); --i >= 0;)
         windowButtons[i]->setBounds (wb.removeFromRight (40));
+    wb.removeFromRight (6);
+    bugReportButton.setBounds (wb.removeFromRight (46).reduced (0, 3));
     r.removeFromTop (8);
     r.removeFromLeft (176);
     const bool narrow = getWidth() < 1300;   // fenêtre étroite : onglets plus serrés, place pour les pastilles

@@ -331,10 +331,22 @@ juce::String fixConfigForDiligence (const juce::String& original)
         if (! std::exchange (firstCommand, false))
             return tag;
         auto t = tag;
-        if (getAttribute (t, "status") != "1") t = setAttribute (t, "status", "1");
-        if (getAttribute (t, "ip").isEmpty())  t = setAttribute (t, "ip", "127.0.0.1");
+        if (getAttribute (t, "status") != "1")        t = setAttribute (t, "status", "1");
+        if (getAttribute (t, "ip").isEmpty())         t = setAttribute (t, "ip", "127.0.0.1");
+        if (getAttribute (t, "port") != "6980")       t = setAttribute (t, "port", "6980");
+        if (getAttribute (t, "name").isEmpty())       t = setAttribute (t, "name", "Command1");
         return t;
     });
+
+    // 1b) Activer VBAN globalement dans VB-Matrix si un noeud de config globale existe et est éteint
+    for (auto* vbanTag : { "VBANConfiguration", "VBAN" })
+        text = editTags (text, vbanTag, [] (const juce::String& tag)
+        {
+            auto t = tag;
+            if (getAttribute (t, "status") == "0") t = setAttribute (t, "status", "1");
+            if (getAttribute (t, "enable") == "0") t = setAttribute (t, "enable", "1");
+            return t;
+        });
 
     // 2) L'interface audio physique (ASIO de la TASCAM…) appartient à Diligence : VB-Matrix ne doit pas la charger,
     //    sinon les deux se disputent le pilote ASIO et plus rien ne sort. VB-Matrix reste un simple pont (VAIO, VASIO).
@@ -471,40 +483,28 @@ juce::String start (bool patch)
     lastError.clear();
     runningCheckedAt = 0;
 
-    // Config à corriger (commandes VBAN-TEXT coupées, ASIO de l'interface chargé par VB-Matrix) : il faut le fermer,
-    // car il réécrit sa config en quittant, puis la corriger avant de le relancer.
+    // Diligence impose sa configuration (VBAN-TEXT, horloge, slots en ligne/hors ligne et grille) à VB-Matrix :
+    // si le fichier XML diffère de l'état voulu par Diligence, on ferme VB-Matrix (même s'il tournait déjà),
+    // on écrit la configuration complète, puis on le relance caché.
     const auto cfg = configFile();
     if (patch && cfg.existsAsFile())
     {
         const auto before = cfg.loadFileAsString();
-        const auto after = fixConfigForDiligence (before);
-        if (after != before)
+        const auto fixedBefore = fixConfigForDiligence (before);
+        const auto desired = configEditor ? configEditor (fixedBefore) : fixedBefore;
+        if (desired != before)
         {
             if (isRunning())
                 closeAllMatrix();
             runningCheckedAt = 0;
-            const auto text = cfg.loadFileAsString();   // relue : VB-Matrix vient peut-être de l'écrire
+            const auto text = cfg.loadFileAsString();   // relue : VB-Matrix vient peut-être de l'écrire en fermant
             const auto backup = cfg.withFileExtension ("xml.avant-diligence");
             if (! backup.existsAsFile())
                 cfg.copyFileTo (backup);
-            cfg.replaceWithText (fixConfigForDiligence (text), false, false, nullptr);
-            juce::Logger::writeToLog (fr ("VB-Matrix : config corrigée (commandes VBAN-TEXT, ASIO de l'interface laissé à Diligence, horloge interne à ") + juce::String (clockRate.load()) + " Hz)");
-        }
-
-        // La grille de Diligence est écrite dans la config avant le lancement : VB-Matrix démarre déjà patché,
-        // même s'il n'a pas enregistré sa config la dernière fois (elle est aussi renvoyée par VBAN-TEXT ensuite).
-        if (configEditor && ! isRunning())
-        {
-            const auto text = cfg.loadFileAsString();
-            const auto edited = configEditor (text);
-            if (edited != text)
-            {
-                const auto backup = cfg.withFileExtension ("xml.avant-diligence");
-                if (! backup.existsAsFile())
-                    cfg.copyFileTo (backup);
-                cfg.replaceWithText (edited, false, false, nullptr);
-                juce::Logger::writeToLog (fr ("VB-Matrix : grille de Diligence écrite dans ") + cfg.getFullPathName());
-            }
+            const auto finalFixed = fixConfigForDiligence (text);
+            const auto finalText = configEditor ? configEditor (finalFixed) : finalFixed;
+            cfg.replaceWithText (finalText, false, false, nullptr);
+            juce::Logger::writeToLog (fr ("VB-Matrix : configuration et grille de Diligence écrites dans ") + cfg.getFullPathName());
         }
     }
 

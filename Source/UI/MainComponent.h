@@ -48,6 +48,7 @@ private:
     juce::String lastMidi;
     juce::Rectangle<int> ratePill, bufferPill, configPill;   // cliquables : menu de réglage / configurations
     juce::OwnedArray<juce::TextButton> windowButtons;
+    juce::TextButton bugReportButton { "Bug" };
     juce::ComponentDragger dragger;
     bool dragging = false;
     int pagesRight = 0;   // fin des onglets : les pastilles d'état ne vont pas plus à gauche

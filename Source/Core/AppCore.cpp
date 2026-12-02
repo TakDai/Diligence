@@ -426,14 +426,21 @@ void AppCore::startupAudioDevice()
     if (badDevice)
         selectProfileDeviceIfAvailable();
 
-    // Garde-fou : si le périphérique ouvert n'a aucune sortie active (ex. ancienne session), activer toutes ses sorties.
-    if (auto* cur = deviceManager.getCurrentAudioDevice();
-        cur != nullptr && cur->getActiveOutputChannels().countNumberOfSetBits() == 0)
+    // Garde-fou : activer toutes les entrées et sorties disponibles de l'interface (sinon JUCE peut n'ouvrir que 2 sorties / 0 entrée).
+    if (auto* cur = deviceManager.getCurrentAudioDevice())
     {
-        auto setup = deviceManager.getAudioDeviceSetup();
-        setup.useDefaultOutputChannels = false;
-        setup.outputChannels.setRange (0, juce::jmax (2, cur->getOutputChannelNames().size()), true);
-        deviceManager.setAudioDeviceSetup (setup, true);
+        const int wantIn  = juce::jmin (AudioEngine::maxChannels, cur->getInputChannelNames().size());
+        const int wantOut = juce::jmin (AudioEngine::maxChannels, cur->getOutputChannelNames().size());
+        if (cur->getActiveInputChannels().countNumberOfSetBits() < wantIn
+            || cur->getActiveOutputChannels().countNumberOfSetBits() < wantOut)
+        {
+            auto setup = deviceManager.getAudioDeviceSetup();
+            setup.useDefaultInputChannels = false;
+            setup.useDefaultOutputChannels = false;
+            setup.inputChannels.setRange (0, wantIn, true);
+            setup.outputChannels.setRange (0, wantOut, true);
+            deviceManager.setAudioDeviceSetup (setup, true);
+        }
     }
     adaptProfileToDevice();
 
@@ -1250,6 +1257,25 @@ void AppCore::setMatrixSlotOnline (const juce::String& suid, bool online)
     ++layoutSerial;
     MatrixEngine::sendCommand (MatrixModel::onlineCommand (suid, online));
     persistMatrixConfig();
+
+    // Diligence impose ses réglages à VB-Matrix : si le changement de slot n'est pas appliqué à chaud en VBAN-TEXT,
+    // on réécrit VBAudioMatrixCoconut_Default.xml et on relance VB-Matrix proprement (regroupé sur 700 ms).
+    if (MatrixEngine::isInstalled())
+    {
+        const int gen = vbSyncGeneration->fetch_add (1) + 1;
+        auto genPtr = vbSyncGeneration;
+        auto flag = matrixRestarting;
+        juce::Timer::callAfterDelay (700, [gen, genPtr, flag]
+        {
+            if (genPtr->load() != gen || flag->exchange (true))
+                return;
+            std::thread ([flag]
+            {
+                MatrixEngine::start (true);
+                *flag = false;
+            }).detach();
+        });
+    }
 }
 
 void AppCore::setMatrixPoints (const juce::String& slotIn, int in, const juce::String& slotOut, int out, int count, bool on, float dBGain)
@@ -1828,8 +1854,10 @@ void AppCore::selectProfileDeviceIfAvailable()
             setup.inputDeviceName = name;
             setup.outputDeviceName = name;
             setup.sampleRate = 48000.0;
-            setup.useDefaultInputChannels = true;
-            setup.useDefaultOutputChannels = true;
+            setup.useDefaultInputChannels = false;
+            setup.useDefaultOutputChannels = false;
+            setup.inputChannels.setRange (0, AudioEngine::maxChannels, true);
+            setup.outputChannels.setRange (0, AudioEngine::maxChannels, true);
 
             const auto err = deviceManager.setAudioDeviceSetup (setup, true);
             const auto dt = juce::Time::getMillisecondCounter() - t0;
@@ -1856,8 +1884,9 @@ void AppCore::selectProfileDeviceIfAvailable()
             deviceManager.setCurrentAudioDeviceType ("Windows Audio", false);
             juce::AudioDeviceManager::AudioDeviceSetup setup;
             setup.outputDeviceName = realOut;
-            setup.useDefaultInputChannels = true;
-            setup.useDefaultOutputChannels = true;
+            setup.useDefaultInputChannels = false;
+            setup.useDefaultOutputChannels = false;
+            setup.outputChannels.setRange (0, AudioEngine::maxChannels, true);
             const auto err = deviceManager.setAudioDeviceSetup (setup, true);
             if (err.isEmpty() && deviceManager.getCurrentAudioDevice() != nullptr)
             {

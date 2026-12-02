@@ -412,6 +412,7 @@ private:
     // Patch VB-Matrix gardé aussi dans la session : Coconut n'écrit pas toujours sa config en quittant,
     // donc Diligence renvoie toute la grille à chaque lancement du moteur.
     bool vbModelReady = false, sessionHasVbPatch = false, sessionVbOnlineExplicit = false;
+    std::shared_ptr<std::atomic<int>> vbSyncGeneration = std::make_shared<std::atomic<int>> (0);
     std::vector<MatrixModel::Point> sessionVbPoints;
     juce::StringArray sessionVbOnline, vbRemovals;
     void ensureActiveVbSlotsOnline();
