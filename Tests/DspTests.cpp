@@ -1083,3 +1083,44 @@ struct AsioShareTests : public juce::UnitTest
     }
 };
 static AsioShareTests asioShareTests;
+
+#include "../Source/Core/AutoUpdater.h"
+
+struct AutoUpdaterTests : public juce::UnitTest
+{
+    AutoUpdaterTests() : juce::UnitTest ("Mises a jour", "Moteur") {}
+
+    void runTest() override
+    {
+        using namespace diligence;
+
+        beginTest ("Comparaison de versions");
+        expect (AutoUpdater::isNewerVersion ("v0.20.3", "0.20.2"));
+        expect (AutoUpdater::isNewerVersion ("0.21.0", "0.20.9"));
+        expect (AutoUpdater::isNewerVersion ("1.0.0", "0.99.99"));
+        expect (AutoUpdater::isNewerVersion ("0.20.10", "0.20.2"));
+        expect (! AutoUpdater::isNewerVersion ("0.20.2", "0.20.2"));
+        expect (! AutoUpdater::isNewerVersion ("v0.20.1", "0.20.2"));
+        expect (! AutoUpdater::isNewerVersion ("0.19.9", "0.20.0"));
+
+        beginTest ("Lecture JSON GitHub Release");
+        const juce::String sample = R"json({
+            "tag_name": "v0.21.0",
+            "html_url": "https://github.com/TakDai/Diligence/releases/tag/v0.21.0",
+            "body": "## Nouveautes\n- Mise a jour auto",
+            "assets": [
+                { "name": "checksums.txt", "browser_download_url": "https://example.com/checksums.txt", "size": 128 },
+                { "name": "Diligence-Setup-0.21.0.exe", "browser_download_url": "https://example.com/Diligence-Setup-0.21.0.exe", "size": 12345678 }
+            ]
+        })json";
+        AutoUpdater::ReleaseInfo info;
+        expect (AutoUpdater::parseReleaseJson (sample, info));
+        expectEquals (info.version, juce::String ("0.21.0"));
+        expectEquals (info.tagName, juce::String ("v0.21.0"));
+        expectEquals (info.installerName, juce::String ("Diligence-Setup-0.21.0.exe"));
+        expectEquals (info.installerUrl, juce::String ("https://example.com/Diligence-Setup-0.21.0.exe"));
+        expectEquals (info.installerSize, (juce::int64) 12345678);
+        expect (! AutoUpdater::parseReleaseJson ("not json", info));
+    }
+};
+static AutoUpdaterTests autoUpdaterTests;

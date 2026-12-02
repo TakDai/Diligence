@@ -410,16 +410,20 @@ void AppCore::startupAudioDevice()
             pendingDeviceState.reset();
         }
     }
-    const auto err = deviceManager.initialise (AudioEngine::maxChannels, AudioEngine::maxChannels,
-                                               pendingDeviceState.get(), true);
-    if (err.isNotEmpty())
-        juce::Logger::writeToLog ("Audio init: " + err);
+
+    if (pendingDeviceState != nullptr)
+    {
+        const auto err = deviceManager.initialise (AudioEngine::maxChannels, AudioEngine::maxChannels,
+                                                   pendingDeviceState.get(), false);
+        if (err.isNotEmpty())
+            juce::Logger::writeToLog ("Audio init: " + err);
+    }
 
     auto* dev = deviceManager.getCurrentAudioDevice();
     const bool badDevice = dev == nullptr
                         || isVirtualMainDevice (dev->getName())
                         || dev->getActiveOutputChannels().countNumberOfSetBits() == 0;
-    if (pendingDeviceState == nullptr || badDevice)
+    if (badDevice)
         selectProfileDeviceIfAvailable();
 
     // Garde-fou : si le périphérique ouvert n'a aucune sortie active (ex. ancienne session), activer toutes ses sorties.
@@ -1813,23 +1817,30 @@ void AppCore::selectProfileDeviceIfAvailable()
             if (! isUnsafeOrVirtualAsio (n))
                 ordered.addIfNotAlreadyThere (n);
 
+        if (! ordered.isEmpty())
+            deviceManager.setCurrentAudioDeviceType ("ASIO", false);
+
         for (auto& name : ordered)
         {
+            const auto t0 = juce::Time::getMillisecondCounter();
             juce::Logger::writeToLog ("ASIO : essai d'ouverture de « " + name + " »...");
-            juce::XmlElement xml ("DEVICESETUP");
-            xml.setAttribute ("deviceType", "ASIO");
-            xml.setAttribute ("audioOutputDeviceName", name);
-            xml.setAttribute ("audioInputDeviceName", name);
-            xml.setAttribute ("audioDeviceRate", 48000.0);
+            juce::AudioDeviceManager::AudioDeviceSetup setup;
+            setup.inputDeviceName = name;
+            setup.outputDeviceName = name;
+            setup.sampleRate = 48000.0;
+            setup.useDefaultInputChannels = true;
+            setup.useDefaultOutputChannels = true;
 
-            const auto err = deviceManager.initialise (AudioEngine::maxChannels, AudioEngine::maxChannels, &xml, false);
+            const auto err = deviceManager.setAudioDeviceSetup (setup, true);
+            const auto dt = juce::Time::getMillisecondCounter() - t0;
             if (err.isEmpty() && deviceManager.getCurrentAudioDevice() != nullptr
                 && deviceManager.getCurrentAudioDeviceType() == "ASIO")
             {
+                juce::Logger::writeToLog ("ASIO : « " + name + " » ouverte en " + juce::String ((int) dt) + " ms");
                 adaptProfileToDevice();
                 return;
             }
-            juce::Logger::writeToLog ("ASIO : ouverture de " + name + " impossible : " + err);
+            juce::Logger::writeToLog ("ASIO : ouverture de " + name + " impossible (" + juce::String ((int) dt) + " ms) : " + err);
         }
     }
 
@@ -1842,10 +1853,12 @@ void AppCore::selectProfileDeviceIfAvailable()
         if (const auto realOut = pickClockMaster(); realOut.isNotEmpty())
         {
             juce::Logger::writeToLog (fr ("Audio : repli sur la sortie physique Windows « ") + realOut + fr (" »"));
-            juce::XmlElement xml ("DEVICESETUP");
-            xml.setAttribute ("deviceType", "Windows Audio");
-            xml.setAttribute ("audioOutputDeviceName", realOut);
-            const auto err = deviceManager.initialise (2, 2, &xml, false);
+            deviceManager.setCurrentAudioDeviceType ("Windows Audio", false);
+            juce::AudioDeviceManager::AudioDeviceSetup setup;
+            setup.outputDeviceName = realOut;
+            setup.useDefaultInputChannels = true;
+            setup.useDefaultOutputChannels = true;
+            const auto err = deviceManager.setAudioDeviceSetup (setup, true);
             if (err.isEmpty() && deviceManager.getCurrentAudioDevice() != nullptr)
             {
                 adaptProfileToDevice();
@@ -2119,6 +2132,8 @@ void AppCore::saveSession (const juce::File& file) const
     root->setProperty ("trayOnMinimise", trayOnMinimise);
     root->setProperty ("trayOnClose", trayOnClose);
     root->setProperty ("alignWindows", alignWindows);
+    root->setProperty ("autoCheckUpdates", autoCheckUpdates);
+    root->setProperty ("skippedUpdateVersion", skippedUpdateVersion);
     root->setProperty ("vaioRenameAsked", vaioRenameAsked);
     root->setProperty ("currentConfig", currentConfig);
     root->setProperty ("fx", fxToVar());
@@ -2232,6 +2247,8 @@ bool AppCore::loadSession (const juce::File& file)
     trayOnMinimise = (bool) v.getProperty ("trayOnMinimise", true);
     trayOnClose = (bool) v.getProperty ("trayOnClose", false);
     alignWindows = (bool) v.getProperty ("alignWindows", true);
+    autoCheckUpdates = (bool) v.getProperty ("autoCheckUpdates", true);
+    skippedUpdateVersion = v.getProperty ("skippedUpdateVersion", {}).toString();
     vaioRenameAsked = (bool) v.getProperty ("vaioRenameAsked", false);
     currentConfig = v.getProperty ("currentConfig", {}).toString();
     hiddenStrips.fill (false);

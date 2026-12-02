@@ -1,14 +1,12 @@
-## Nouveautés de Diligence v0.20.2
+## Nouveautés de Diligence v0.20.3
 
-### Correctifs audio critiques (« aucun son »)
-- **VB-Matrix / VAIO** : correction d'un bug introduit en v0.20.0 qui pouvait désactiver `VAIO1..8` (`Online = 0`) au chargement d'une ancienne session (coupant le son Windows passant par VB-Matrix). Les slots `VAIO` utilisés par Windows, par la matrice ou par un point actif sont désormais toujours maintenus en ligne.
-- **Interface audio principale** : au démarrage, si la session avait enregistré un périphérique virtuel (`VBMatrix In`, `CABLE`, `Diligence ASIO`…) ou un périphérique avec 0 sortie active, Diligence bascule automatiquement sur l'interface ASIO physique ou une vraie sortie audio Windows (jamais sur un câble virtuel).
-- **Pont Ableton / DAW (« Diligence ASIO »)** : résolution du timer portée à 1 ms sous Windows (`timeBeginPeriod(1)`) et tampon `ClockBridge` ajusté pour supprimer les sous-remplissages / coupures de son entre Ableton et Diligence.
-- **Sécurité sortie par défaut Windows** : Diligence ne bascule plus la sortie par défaut Windows vers `VBMatrix In` si VB-Matrix n'est pas installé.
+- **Mise à jour automatique proposée à l'ouverture** :
+  - À l'ouverture de Diligence, une vérification silencieuse en arrière-plan interroge GitHub Releases (sans jamais ralentir le démarrage ni l'audio).
+  - Si une version plus récente est disponible, une boîte de dialogue propose directement : **Installer la mise à jour** (téléchargement avec barre de progression, lancement automatique de l'installateur et fermeture propre de Diligence), **Plus tard**, ou **Ignorer cette version**.
+  - Option dédiée et bouton **Vérifier les mises à jour** ajoutés dans **Paramètres → Session**.
+- **Démarrage nettement plus rapide** :
+  - Suppression des ré-initialisations complètes redondantes du gestionnaire audio (WASAPI + tous les pilotes) lors de la détection ASIO au démarrage.
+  - Bascule directe par type de pilote (`setCurrentAudioDeviceType(..., false)` + `setAudioDeviceSetup`) avec mesure du temps d'ouverture dans `diligence.log`.
+- **Inclut tous les correctifs audio de la v0.20.2** (maintien en ligne des `VAIO` VB-Matrix, repli sur sortie audio physique, timer 1 ms pour `Diligence ASIO`).
 
-### Rappel des nouveautés v0.20.x
-- Pilote virtuel 64 bits **`Diligence ASIO`** natif (Ableton Live / Reaper / FL Studio…).
-- Grille de routage filtrée sur les slots VB-Matrix activés dans **Paramètres → VB-Matrix / VASIO**.
-- Interface visuelle par cartes pour le **VBAN réseau natif**.
-- Adaptation universelle à tout matériel ASIO & installateur modulaire.
 

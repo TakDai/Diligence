@@ -124,6 +124,9 @@ private:
     juce::TextButton vaioRenameButton { fr ("Rendre leur nom aux VBMatrix") };
     juce::ToggleButton trayCloseToggle { fr ("Le bouton « fermer » cache aussi Diligence au lieu de quitter (quitter : clic droit sur l'icône)") };
     juce::ToggleButton autoStartToggle { fr ("Démarrer avec Windows (directement dans la zone de notification)") };
+    juce::ToggleButton updateAutoToggle { fr ("Proposer automatiquement les mises à jour à l'ouverture de Diligence") };
+    juce::TextButton updateCheckButton { fr ("Vérifier les mises à jour") };
+    juce::Label updateStatus;
     juce::Label sessionInfo;
     std::unique_ptr<juce::FileChooser> chooser;
 

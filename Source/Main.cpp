@@ -6,6 +6,7 @@
 #include "UI/Tray.h"
 #include "UI/Splash.h"
 #include "Core/Activity.h"
+#include "Core/AutoUpdater.h"
 #include "Core/Text.h"
 
 namespace diligence
@@ -161,6 +162,8 @@ public:
                     splash->toFront (false);   // s'efface au-dessus de la console déjà dessinée
                     splash->finish ([this] { splash.reset(); });
                 }
+                if (! startHidden)
+                    scheduleStartupUpdateCheck();
                 return;
             }
         }
@@ -175,9 +178,41 @@ public:
         nextStartupStep (step + 1);
     }
 
+    void scheduleStartupUpdateCheck()
+    {
+        if (quitting || updateChecked || core == nullptr || ! core->isAutoCheckUpdatesEnabled())
+            return;
+        updateChecked = true;
+        auto token = appAlive;
+        juce::Timer::callAfterDelay (1500, [this, token]
+        {
+            if (! token->load() || quitting || core == nullptr)
+                return;
+            const auto current = getApplicationVersion();
+            AutoUpdater::checkAsync (current, [this, token, current] (bool ok, bool hasUpdate,
+                                                                      const AutoUpdater::ReleaseInfo& info,
+                                                                      const juce::String&)
+            {
+                if (! token->load() || quitting || core == nullptr || ! ok || ! hasUpdate)
+                    return;
+                if (core->getSkippedUpdateVersion() == info.version)
+                    return;
+                AutoUpdater::promptUpdate (info, current, [this, token] (const juce::String& skipped)
+                {
+                    if (token->load() && core != nullptr)
+                    {
+                        core->setSkippedUpdateVersion (skipped);
+                        core->saveSession (AppCore::getDefaultSessionFile());
+                    }
+                });
+            });
+        });
+    }
+
     void shutdown() override
     {
         quitting = true;
+        appAlive->store (false);
         splash.reset();
         if (window != nullptr)
         {
@@ -212,6 +247,7 @@ public:
         window->setVisible (true);
         window->setMinimised (false);
         window->toFront (true);
+        scheduleStartupUpdateCheck();
     }
 
     void hideWindow()
@@ -354,7 +390,8 @@ private:
     std::unique_ptr<Autosave> autosave;
     std::unique_ptr<TrayIcon> tray;
     std::unique_ptr<SplashWindow> splash;
-    bool startHidden = false, quitting = false;
+    bool startHidden = false, quitting = false, updateChecked = false;
+    std::shared_ptr<std::atomic<bool>> appAlive = std::make_shared<std::atomic<bool>> (true);
 };
 
 } // namespace diligence

@@ -2,6 +2,7 @@
 #include "Tray.h"
 #include "Configs.h"
 #include "../Bridge/MatrixEngine.h"
+#include "../Core/AutoUpdater.h"
 
 namespace diligence
 {
@@ -320,12 +321,55 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     add (trayMinToggle, session);
     add (trayCloseToggle, session);
     add (autoStartToggle, session);
+    add (updateAutoToggle, session);
+    add (updateCheckButton, session);
+    add (updateStatus, session);
     trayMinToggle.setToggleState (core.isTrayOnMinimise(), juce::dontSendNotification);
     trayCloseToggle.setToggleState (core.isTrayOnClose(), juce::dontSendNotification);
     autoStartToggle.setToggleState (Tray::isStartWithWindows(), juce::dontSendNotification);
-    trayMinToggle.onClick   = [this] { core.setTrayOnMinimise (trayMinToggle.getToggleState()); };
-    trayCloseToggle.onClick = [this] { core.setTrayOnClose (trayCloseToggle.getToggleState()); };
-    autoStartToggle.onClick = [this] { Tray::setStartWithWindows (autoStartToggle.getToggleState()); };
+    updateAutoToggle.setToggleState (core.isAutoCheckUpdatesEnabled(), juce::dontSendNotification);
+    trayMinToggle.onClick    = [this] { core.setTrayOnMinimise (trayMinToggle.getToggleState()); };
+    trayCloseToggle.onClick  = [this] { core.setTrayOnClose (trayCloseToggle.getToggleState()); };
+    autoStartToggle.onClick  = [this] { Tray::setStartWithWindows (autoStartToggle.getToggleState()); };
+    updateAutoToggle.onClick = [this] { core.setAutoCheckUpdatesEnabled (updateAutoToggle.getToggleState()); };
+    updateStatus.setColour (juce::Label::textColourId, Colours::textDim);
+    updateStatus.setFont (juce::FontOptions (12.5f));
+    updateStatus.setText (fr ("Version installée : v") + juce::String (JUCE_APPLICATION_VERSION_STRING), juce::dontSendNotification);
+    updateCheckButton.onClick = [this]
+    {
+        updateCheckButton.setEnabled (false);
+        updateStatus.setText (fr ("Vérification des mises à jour…"), juce::dontSendNotification);
+        const juce::String current (JUCE_APPLICATION_VERSION_STRING);
+        juce::Component::SafePointer<SettingsView> safe (this);
+        AutoUpdater::checkAsync (current, [safe, current] (bool ok, bool hasUpdate,
+                                                           const AutoUpdater::ReleaseInfo& info,
+                                                           const juce::String& error)
+        {
+            if (safe == nullptr)
+                return;
+            safe->updateCheckButton.setEnabled (true);
+            if (! ok)
+            {
+                safe->updateStatus.setText (error, juce::dontSendNotification);
+                return;
+            }
+            if (! hasUpdate)
+            {
+                safe->updateStatus.setText (fr ("Diligence est à jour (v") + current + ").", juce::dontSendNotification);
+                return;
+            }
+            safe->updateStatus.setText (fr ("Nouvelle version disponible : ") + info.tagName, juce::dontSendNotification);
+            safe->core.setSkippedUpdateVersion ({});
+            AutoUpdater::promptUpdate (info, current, [safe] (const juce::String& skipped)
+            {
+                if (safe != nullptr)
+                {
+                    safe->core.setSkippedUpdateVersion (skipped);
+                    safe->core.saveSession (AppCore::getDefaultSessionFile());
+                }
+            });
+        });
+    };
    #if ! JUCE_WINDOWS
     autoStartToggle.setEnabled (false);
    #endif
@@ -846,6 +890,12 @@ void SettingsView::resized()
             line2.removeFromLeft (10);
         }
         alignInfo.setBounds (line2.withWidth (juce::jmin (line2.getWidth(), 900)));
+        s.removeFromTop (14);
+        updateAutoToggle.setBounds (s.removeFromTop (28).withWidth (760));
+        auto line3 = s.removeFromTop (30);
+        updateCheckButton.setBounds (line3.removeFromLeft (210).reduced (0, 2));
+        line3.removeFromLeft (10);
+        updateStatus.setBounds (line3.withWidth (juce::jmin (line3.getWidth(), 680)));
     }
 
     // 6. Affichage

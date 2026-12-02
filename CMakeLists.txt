@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Diligence VERSION 0.20.2 LANGUAGES C CXX)
+project(Diligence VERSION 0.20.3 LANGUAGES C CXX)
 
 # Windows : runtime C++ lié statiquement -> l'exe tourne sans installer
 # « Visual C++ Redistributable » (indispensable pour un installateur autonome).
@@ -33,6 +33,7 @@ endif()
 set(ASIO_SDK_DIR "" CACHE PATH "Dossier du SDK ASIO de Steinberg (contient common/iasiodrv.h)")
 
 set(DILIGENCE_CORE_SOURCES
+    Source/Core/AutoUpdater.cpp
     Source/Devices/TascamUS16x08.cpp
     Source/Devices/DriverProbe.cpp
     Source/Dsp/ChannelStrip.cpp

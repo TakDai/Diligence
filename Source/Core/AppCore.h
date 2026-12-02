@@ -195,6 +195,11 @@ public:
     bool isInfoViewEnabled() const noexcept            { return infoView; }
     void setInfoViewEnabled (bool on)                  { infoView = on; ++layoutSerial; }
 
+    bool isAutoCheckUpdatesEnabled() const noexcept    { return autoCheckUpdates; }
+    void setAutoCheckUpdatesEnabled (bool on)          { autoCheckUpdates = on; }
+    juce::String getSkippedUpdateVersion() const       { return skippedUpdateVersion; }
+    void setSkippedUpdateVersion (const juce::String& v) { skippedUpdateVersion = v; }
+
     //==============================================================================
     // Chaînes d'effets (FX) façon Reaper : une par voie et une par groupe (thread message)
 
@@ -425,6 +430,8 @@ private:
     int alignedRate = 0;
     juce::String alignSummary;
     bool infoView = false;   // son des bus publié pour le plugin OBS
+    bool autoCheckUpdates = true;
+    juce::String skippedUpdateVersion;
 };
 
 } // namespace diligence
