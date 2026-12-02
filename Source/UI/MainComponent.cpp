@@ -145,7 +145,7 @@ void HeaderBar::paint (juce::Graphics& g)
     const bool showLatency = budget >= 82 + gap;
     if (showLatency) budget -= 82 + gap;
     const int interfaceW = juce::jmin (300, budget - gap);
-    ratePill = bufferPill = configPill = {};
+    ratePill = bufferPill = configPill = servicePill = {};
 
     bool midiOk = false;
     const auto midiText = core.getMidiSummary (midiOk);
@@ -190,8 +190,8 @@ void HeaderBar::paint (juce::Graphics& g)
     if (interfaceW >= 130)
     {
         const auto serviceProblem = core.getAudioServiceProblem();
-        if (serviceProblem.isNotEmpty())   // Windows ne sert plus de son à personne : seul un redémarrage répare
-            pill ("INTERFACE", fr ("Service audio Windows en panne : redémarrez le PC"), interfaceW, Colours::mute);
+        if (serviceProblem.isNotEmpty())   // Windows ne sert plus de son à personne : clic pour redémarrer le service
+            servicePill = pill ("INTERFACE", fr ("Service audio en panne — cliquer pour réparer"), interfaceW, Colours::mute);
         else
             pill ("INTERFACE", deviceText, interfaceW,
                   deviceOk ? Colours::on : Colours::mute);
@@ -218,7 +218,8 @@ void HeaderBar::mouseDrag (const juce::MouseEvent& e)
 
 void HeaderBar::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! ratePill.contains (e.getPosition()) && ! bufferPill.contains (e.getPosition()) && ! configPill.contains (e.getPosition()))
+    if (! ratePill.contains (e.getPosition()) && ! bufferPill.contains (e.getPosition())
+        && ! configPill.contains (e.getPosition()) && ! servicePill.contains (e.getPosition()))
         toggleMaximised();
 }
 
@@ -232,14 +233,26 @@ void HeaderBar::toggleMaximised()
 
 void HeaderBar::mouseMove (const juce::MouseEvent& e)
 {
-    const bool over = ratePill.contains (e.getPosition()) || bufferPill.contains (e.getPosition()) || configPill.contains (e.getPosition());
+    const bool overSvc = servicePill.contains (e.getPosition());
+    const bool over = overSvc || ratePill.contains (e.getPosition()) || bufferPill.contains (e.getPosition()) || configPill.contains (e.getPosition());
     setMouseCursor (over ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
-    setTooltip (over ? fr ("Cliquer pour régler") : juce::String());
+    setTooltip (overSvc ? fr ("Cliquer pour redémarrer le service audio Windows (AudioEndpointBuilder + Audiosrv)")
+                        : over ? fr ("Cliquer pour régler") : juce::String());
 }
 
 void HeaderBar::mouseDown (const juce::MouseEvent& e)
 {
     dragging = false;
+    if (servicePill.contains (e.getPosition()))
+    {
+        core.restartWindowsAudioService ([] (const juce::String& err)
+        {
+            if (err.isNotEmpty())
+                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                                        fr ("Service audio Windows"), err);
+        });
+        return;
+    }
     if (configPill.contains (e.getPosition()))
     {
         Configs::showMenu (core, localAreaToGlobal (configPill), onOpenConfigs);

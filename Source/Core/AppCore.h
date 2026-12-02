@@ -286,6 +286,16 @@ public:
     juce::StringArray listOutputDevices()              { return ExternalDevice::listDevices (deviceManager, false); }
     static juce::String shortName (const juce::String& deviceName);
 
+    /** Multi-interface : liste des interfaces matérielles Windows (hors virtuels VBMatrix/CABLE/VBAN/Diligence ASIO). */
+    juce::StringArray listSecondaryHardwareDevices (bool isInput);
+    bool isSecondaryDeviceEnabled (bool isInput, const juce::String& deviceName) const;
+    juce::String getSecondaryDeviceStatus (bool isInput, const juce::String& deviceName) const;
+    /** Active ou désactive une interface secondaire en simultané (synchronisée par ClockBridge). Renvoie une erreur ou vide. */
+    juce::String setSecondaryDeviceEnabled (bool isInput, const juce::String& deviceName, bool enabled);
+
+    /** Redémarre le service audio Windows (AudioEndpointBuilder + Audiosrv) en arrière-plan puis rouvre les ponts. */
+    void restartWindowsAudioService (std::function<void (const juce::String&)> onDone = {});
+
     /** Relance les entrées / sorties externes en attente (appli lancée entre-temps, périphérique rebranché). */
     void retryPendingExternal();
 

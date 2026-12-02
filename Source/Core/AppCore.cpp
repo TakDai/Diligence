@@ -369,7 +369,15 @@ void AppCore::startupBridge()
     MatrixEngine::setConfigEditor ([this] (const juce::String& xml) { return MatrixEngine::withPatch (xml, vbModel); });
     if (const auto sys = appOutputs[AppRouting::systemSoundsName()]; sys.isNotEmpty())
         if (! sys.containsIgnoreCase ("VBMatrix") || MatrixEngine::isInstalled())
-            applySystemSoundsOutput (sys);
+        {
+            if (const auto svcErr = AppRouting::checkAudioService(); svcErr.isNotEmpty())
+            {
+                audioServiceProblem = svcErr;
+                juce::Logger::writeToLog (fr ("Sortie par défaut Windows laissée intacte : ") + svcErr);
+            }
+            else
+                applySystemSoundsOutput (sys);
+        }
     // horloge interne de VB-Matrix à la fréquence de la session (corrigée plus tard si l'ASIO en prend une autre)
     if (pendingDeviceState != nullptr)
         if (const int sr = pendingDeviceState->getIntAttribute ("audioDeviceRate"); sr > 0)
@@ -664,12 +672,36 @@ int AppCore::routeDefaultAppsTo (const juce::String& dev)
 
 juce::String AppCore::pickClockMaster()
 {
-    // Maître d'horloge de VB-Matrix : une vraie sortie Windows, de préférence une que Diligence n'utilise pas
-    // (sur le PC de Tom il n'y a que « Haut-parleurs (US-16x08) », en WDM partagé à côté de l'ASIO de Diligence).
+    // Maître d'horloge de VB-Matrix : une vraie sortie Windows, en évitant d'abord celle qui partage le même
+    // matériel que l'interface ASIO principale (évite tout conflit WDM/ASIO sur le pilote USB).
+    juce::String asioName;
+    if (auto* dev = deviceManager.getCurrentAudioDevice())
+        asioName = dev->getName();
+    else if (pendingDeviceState != nullptr)
+        asioName = pendingDeviceState->getStringAttribute ("audioOutputDeviceName") + " " + pendingDeviceState->getStringAttribute ("audioDeviceName");
+
+    auto sharesAsioHardware = [&] (const juce::String& wdmName)
+    {
+        if (asioName.isEmpty())
+            return false;
+        for (auto& tok : juce::StringArray::fromTokens (asioName, " -_()", ""))
+            if (tok.length() >= 4 && ! tok.equalsIgnoreCase ("ASIO") && ! tok.equalsIgnoreCase ("Audio")
+                && ! tok.equalsIgnoreCase ("Driver") && wdmName.containsIgnoreCase (tok))
+                return true;
+        return false;
+    };
+
     juce::StringArray candidates;
     for (auto& d : listOutputDevices())
         if (! isVirtualDevice (d) && ! d.containsIgnoreCase ("VBMatrix") && ! d.containsIgnoreCase ("CABLE"))
             candidates.add (d);
+
+    for (auto& d : candidates)
+        if (! sharesAsioHardware (d) && extOutSlotFor (d) < 0)
+            return d;
+    for (auto& d : candidates)
+        if (! sharesAsioHardware (d))
+            return d;
     for (auto& d : candidates)
         if (extOutSlotFor (d) < 0)
             return d;
@@ -1828,6 +1860,132 @@ juce::String AppCore::shortName (const juce::String& deviceName)
     auto n = deviceName.upToFirstOccurrenceOf (" (", false, false).trim();
     if (n.isEmpty()) n = deviceName;
     return n.length() > 22 ? n.substring (0, 21) + juce::String (juce::CharPointer_UTF8 ("\xe2\x80\xa6")) : n;
+}
+
+juce::StringArray AppCore::listSecondaryHardwareDevices (bool isInput)
+{
+    juce::StringArray out;
+    for (auto& d : (isInput ? listInputDevices() : listOutputDevices()))
+        if (! isVirtualDevice (d) && ! d.containsIgnoreCase ("VBMatrix") && ! d.containsIgnoreCase ("CABLE"))
+            out.addIfNotAlreadyThere (d);
+    return out;
+}
+
+bool AppCore::isSecondaryDeviceEnabled (bool isInput, const juce::String& deviceName) const
+{
+    if (deviceName.isEmpty())
+        return false;
+    if (isInput)
+    {
+        for (int a = vbFixed ? numVb : 0; a < AudioEngine::numExtIns; ++a)
+            if (extIns[(size_t) a].kind == ExtInKind::Device && extIns[(size_t) a].target == deviceName)
+                return true;
+        return false;
+    }
+    for (int v = vbFixed ? numVb : 0; v < AudioEngine::numExtOuts; ++v)
+        if (extOuts[(size_t) v].deviceName == deviceName)
+            return true;
+    return false;
+}
+
+juce::String AppCore::getSecondaryDeviceStatus (bool isInput, const juce::String& deviceName) const
+{
+    if (isInput)
+    {
+        for (int a = vbFixed ? numVb : 0; a < AudioEngine::numExtIns; ++a)
+            if (extIns[(size_t) a].kind == ExtInKind::Device && extIns[(size_t) a].target == deviceName)
+                return getExtInStatus (a);
+        return fr ("Inactive");
+    }
+    for (int v = vbFixed ? numVb : 0; v < AudioEngine::numExtOuts; ++v)
+        if (extOuts[(size_t) v].deviceName == deviceName)
+            return getExtOutStatus (v);
+    return fr ("Inactive");
+}
+
+juce::String AppCore::setSecondaryDeviceEnabled (bool isInput, const juce::String& deviceName, bool enabled)
+{
+    if (deviceName.isEmpty())
+        return {};
+    const int first = vbFixed ? numVb : 0;
+
+    if (isInput)
+    {
+        int existing = -1;
+        for (int a = first; a < AudioEngine::numExtIns; ++a)
+            if (extIns[(size_t) a].kind == ExtInKind::Device && extIns[(size_t) a].target == deviceName)
+                existing = a;
+        if (! enabled)
+        {
+            if (existing >= 0)
+                setExtIn (existing, ExtInKind::None, {});
+            ++layoutSerial;
+            return {};
+        }
+        if (existing >= 0)
+            return {};
+        const int slot = firstFreeExtIn();
+        if (slot < 0)
+            return fr ("Plus d'emplacement d'entrée secondaire libre (8 max en plus des VBMatrix).");
+        setExtIn (slot, ExtInKind::Device, deviceName);
+        ++layoutSerial;
+        return {};
+    }
+
+    int existing = -1;
+    for (int v = first; v < AudioEngine::numExtOuts; ++v)
+        if (extOuts[(size_t) v].deviceName == deviceName)
+            existing = v;
+    if (! enabled)
+    {
+        if (existing >= 0)
+            setExtOut (existing, {});
+        ++layoutSerial;
+        return {};
+    }
+    if (existing >= 0)
+        return {};
+    int slot = -1;
+    for (int v = first; v < AudioEngine::numExtOuts && slot < 0; ++v)
+        if (extOuts[(size_t) v].deviceName.isEmpty())
+            slot = v;
+    if (slot < 0)
+        return fr ("Plus d'emplacement de sortie secondaire libre (8 max en plus des VBMatrix).");
+    setExtOut (slot, deviceName);
+    ++layoutSerial;
+    return {};
+}
+
+void AppCore::restartWindowsAudioService (std::function<void (const juce::String&)> onDone)
+{
+    juce::Logger::writeToLog (fr ("Service audio Windows : demande de redémarrage (AudioEndpointBuilder + Audiosrv)…"));
+    auto state = alignState;
+    std::thread ([state, cb = std::move (onDone)]
+    {
+        const auto err = AppRouting::restartAudioService();
+        const auto check = err.isEmpty() ? AppRouting::checkAudioService() : err;
+        juce::MessageManager::callAsync ([state, cb, check]
+        {
+            if (auto* c = state->core)
+            {
+                c->audioServiceProblem = check;
+                c->audioServiceCheckedAt = juce::Time::getMillisecondCounter();
+                if (check.isEmpty())
+                {
+                    juce::Logger::writeToLog (fr ("Service audio Windows : redémarré avec succès, réouverture des entrées/sorties Windows."));
+                    c->rescanSystem();
+                    c->reconfigureBridges();
+                    c->alignWindowsAudio (true);
+                }
+                else
+                {
+                    juce::Logger::writeToLog (fr ("Service audio Windows : échec après redémarrage : ") + check);
+                }
+            }
+            if (cb != nullptr)
+                cb (check);
+        });
+    }).detach();
 }
 
 void AppCore::selectProfileDeviceIfAvailable()

@@ -104,6 +104,8 @@ namespace AppRouting
     /** Vérifie le service audio de Windows (ouverture partagée de la sortie par défaut).
         Renvoie un message clair s'il est en panne (0x800706CC, AUDCLNT_E_SERVICE_NOT_RUNNING…), vide sinon. */
     juce::String checkAudioService();
+    /** Redémarre les services AudioEndpointBuilder + Audiosrv (demande une autorisation UAC). Bloquant : appeler hors fil UI. */
+    juce::String restartAudioService();
 
     struct AlignReport { juce::StringArray changed, failed; };
     /** Aligne Windows sur Diligence, sans ouvrir le panneau Son : pour chaque périphérique actif dont le nom contient

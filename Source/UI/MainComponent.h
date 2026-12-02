@@ -46,7 +46,7 @@ private:
     bool deviceOk = false;
     int midiFlash = 0;
     juce::String lastMidi;
-    juce::Rectangle<int> ratePill, bufferPill, configPill;   // cliquables : menu de réglage / configurations
+    juce::Rectangle<int> ratePill, bufferPill, configPill, servicePill;   // cliquables : menu de réglage / configurations / réparation audio
     juce::OwnedArray<juce::TextButton> windowButtons;
     juce::TextButton bugReportButton { "Bug" };
     juce::ComponentDragger dragger;

@@ -135,6 +135,48 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     asioPanelButton.setTooltip (fr ("Ouvre le petit panneau du pilote (buffer quand le pilote l'impose). Diligence suit le changement tout seul."));
     asioPanelButton.onClick = [this] { core.showDriverPanel(); };
 
+    add (repairAudioServiceButton, audio);
+    repairAudioServiceButton.setTooltip (fr ("Redémarre le service audio Windows (AudioEndpointBuilder + Audiosrv) en cas d'erreur 0x800706CC, puis rouvre toutes les entrées/sorties Windows."));
+    repairAudioServiceButton.onClick = [this]
+    {
+        repairAudioServiceButton.setEnabled (false);
+        bufferNote.setText (fr ("Redémarrage du service audio Windows en cours…"), juce::dontSendNotification);
+        juce::Component::SafePointer<SettingsView> safe (this);
+        core.restartWindowsAudioService ([safe] (const juce::String& err)
+        {
+            if (safe == nullptr)
+                return;
+            safe->repairAudioServiceButton.setEnabled (true);
+            safe->bufferNote.setText (err.isEmpty() ? fr ("Service audio Windows redémarré : les entrées/sorties Windows ont été rouvertes.") : err,
+                                      juce::dontSendNotification);
+            safe->multiPanel.rebuild();
+            safe->refreshAudio();
+        });
+    };
+   #if ! JUCE_WINDOWS
+    repairAudioServiceButton.setEnabled (false);
+   #endif
+
+    multiTitle.setText (fr ("INTERFACES AUDIO SECONDAIRES (MULTI-INTERFACE SIMULTANÉ)"), juce::dontSendNotification);
+    multiTitle.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    multiTitle.setColour (juce::Label::textColourId, Colours::textDim);
+    multiHelp.setText (fr ("Activez d'autres cartes son, micros USB ou casques en même temps que l'interface principale "
+                           "(synchronisés automatiquement par ClockBridge, puis utilisables dans Groupes et Matrice)."),
+                       juce::dontSendNotification);
+    multiHelp.setFont (juce::FontOptions (12.0f));
+    multiHelp.setColour (juce::Label::textColourId, Colours::textDim);
+    multiViewport.setViewedComponent (&multiPanel, false);
+    multiViewport.setScrollBarsShown (true, false);
+    for (auto* comp : std::initializer_list<juce::Component*> { &multiTitle, &multiHelp, &multiRefreshButton, &multiViewport })
+        add (*comp, audio);
+    multiRefreshButton.onClick = [this]
+    {
+        core.rescanSystem();
+        multiPanel.rebuild();
+        resized();
+    };
+    multiPanel.rebuild();
+
     // ---- 2. Entrées / sorties Windows ----
     ioViewport.setViewedComponent (&ioPanel, false);
     ioViewport.setScrollBarsShown (true, false);
@@ -827,7 +869,9 @@ void SettingsView::resized()
         };
         auto line = row (typeCaption, typeBox, 220);
         line.removeFromLeft (12);
-        findTascamButton.setBounds (line.removeFromLeft (190));
+        findTascamButton.setBounds (line.removeFromLeft (160));
+        line.removeFromLeft (8);
+        repairAudioServiceButton.setBounds (line.removeFromLeft (200));
         row (outCaption, outBox);
         if (inBox.isVisible() || ! inCaption->isVisible())
             row (inCaption, inBox);
@@ -836,9 +880,18 @@ void SettingsView::resized()
         line = row (bufferCaption, bufferBox, 220);
         line.removeFromLeft (12);
         asioPanelButton.setBounds (line.removeFromLeft (170));
-        bufferNote.setBounds (a.removeFromTop (40).withTrimmedLeft (150));
-        a.removeFromTop (8);
-        audioStatus.setBounds (a.removeFromTop (40).withTrimmedLeft (150));
+        bufferNote.setBounds (a.removeFromTop (34).withTrimmedLeft (150));
+        a.removeFromTop (4);
+        audioStatus.setBounds (a.removeFromTop (30).withTrimmedLeft (150));
+
+        a.removeFromTop (14);
+        auto mh = a.removeFromTop (24);
+        multiTitle.setBounds (mh.removeFromLeft (460));
+        multiRefreshButton.setBounds (mh.removeFromLeft (150).reduced (0, 1));
+        multiHelp.setBounds (a.removeFromTop (32));
+        a.removeFromTop (4);
+        multiViewport.setBounds (a);
+        multiPanel.setSize (juce::jmax (300, multiViewport.getMaximumVisibleWidth()), multiPanel.heightFor());
     }
 
     // 2. Entrées / sorties Windows
@@ -1455,6 +1508,89 @@ void SettingsView::VbanPanel::resized()
         line.removeFromRight (6);
         r->statusLabel.setBounds (line);
         y += 44;
+    }
+}
+
+//==============================================================================
+void SettingsView::MultiInterfacePanel::rebuild()
+{
+    rows.clear();
+    removeAllChildren();
+
+    auto addDevices = [this] (bool isInput)
+    {
+        for (auto& name : core.listSecondaryHardwareDevices (isInput))
+        {
+            Row row;
+            row.isInput = isInput;
+            row.name = name;
+            row.toggle = std::make_unique<juce::ToggleButton> ((isInput ? fr ("[Entrée] ") : fr ("[Sortie] ")) + name);
+            row.toggle->setToggleState (core.isSecondaryDeviceEnabled (isInput, name), juce::dontSendNotification);
+            row.toggle->onClick = [this, isInput, name, btn = row.toggle.get()]
+            {
+                const auto err = core.setSecondaryDeviceEnabled (isInput, name, btn->getToggleState());
+                if (err.isNotEmpty())
+                {
+                    btn->setToggleState (! btn->getToggleState(), juce::dontSendNotification);
+                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Multi-interface", err);
+                }
+                updateStatus();
+            };
+            row.status = std::make_unique<juce::Label>();
+            row.status->setFont (juce::FontOptions (12.0f));
+            row.status->setJustificationType (juce::Justification::centredRight);
+            addAndMakeVisible (*row.toggle);
+            addAndMakeVisible (*row.status);
+            rows.push_back (std::move (row));
+        }
+    };
+
+    addDevices (false);
+    addDevices (true);
+
+    if (rows.empty())
+    {
+        emptyLabel.setText (fr ("Aucune interface audio Windows secondaire détectée (cliquez « Actualiser la liste » ou « Réparer service Windows »)."),
+                            juce::dontSendNotification);
+        emptyLabel.setFont (juce::FontOptions (12.5f));
+        emptyLabel.setColour (juce::Label::textColourId, Colours::textDim);
+        addAndMakeVisible (emptyLabel);
+    }
+
+    updateStatus();
+    resized();
+}
+
+void SettingsView::MultiInterfacePanel::updateStatus()
+{
+    for (auto& row : rows)
+    {
+        const bool enabled = core.isSecondaryDeviceEnabled (row.isInput, row.name);
+        row.toggle->setToggleState (enabled, juce::dontSendNotification);
+        const auto st = core.getSecondaryDeviceStatus (row.isInput, row.name);
+        row.status->setText (st, juce::dontSendNotification);
+        row.status->setColour (juce::Label::textColourId,
+                               ! enabled ? Colours::textDim
+                                         : st.startsWithIgnoreCase ("Actif") ? Colours::on : Colours::solo);
+    }
+}
+
+void SettingsView::MultiInterfacePanel::resized()
+{
+    if (rows.empty())
+    {
+        emptyLabel.setBounds (getLocalBounds().reduced (6, 8));
+        return;
+    }
+    int y = 4;
+    const int w = getWidth();
+    for (auto& row : rows)
+    {
+        auto line = juce::Rectangle<int> (0, y, w, 26);
+        row.status->setBounds (line.removeFromRight (juce::jmin (260, w / 3)));
+        line.removeFromRight (8);
+        row.toggle->setBounds (line);
+        y += 30;
     }
 }
 

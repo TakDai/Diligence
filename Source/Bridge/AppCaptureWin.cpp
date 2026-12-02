@@ -887,6 +887,31 @@ juce::String AppRouting::checkAudioService()
     return {};
 }
 
+juce::String AppRouting::restartAudioService()
+{
+    SHELLEXECUTEINFOW sei {};
+    sei.cbSize = sizeof (sei);
+    sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+    sei.lpVerb = L"runas";
+    sei.lpFile = L"powershell.exe";
+    sei.lpParameters = L"-NoProfile -WindowStyle Hidden -Command \"Restart-Service -Name AudioEndpointBuilder,Audiosrv -Force\"";
+    sei.nShow = SW_HIDE;
+    if (! ShellExecuteExW (&sei))
+    {
+        const auto err = GetLastError();
+        return err == ERROR_CANCELLED
+            ? juce::String (juce::CharPointer_UTF8 ("Autorisation administrateur annul\xc3\xa9e."))
+            : juce::String (juce::CharPointer_UTF8 ("Impossible de red\xc3\xa9marrer le service audio (code ")) + juce::String ((int) err) + ").";
+    }
+    if (sei.hProcess != nullptr)
+    {
+        WaitForSingleObject (sei.hProcess, 15000);
+        CloseHandle (sei.hProcess);
+    }
+    Sleep (1200);
+    return {};
+}
+
 //==============================================================================
 AppRouting::AlignReport AppRouting::alignEndpoints (int sampleRate, const juce::StringArray& formatFilters, const juce::StringArray& volumeFilters)
 {

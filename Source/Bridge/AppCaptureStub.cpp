@@ -32,6 +32,7 @@ juce::String AppRouting::renameEndpointsElevated (const juce::StringArray&) { re
 juce::String AppRouting::setDefaultOutput (const juce::String&) { return "Windows uniquement"; }
 juce::String AppRouting::getDefaultOutput()                    { return {}; }
 juce::String AppRouting::checkAudioService()                   { return {}; }
+juce::String AppRouting::restartAudioService()                 { return "Windows uniquement"; }
 AppRouting::AlignReport AppRouting::alignEndpoints (int, const juce::StringArray&, const juce::StringArray&) { return {}; }
 
 } // namespace diligence

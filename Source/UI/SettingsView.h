@@ -63,7 +63,32 @@ private:
     juce::ComboBox typeBox, inBox, outBox, rateBox, bufferBox;
     juce::Label audioStatus, bufferNote;
     juce::TextButton findTascamButton { fr ("Détecter ASIO") };
+    juce::TextButton repairAudioServiceButton { fr ("Réparer service Windows") };
     juce::TextButton asioPanelButton { "Panneau du pilote" };
+
+    // Multi-interface : interfaces audio secondaires simultanées (entrées / sorties matérielles via ClockBridge)
+    juce::Label multiTitle, multiHelp;
+    juce::TextButton multiRefreshButton { "Actualiser la liste" };
+    struct MultiInterfacePanel : public juce::Component
+    {
+        explicit MultiInterfacePanel (AppCore& c) : core (c) {}
+        struct Row
+        {
+            bool isInput = false;
+            juce::String name;
+            std::unique_ptr<juce::ToggleButton> toggle;
+            std::unique_ptr<juce::Label> status;
+        };
+        void rebuild();
+        void updateStatus();
+        int heightFor() const { return juce::jmax (54, (int) rows.size() * 30 + 8); }
+        void resized() override;
+        AppCore& core;
+        std::vector<Row> rows;
+        juce::Label emptyLabel;
+    };
+    MultiInterfacePanel multiPanel { core };
+    juce::Viewport multiViewport;
     juce::String lastDeviceKey;
 
     // 2. Entrées / sorties Windows
