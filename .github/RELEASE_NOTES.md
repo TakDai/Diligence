@@ -1,14 +1,14 @@
-## Nouveautés de Diligence v0.20.1
+## Nouveautés de Diligence v0.20.2
 
-- **Périphérique audio virtuel « Diligence ASIO » (Ableton Live / Reaper / FL Studio…)** :
-  - Nouveau pilote ASIO 64 bits installé et enregistré automatiquement (`Diligence ASIO`) avec 8 sorties DAW → Diligence et 8 entrées DAW ← Diligence, sans dépendre de VB-Matrix ni VB-Cable.
-  - Menu direct dans **Groupes → Ajouter une source → Ableton / DAW — direct (« Diligence ASIO »)**.
-- **Grille de routage & VB-Matrix synchronisés** :
-  - La Grille n'affiche désormais que les slots VB-Matrix (`VAIO`, `VASIO`, `VBAN`…) activés dans **Paramètres → VB-Matrix / VASIO**.
-  - Synchronisation complète vers VB-Matrix en VBAN-TEXT et dans son fichier XML, avec boutons de renvoi du patch, redémarrage et désactivation des slots inutilisés.
-  - En-têtes figés au défilement, libellés redimensionnables et info-bulles explicites sur les cases grisées non patchables.
-- **VBAN réseau natif intuitif** :
-  - Nouvelle interface visuelle par cartes dans **Paramètres → VBAN réseau** avec affichage de l'adresse IP locale, boutons `+ Recevoir` / `+ Envoyer`, état en direct et bouton **`Brancher…`** vers un Groupe ou depuis le Master / un Bus.
-- **Adaptation universelle à tout matériel & installateur modulaire** :
-  - Détection automatique de n'importe quelle interface ASIO physique, adaptation aux noms et au nombre de voies du pilote, et suppression des références figées à un modèle unique.
-  - VB-Cable décoché par défaut dans l'installateur + sélection optionnelle d'outils VB-Audio et de plugins VST3 gratuits.
+### Correctifs audio critiques (« aucun son »)
+- **VB-Matrix / VAIO** : correction d'un bug introduit en v0.20.0 qui pouvait désactiver `VAIO1..8` (`Online = 0`) au chargement d'une ancienne session (coupant le son Windows passant par VB-Matrix). Les slots `VAIO` utilisés par Windows, par la matrice ou par un point actif sont désormais toujours maintenus en ligne.
+- **Interface audio principale** : au démarrage, si la session avait enregistré un périphérique virtuel (`VBMatrix In`, `CABLE`, `Diligence ASIO`…) ou un périphérique avec 0 sortie active, Diligence bascule automatiquement sur l'interface ASIO physique ou une vraie sortie audio Windows (jamais sur un câble virtuel).
+- **Pont Ableton / DAW (« Diligence ASIO »)** : résolution du timer portée à 1 ms sous Windows (`timeBeginPeriod(1)`) et tampon `ClockBridge` ajusté pour supprimer les sous-remplissages / coupures de son entre Ableton et Diligence.
+- **Sécurité sortie par défaut Windows** : Diligence ne bascule plus la sortie par défaut Windows vers `VBMatrix In` si VB-Matrix n'est pas installé.
+
+### Rappel des nouveautés v0.20.x
+- Pilote virtuel 64 bits **`Diligence ASIO`** natif (Ableton Live / Reaper / FL Studio…).
+- Grille de routage filtrée sur les slots VB-Matrix activés dans **Paramètres → VB-Matrix / VASIO**.
+- Interface visuelle par cartes pour le **VBAN réseau natif**.
+- Adaptation universelle à tout matériel ASIO & installateur modulaire.
+

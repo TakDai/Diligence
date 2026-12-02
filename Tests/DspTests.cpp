@@ -1053,6 +1053,33 @@ struct AsioShareTests : public juce::UnitTest
         int pair = -1;
         expect (DawBridge::parseEndpoint (ins[2], dir, pair) && dir && pair == 2);
         expect (DawBridge::parseEndpoint (outs[1], dir, pair) && ! dir && pair == 1);
+
+        beginTest (fr ("Flux audio continu DawBridge -> ClockBridge"));
+        ClockBridge dawClock;
+        DawBridge::Session session (dawClock, true, 0, 48000.0, 128);
+        expect (session.start());
+        h1->dawSampleRate.store (48000, std::memory_order_relaxed);
+        h1->dawBlockSize.store (128, std::memory_order_relaxed);
+        h1->dawActive.store (1, std::memory_order_release);
+
+        float peakOut = 0.0f;
+        std::vector<float> blkL (128), blkR (128), pullL (128), pullR (128);
+        for (int b = 0; b < 40; ++b)
+        {
+            for (int i = 0; i < 128; ++i)
+            {
+                blkL[(size_t) i] = 0.5f * std::sin ((float) (b * 128 + i) * 0.08f);
+                blkR[(size_t) i] = -blkL[(size_t) i];
+            }
+            asioshare::writePair (h1->fromDaw[0], asioshare::fromDawData (h1, 0), blkL.data(), blkR.data(), 128);
+            juce::Thread::sleep (2);
+            dawClock.pull (pullL.data(), pullR.data(), 128);
+            for (int i = 0; i < 128; ++i)
+                peakOut = juce::jmax (peakOut, std::abs (pullL[(size_t) i]));
+        }
+        h1->dawActive.store (0, std::memory_order_release);
+        session.stop();
+        expect (peakOut > 0.25f, "Aucun signal recu via DawBridge (peak=" + juce::String (peakOut) + ")");
     }
 };
 static AsioShareTests asioShareTests;

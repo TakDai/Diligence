@@ -368,7 +368,8 @@ void AppCore::startupBridge()
     MatrixEngine::setPatchProvider ([this] { return vbPatchCommands(); });
     MatrixEngine::setConfigEditor ([this] (const juce::String& xml) { return MatrixEngine::withPatch (xml, vbModel); });
     if (const auto sys = appOutputs[AppRouting::systemSoundsName()]; sys.isNotEmpty())
-        applySystemSoundsOutput (sys);
+        if (! sys.containsIgnoreCase ("VBMatrix") || MatrixEngine::isInstalled())
+            applySystemSoundsOutput (sys);
     // horloge interne de VB-Matrix à la fréquence de la session (corrigée plus tard si l'ASIO en prend une autre)
     if (pendingDeviceState != nullptr)
         if (const int sr = pendingDeviceState->getIntAttribute ("audioDeviceRate"); sr > 0)
@@ -390,21 +391,46 @@ void AppCore::startupBridge()
 void AppCore::startupAudioDevice()
 {
     Activity::Scope actAsio ("ouverture de l'interface audio (ASIO)");
+    auto isVirtualMainDevice = [] (const juce::String& n)
+    {
+        return isVirtualDevice (n)
+            || n.containsIgnoreCase ("VBMatrix")
+            || n.containsIgnoreCase ("CABLE")
+            || n.containsIgnoreCase ("Diligence")
+            || n.containsIgnoreCase ("Voicemeeter");
+    };
+
     if (pendingDeviceState != nullptr)
     {
         const auto savedDev = pendingDeviceState->getStringAttribute ("audioDeviceName")
-                            + pendingDeviceState->getStringAttribute ("audioOutputDeviceName");
-        if (savedDev.containsIgnoreCase ("Diligence ASIO"))
+                            + " " + pendingDeviceState->getStringAttribute ("audioOutputDeviceName");
+        if (isVirtualMainDevice (savedDev))
+        {
+            juce::Logger::writeToLog (fr ("Audio : périphérique enregistré virtuel ignoré (") + savedDev.trim() + ")");
             pendingDeviceState.reset();
+        }
     }
-    const auto err = deviceManager.initialise (profile.numInputs(), profile.numOutputs(),
+    const auto err = deviceManager.initialise (AudioEngine::maxChannels, AudioEngine::maxChannels,
                                                pendingDeviceState.get(), true);
     if (err.isNotEmpty())
         juce::Logger::writeToLog ("Audio init: " + err);
 
-    // Une interface déjà choisie par l'utilisateur est respectée ; la TASCAM n'est cherchée que sans réglage enregistré.
-    if (pendingDeviceState == nullptr || deviceManager.getCurrentAudioDevice() == nullptr)
+    auto* dev = deviceManager.getCurrentAudioDevice();
+    const bool badDevice = dev == nullptr
+                        || isVirtualMainDevice (dev->getName())
+                        || dev->getActiveOutputChannels().countNumberOfSetBits() == 0;
+    if (pendingDeviceState == nullptr || badDevice)
         selectProfileDeviceIfAvailable();
+
+    // Garde-fou : si le périphérique ouvert n'a aucune sortie active (ex. ancienne session), activer toutes ses sorties.
+    if (auto* cur = deviceManager.getCurrentAudioDevice();
+        cur != nullptr && cur->getActiveOutputChannels().countNumberOfSetBits() == 0)
+    {
+        auto setup = deviceManager.getAudioDeviceSetup();
+        setup.useDefaultOutputChannels = false;
+        setup.outputChannels.setRange (0, juce::jmax (2, cur->getOutputChannelNames().size()), true);
+        deviceManager.setAudioDeviceSetup (setup, true);
+    }
     adaptProfileToDevice();
 
     pendingDeviceState.reset();
@@ -1053,6 +1079,48 @@ void AppCore::setVbOutName (int i, const juce::String& n)
     refreshVbLabels();
 }
 
+void AppCore::ensureActiveVbSlotsOnline()
+{
+    // Tout slot référencé par un point actif dans la grille doit être en ligne.
+    juce::StringArray needed;
+    for (auto& p : vbModel.getPoints())
+    {
+        if (p.slotIn.isNotEmpty())  needed.addIfNotAlreadyThere (p.slotIn);
+        if (p.slotOut.isNotEmpty()) needed.addIfNotAlreadyThere (p.slotOut);
+    }
+
+    // Tout VAIO utilisé par Windows / Diligence (applis par défaut, applis affectées ou liaisons dans la matrice)
+    // doit rester en ligne pour ne jamais couper le son du PC.
+    auto matrixUsesExtIn = [this] (int v)
+    {
+        for (int d = 0; d < engine.getNumDestinations(); ++d)
+            if (matrix.isConnected (engine.sourceForExtIn (v, 0), d) || matrix.isConnected (engine.sourceForExtIn (v, 1), d))
+                return true;
+        return false;
+    };
+    auto matrixUsesExtOut = [this] (int v)
+    {
+        for (int s = 0; s < engine.getNumSources(); ++s)
+            if (matrix.isConnected (s, engine.destForExtOut (v, 0)) || matrix.isConnected (s, engine.destForExtOut (v, 1)))
+                return true;
+        return false;
+    };
+
+    const int defVb = defaultAppsVb();
+    for (int v = 0; v < numVb; ++v)
+    {
+        const bool used = v == defVb
+                       || (vbFixed && ! appsOnOutput (getExtOutDevice (v)).isEmpty())
+                       || matrixUsesExtIn (v)
+                       || matrixUsesExtOut (v);
+        if (used)
+            needed.addIfNotAlreadyThere ("VAIO" + juce::String (v + 1));
+    }
+
+    for (auto& suid : needed)
+        vbModel.setOnline (suid, true);
+}
+
 void AppCore::applySessionVbPatch()
 {
     if (! vbModelReady || ! sessionHasVbPatch)
@@ -1070,19 +1138,41 @@ void AppCore::applySessionVbPatch()
             vbRemovals.add (MatrixModel::pointCommand (p, false));
     }
     vbModel.replacePoints (sessionVbPoints);
+
     juce::StringArray knownSuids;
     for (auto& sl : vbModel.getSlots())
         knownSuids.add (sl.suid);
-    for (auto& suid : knownSuids)
-        vbModel.setOnline (suid, sessionVbOnline.contains (suid));
+
+    if (sessionVbOnlineExplicit)
+    {
+        for (auto& suid : knownSuids)
+            vbModel.setOnline (suid, sessionVbOnline.contains (suid));
+    }
+    else
+    {
+        // Session antérieure à la v0.20.2 (ou liste online absente) : ne jamais éteindre les VAIO par erreur.
+        for (int v = 1; v <= numVb; ++v)
+            vbModel.setOnline ("VAIO" + juce::String (v), true);
+    }
     for (auto& suid : sessionVbOnline)
         vbModel.setOnline (suid, true);
+
+    ensureActiveVbSlotsOnline();
 }
 
 juce::StringArray AppCore::vbPatchCommands()
 {
-    // au lancement de VB-Matrix : les 8 VAIO en ligne (Diligence en a besoin), les slots en ligne,
-    // puis TOUTE la grille de Diligence (Coconut ne réenregistre pas forcément sa config en quittant).
+    // S'assurer que tout VAIO portant des applis a son lien VAIO n -> VAIO n et reste en ligne.
+    const int defVb = defaultAppsVb();
+    for (int v = 0; v < numVb && vbFixed; ++v)
+        if ((v == defVb || ! appsOnOutput (getExtOutDevice (v)).isEmpty()) && ! isVbPatched (v, v))
+            for (int ch = 1; ch <= 8; ++ch)
+                vbModel.setPoint ("VAIO" + juce::String (v + 1), ch, "VAIO" + juce::String (v + 1), ch, true);
+
+    ensureActiveVbSlotsOnline();
+
+    // au lancement de VB-Matrix : les slots en ligne (et hors ligne), puis TOUTE la grille de Diligence
+    // (Coconut ne réenregistre pas forcément sa config en quittant).
     juce::StringArray cmds;
     juce::String c;
     auto flush = [&] (bool force)
@@ -1110,16 +1200,6 @@ juce::StringArray AppCore::vbPatchCommands()
         flush (false);
     }
     flush (true);
-
-    // une appli envoyée sur VBMatrix In n arrive dans Diligence par VBMatrix Out n : ce lien doit exister
-    for (int v = 0; v < numVb && vbFixed; ++v)
-        if (! appsOnOutput (getExtOutDevice (v)).isEmpty() && ! isVbPatched (v, v))
-        {
-            juce::String p;
-            for (int ch = 1; ch <= 8; ++ch)
-                p << vbModel.setPoint ("VAIO" + juce::String (v + 1), ch, "VAIO" + juce::String (v + 1), ch, true) << " ";
-            cmds.add (p.trim());
-        }
     return cmds;
 }
 
@@ -1751,7 +1831,27 @@ void AppCore::selectProfileDeviceIfAvailable()
             }
             juce::Logger::writeToLog ("ASIO : ouverture de " + name + " impossible : " + err);
         }
-        // Aucun pilote ASIO libre : repasser proprement sur le périphérique par défaut (WASAPI) sans bloquer
+    }
+
+    // Aucun pilote ASIO libre : choisir une vraie sortie physique Windows Audio (éviter VBMatrix In / CABLE virtuel)
+    if (deviceManager.getCurrentAudioDevice() == nullptr
+        || isVirtualDevice (deviceManager.getCurrentAudioDevice()->getName())
+        || deviceManager.getCurrentAudioDevice()->getName().containsIgnoreCase ("VBMatrix")
+        || deviceManager.getCurrentAudioDevice()->getName().containsIgnoreCase ("CABLE"))
+    {
+        if (const auto realOut = pickClockMaster(); realOut.isNotEmpty())
+        {
+            juce::Logger::writeToLog (fr ("Audio : repli sur la sortie physique Windows « ") + realOut + fr (" »"));
+            juce::XmlElement xml ("DEVICESETUP");
+            xml.setAttribute ("deviceType", "Windows Audio");
+            xml.setAttribute ("audioOutputDeviceName", realOut);
+            const auto err = deviceManager.initialise (2, 2, &xml, false);
+            if (err.isEmpty() && deviceManager.getCurrentAudioDevice() != nullptr)
+            {
+                adaptProfileToDevice();
+                return;
+            }
+        }
         if (deviceManager.getCurrentAudioDevice() == nullptr)
             deviceManager.initialiseWithDefaultDevices (2, 2);
     }
@@ -2012,6 +2112,7 @@ void AppCore::saveSession (const juce::File& file) const
         {
             vb->setProperty ("points", pts);
             vb->setProperty ("online", online);
+            vb->setProperty ("onlineExplicit", true);
         }
         root->setProperty ("vbmatrix", juce::var (vb));
     }
@@ -2119,6 +2220,7 @@ bool AppCore::loadSession (const juce::File& file)
             if (auto* on = vb->getProperty ("online").getArray())
                 for (auto& n : *on)
                     sessionVbOnline.add (n.toString());
+            sessionVbOnlineExplicit = (bool) vb->getProperty ("onlineExplicit");
             sessionHasVbPatch = true;
             if (vbModelReady)   // session chargée à la main, moteur déjà prêt : on renvoie la grille
             {

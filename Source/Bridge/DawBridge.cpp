@@ -4,6 +4,11 @@
 #include <chrono>
 #include <thread>
 
+#if JUCE_WINDOWS
+ #include <windows.h>
+ #include <mmsystem.h>
+#endif
+
 namespace diligence::DawBridge
 {
 
@@ -13,6 +18,19 @@ namespace
     {
         return juce::String (p * 2 + 1) + "-" + juce::String (p * 2 + 2);
     }
+
+    int targetFramesFor (int engineBlock) noexcept
+    {
+        return juce::jmax (engineBlock * 3 + 256, 768);
+    }
+
+    struct TimerResolutionGuard
+    {
+       #if JUCE_WINDOWS
+        TimerResolutionGuard()  { timeBeginPeriod (1); }
+        ~TimerResolutionGuard() { timeEndPeriod (1); }
+       #endif
+    };
 }
 
 juce::StringArray listDevices (bool inputs)
@@ -66,7 +84,7 @@ bool Session::start()
         h->engineBlockSize.store ((uint32_t) engineBlock, std::memory_order_relaxed);
     }
     const int maxBlock = juce::jmax (2048, engineBlock);
-    const int target = engineBlock * 2 + 256;
+    const int target = targetFramesFor (engineBlock);
     bridge.prepare (engineRate, engineRate, maxBlock, target);
     startThread (juce::Thread::Priority::highest);
     return true;
@@ -94,10 +112,12 @@ juce::String Session::getStatus() const
 
 void Session::run()
 {
+    [[maybe_unused]] TimerResolutionGuard timerGuard;
+
     constexpr int chunk = 128;
     std::array<float, chunk> l {}, r {};
     const int maxBlock = juce::jmax (2048, engineBlock);
-    const int target = engineBlock * 2 + 256;
+    const int target = targetFramesFor (engineBlock);
     int currentDawRate = juce::roundToInt (engineRate);
     uint64_t readPos = 0;
     bool readerStarted = false;
@@ -144,7 +164,8 @@ void Session::run()
             }
             if (! readerStarted || w < readPos || (w - readPos) > asioshare::capacity / 2)
             {
-                readPos = w > 256 ? w - 256 : w;
+                const uint64_t back = (uint64_t) juce::jmin (target, (int) (asioshare::capacity / 4));
+                readPos = w > back ? w - back : 0;
                 readerStarted = true;
             }
             const int avail = (int) std::min<uint64_t> (w - readPos, (uint64_t) chunk);

@@ -406,9 +406,10 @@ private:
     void logExtState (const juce::String& what, const juce::String& target, bool ok, const juce::String& status);
     // Patch VB-Matrix gardé aussi dans la session : Coconut n'écrit pas toujours sa config en quittant,
     // donc Diligence renvoie toute la grille à chaque lancement du moteur.
-    bool vbModelReady = false, sessionHasVbPatch = false;
+    bool vbModelReady = false, sessionHasVbPatch = false, sessionVbOnlineExplicit = false;
     std::vector<MatrixModel::Point> sessionVbPoints;
     juce::StringArray sessionVbOnline, vbRemovals;
+    void ensureActiveVbSlotsOnline();
     void applySessionVbPatch();
     juce::StringArray vbPatchCommands();
     void applyVbFixedSlots();
