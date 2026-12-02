@@ -900,7 +900,7 @@ juce::String AppRouting::restartAudioService()
     {
         const auto err = GetLastError();
         return err == ERROR_CANCELLED
-            ? juce::String (juce::CharPointer_UTF8 ("Autorisation administrateur annul\xc3\xa9e."))
+            ? juce::String (juce::CharPointer_UTF8 ("Autorisation administrateur annul\xc3\xa9" "e."))
             : juce::String (juce::CharPointer_UTF8 ("Impossible de red\xc3\xa9marrer le service audio (code ")) + juce::String ((int) err) + ").";
     }
     if (sei.hProcess != nullptr)
