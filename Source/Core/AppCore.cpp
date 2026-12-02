@@ -1092,16 +1092,10 @@ void AppCore::setVbOutName (int i, const juce::String& n)
 
 void AppCore::ensureActiveVbSlotsOnline()
 {
-    // Tout slot référencé par un point actif dans la grille doit être en ligne.
-    juce::StringArray needed;
-    for (auto& p : vbModel.getPoints())
-    {
-        if (p.slotIn.isNotEmpty())  needed.addIfNotAlreadyThere (p.slotIn);
-        if (p.slotOut.isNotEmpty()) needed.addIfNotAlreadyThere (p.slotOut);
-    }
-
     // Tout VAIO utilisé par Windows / Diligence (applis par défaut, applis affectées ou liaisons dans la matrice)
-    // doit rester en ligne pour ne jamais couper le son du PC.
+    // doit rester en ligne pour ne jamais couper le son du PC. Les autres slots (ASIO, VASIO, VBAN…) respectent
+    // strictement le choix de l'utilisateur dans Paramètres → VB-Matrix / VASIO.
+    juce::StringArray needed;
     auto matrixUsesExtIn = [this] (int v)
     {
         for (int d = 0; d < engine.getNumDestinations(); ++d)
@@ -1253,6 +1247,26 @@ void AppCore::persistMatrixConfig()
 
 void AppCore::setMatrixSlotOnline (const juce::String& suid, bool online)
 {
+    if (! online)
+    {
+        // Retire les points qui utilisaient ce slot pour qu'il reste bien désactivé dans VB-Matrix.
+        std::vector<MatrixModel::Point> toRemove;
+        for (auto& p : vbModel.getPoints())
+            if (p.slotIn.equalsIgnoreCase (suid) || p.slotOut.equalsIgnoreCase (suid))
+                toRemove.push_back (p);
+        juce::String rem;
+        for (auto& p : toRemove)
+        {
+            rem << vbModel.setPoint (p.slotIn, p.in, p.slotOut, p.out, false) << " ";
+            if (rem.length() > 1200)
+            {
+                MatrixEngine::sendCommand (rem.trim());
+                rem.clear();
+            }
+        }
+        if (rem.isNotEmpty())
+            MatrixEngine::sendCommand (rem.trim());
+    }
     vbModel.setOnline (suid, online);
     ++layoutSerial;
     MatrixEngine::sendCommand (MatrixModel::onlineCommand (suid, online));

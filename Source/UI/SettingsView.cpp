@@ -9,7 +9,7 @@ namespace diligence
 
 namespace
 {
-    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "VB-Matrix / VASIO", "VBAN réseau", "Diagnostic matériel" };
+    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "VB-Matrix / VASIO", "VBAN réseau", "Diagnostic matériel", "Journal (logs)" };
     const char* sectionTitles[] = {
         "INTERFACE AUDIO",
         "ENTRÉES / SORTIES WINDOWS",
@@ -20,6 +20,7 @@ namespace
         "VB-MATRIX / VASIO / VBAN",
         "VBAN RÉSEAU (NATIF)",
         "DIAGNOSTIC MATÉRIEL & PILOTE",
+        "JOURNAL DE LOGS (DILIGENCE.LOG)",
     };
     const char* sectionHelp[] = {
         "Le pilote et l'interface audio principale qu'utilise Diligence (ASIO recommandé pour la latence minimale). "
@@ -40,6 +41,7 @@ namespace
         "VBAN natif : Diligence reçoit et envoie de l'audio sur le réseau (PC, téléphone, Voicemeeter, VB-Matrix, OBS…) sans autre logiciel. "
         "Les points d'accès ci-dessous apparaissent comme des périphériques dans les entrées / sorties Windows, la grille et les groupes.",
         "Informations sur le profil matériel actif, les entrées/sorties détectées et le diagnostic du pilote ASIO.",
+        "Journal détaillé du démarrage, de l'interface audio, de VB-Matrix et des captures Windows (utile pour diagnostiquer un problème).",
     };
 }
 
@@ -467,6 +469,31 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
             + fr ("\n\nCollez-le dans la conversation pour la suite."));
     };
 
+    // ---- 10. Journal (logs) ----
+    logPathLabel.setFont (juce::FontOptions (12.0f));
+    logPathLabel.setColour (juce::Label::textColourId, Colours::textDim);
+    logViewer.setMultiLine (true, false);
+    logViewer.setReadOnly (true);
+    logViewer.setCaretVisible (false);
+    logViewer.setScrollbarsShown (true);
+    logViewer.setFont (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 12.5f, juce::Font::plain));
+    for (auto* comp : std::initializer_list<juce::Component*> { &logRefreshButton, &logPrevToggle, &logCopyButton, &logRevealButton, &logPathLabel, &logViewer })
+        add (*comp, logs);
+    logRefreshButton.onClick = [this] { refreshLogs(); };
+    logPrevToggle.onClick    = [this] { refreshLogs(); };
+    logCopyButton.onClick    = [this]
+    {
+        juce::SystemClipboard::copyTextToClipboard (logViewer.getText());
+        logPathLabel.setText (fr ("Journal copié dans le presse-papiers !"), juce::dontSendNotification);
+    };
+    logRevealButton.onClick  = [this]
+    {
+        const auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Diligence");
+        const auto f = dir.getChildFile (logPrevToggle.getToggleState() ? "diligence-precedent.log" : "diligence.log");
+        if (f.existsAsFile()) f.revealToUser();
+        else                  dir.startAsProcess();
+    };
+
     // ---- 6. Affichage ----
     scaleCaption.setText ("Taille d'affichage", juce::dontSendNotification);
     scaleCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
@@ -594,6 +621,8 @@ void SettingsView::showSection (int index)
         ioPanel.refreshLists();
     if (current == midiSection)
         refreshMidiInputs();
+    if (current == logs)
+        refreshLogs();
     repaint();
 }
 
@@ -957,6 +986,40 @@ void SettingsView::resized()
         line.removeFromLeft (8);
         asioPanelButton2.setBounds (line.removeFromLeft (170));
     }
+
+    // 10. Journal (logs)
+    {
+        auto lg = body;
+        auto bar = lg.removeFromTop (30);
+        logRefreshButton.setBounds (bar.removeFromLeft (120).reduced (0, 2));
+        bar.removeFromLeft (8);
+        logCopyButton.setBounds (bar.removeFromLeft (150).reduced (0, 2));
+        bar.removeFromLeft (8);
+        logRevealButton.setBounds (bar.removeFromLeft (140).reduced (0, 2));
+        bar.removeFromLeft (12);
+        logPrevToggle.setBounds (bar.removeFromLeft (240));
+        lg.removeFromTop (6);
+        logPathLabel.setBounds (lg.removeFromTop (20));
+        lg.removeFromTop (6);
+        logViewer.setBounds (lg);
+    }
+}
+
+void SettingsView::refreshLogs()
+{
+    const auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Diligence");
+    const auto f = dir.getChildFile (logPrevToggle.getToggleState() ? "diligence-precedent.log" : "diligence.log");
+    logPathLabel.setText (f.getFullPathName(), juce::dontSendNotification);
+    if (! f.existsAsFile())
+    {
+        logViewer.setText (fr ("Aucun fichier journal trouvé à cet emplacement."), false);
+        return;
+    }
+    auto text = f.loadFileAsString();
+    if (text.length() > 200000)
+        text = "...\n" + text.substring (text.length() - 200000);
+    logViewer.setText (text, false);
+    logViewer.moveCaretToEnd();
 }
 
 void SettingsView::refreshPlugins()

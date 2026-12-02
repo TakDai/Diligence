@@ -32,7 +32,7 @@ public:
     static constexpr int sessionSectionIndex = 4;   // Session (configurations)
 
 private:
-    enum Section { audio = 0, external, midiSection, plugins, session, display, vbmatrix, vban, tascam, numSections };
+    enum Section { audio = 0, external, midiSection, plugins, session, display, vbmatrix, vban, tascam, logs, numSections };
     NavIndicator navIndicator { *this, true };
 
     // ListBoxModel (liens MIDI)
@@ -223,10 +223,19 @@ private:
     void refreshScaleBox();
     double shownScaleChoice = -1.0;
 
-    // 7. TASCAM
+    // 9. TASCAM / Diagnostic matériel
     juce::Label profileInfo, dspNote;
     juce::TextButton diagButton { "Diagnostic du pilote" };
     juce::TextButton asioPanelButton2 { "Panneau du pilote" };
+
+    // 10. Journal (logs)
+    juce::TextButton logRefreshButton { "Actualiser" };
+    juce::ToggleButton logPrevToggle { fr ("Afficher le journal précédent") };
+    juce::TextButton logCopyButton { "Copier le journal" };
+    juce::TextButton logRevealButton { "Ouvrir le fichier" };
+    juce::Label logPathLabel;
+    juce::TextEditor logViewer;
+    void refreshLogs();
 };
 
 } // namespace diligence

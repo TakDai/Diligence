@@ -16,6 +16,11 @@ namespace
 
     bool looksLikeSuid (const juce::String& s)
     {
+        for (auto* meta : { "VBAN", "VBANConfiguration", "VBANStreamIn", "VBANStreamOut",
+                            "VBANDataIn", "VBANDataOut", "VBANCommandIn", "VBANCommandOut",
+                            "VBANFrameIn", "VBANFrameOut" })
+            if (s.equalsIgnoreCase (meta))
+                return false;
         for (auto* p : { "VAIO", "ASIO", "VBAN", "WDM", "KS", "MME", "VASIO", "WAVE" })
             if (s.startsWithIgnoreCase (p) && s.length() <= 16 && s.containsOnly ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"))
                 return true;
