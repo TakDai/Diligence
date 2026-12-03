@@ -16,7 +16,7 @@ import glob, os, re, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 LIT = r'"((?:[^"\\]|\\.)*)"'
 FR_CALL = re.compile(r'\bfr \(\s*((?:' + LIT + r'\s*)+)\)')
-STEP_CALL = re.compile(r'\bsetStep \(\s*((?:' + LIT + r'\s*)+),')
+STEP_CALL = re.compile(r'\b(?:setStep|TRN) \(\s*((?:' + LIT + r'\s*)+)[,)]')
 ARRAY = re.compile(r'const char\*\s+\w+\[\]\s*=\s*\{(.*?)\};', re.S)
 
 

@@ -7,6 +7,7 @@
 #include "UI/FxView.h"
 #include "UI/Tray.h"
 #include "UI/Splash.h"
+#include "UI/Welcome.h"
 #include "Core/Activity.h"
 #include "Core/AutoUpdater.h"
 #include "Core/Text.h"
@@ -132,6 +133,9 @@ public:
             case 0:
             {
                 Activity::Scope act ("démarrage de Diligence (session, plugins)");
+                firstRun = ! AppCore::getDefaultSessionFile().existsAsFile();
+                if (! firstRun && ! Modules::welcomeDone())
+                    Modules::setWelcomeDone (true);   // déjà utilisateur avant l'assistant : tout reste affiché
                 core = std::make_unique<AppCore>();
                 core->startupLoadSession();
                 setStep ("Démarrage de VB-Matrix…", 0.4f);
@@ -165,7 +169,21 @@ public:
                     splash->toFront (false);   // s'efface au-dessus de la console déjà dessinée
                     splash->finish ([this] { splash.reset(); });
                 }
-                if (! startHidden)
+                if (! startHidden && ! Modules::welcomeDone())
+                {
+                    // premier lancement : l'assistant s'ouvre une fois la console affichée
+                    juce::Timer::callAfterDelay (900, [this]
+                    {
+                        if (window == nullptr || quitting)
+                            return;
+                        Welcome::open (*core, [this]
+                        {
+                            if (auto* mc = window != nullptr ? dynamic_cast<MainComponent*> (window->getContentComponent()) : nullptr)
+                                mc->showSettingsSection (0);   // Interface audio
+                        });
+                    });
+                }
+                else if (! startHidden)
                     scheduleStartupUpdateCheck();
                 return;
             }
@@ -393,7 +411,7 @@ private:
     std::unique_ptr<Autosave> autosave;
     std::unique_ptr<TrayIcon> tray;
     std::unique_ptr<SplashWindow> splash;
-    bool startHidden = false, quitting = false, updateChecked = false;
+    bool startHidden = false, quitting = false, updateChecked = false, firstRun = false;
     std::shared_ptr<std::atomic<bool>> appAlive = std::make_shared<std::atomic<bool>> (true);
 };
 

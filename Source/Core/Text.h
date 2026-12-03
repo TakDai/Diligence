@@ -21,4 +21,7 @@ inline juce::String fr (const char* utf8)
     return text;
 }
 
+/** Marque un texte à traduire qui sera passé plus tard à fr() (tableaux, structures). Ne fait rien. */
+#define TRN(text) text
+
 } // namespace diligence

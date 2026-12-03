@@ -32,7 +32,8 @@ public:
     static constexpr int sessionSectionIndex = 4;   // Session (configurations)
 
 private:
-    enum Section { audio = 0, external, midiSection, plugins, session, display, vbmatrix, vban, tascam, logs, about, numSections };
+    enum Section { audio = 0, external, midiSection, plugins, session, display, modulesSection, vbmatrix, vban, tascam, logs, about, numSections };
+    bool isSectionAvailable (int section) const;
     NavIndicator navIndicator { *this, true };
 
     // ListBoxModel (liens MIDI)
@@ -264,6 +265,11 @@ private:
     juce::ToggleButton logPrevToggle { fr ("Afficher le journal précédent") };
     juce::TextButton logCopyButton { fr ("Copier le journal") };
     juce::TextButton logRevealButton { fr ("Ouvrir le fichier") };
+
+    // Modules : ce que l'interface affiche pour ce setup
+    juce::OwnedArray<juce::ToggleButton> moduleToggles;
+    juce::OwnedArray<juce::Label> moduleNotes;
+    juce::TextButton welcomeButton { fr ("Relancer l'assistant de premier lancement") };
 
     // 11. À propos
     juce::Label aboutVersion, aboutText;

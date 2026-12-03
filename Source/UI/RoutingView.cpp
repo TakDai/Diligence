@@ -1,4 +1,5 @@
 #include "RoutingView.h"
+#include "Modules.h"
 
 namespace diligence
 {
@@ -1806,7 +1807,17 @@ void RoutingView::resized()
     sideViewport.setBounds (side);
     ioPanel.setSize (side.getWidth() - sideViewport.getScrollBarThickness(), ioPanel.getIdealHeight());
 
-    // bas de la grille : bandeau VB-Matrix / applis (replié = juste son titre)
+    // bas de la grille : bandeau VB-Matrix / applis (replié = juste son titre). Module « Applis Windows » masqué : rien.
+    if (! Modules::isEnabled (Modules::windowsApps))
+    {
+        appsShown = false;
+        appsAnim.jumpTo (0.0f);
+        appsFold.setVisible (false);
+        appsViewport.setVisible (false);
+        viewport.setBounds (r);
+        return;
+    }
+    appsFold.setVisible (! simpleMode);
     appsFold.setButtonText ((appsShown ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xbc  ")) : juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6  ")))
                             + fr ("APPLIS WINDOWS  ·  sur quel VBMatrix In joue chaque appli, lancement de VB-Matrix"));
     if (const float k = appsAnim.value(); k > 0.01f)

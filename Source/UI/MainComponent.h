@@ -99,6 +99,9 @@ public:
     static juce::Point<int> minimumWindowSize();
     std::function<void()> onScaleChanged;
 
+    /** Ouvre la page PARAMÈTRES sur une section (SettingsView::Section). */
+    void showSettingsSection (int section);
+
 private:
     struct Root : public juce::Component
     {

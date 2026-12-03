@@ -6,13 +6,15 @@
 #include "../Bridge/MatrixEngine.h"
 #include "../Core/AutoUpdater.h"
 #include "../Core/Language.h"
+#include "Modules.h"
+#include "Welcome.h"
 
 namespace diligence
 {
 
 namespace
 {
-    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "VB-Matrix / VASIO", "VBAN réseau", "Diagnostic matériel", "Journal (logs)", "À propos" };
+    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "Modules", "VB-Matrix / VASIO", "VBAN réseau", "Diagnostic matériel", "Journal (logs)", "À propos" };
     const char* sectionTitles[] = {
         "INTERFACE AUDIO",
         "ENTRÉES / SORTIES WINDOWS",
@@ -20,6 +22,7 @@ namespace
         "PLUGINS VST3",
         "SESSION",
         "AFFICHAGE",
+        "MODULES",
         "VB-MATRIX / VASIO / VBAN",
         "VBAN RÉSEAU (NATIF)",
         "DIAGNOSTIC MATÉRIEL & PILOTE",
@@ -40,6 +43,8 @@ namespace
         "Rappel rapide : pastille CONFIG en haut. L'interface audio et les réglages de ce PC ne changent pas au chargement.",
         "La taille de l'interface, la langue, les animations et l'aide au survol. Ces réglages sont propres à ce PC "
         "(ils ne changent pas avec la session).",
+        "Chaque setup n'affiche que ce dont il a besoin. Un module masqué ne coupe rien dans le son : "
+        "ses pages et ses boutons disparaissent seulement de l'interface.",
         "Active ou coupe chaque entrée/sortie de VB-Matrix (VAIO, VASIO pour Ableton, VBAN…). Un slot hors ligne ne passe aucun son. "
         "Pour Ableton : choisissez « VB-Audio Matrix VASIO8 » comme pilote ASIO, activez VASIO8, puis patchez-le dans la grille ou les groupes.",
         "VBAN natif : Diligence reçoit et envoie de l'audio sur le réseau (PC, téléphone, Voicemeeter, VB-Matrix, OBS…) sans autre logiciel. "
@@ -565,6 +570,29 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
         else                  dir.startAsProcess();
     };
 
+    // ---- Modules ----
+    for (int m = 0; m < Modules::numModules; ++m)
+    {
+        auto* t = moduleToggles.add (new juce::ToggleButton (Modules::name ((Modules::Id) m)));
+        t->setToggleState (Modules::isEnabled ((Modules::Id) m), juce::dontSendNotification);
+        t->onClick = [this, t, m]
+        {
+            Modules::setEnabled ((Modules::Id) m, t->getToggleState());
+            resized();
+            showSection (current);
+        };
+        add (*t, modulesSection);
+        auto* n = moduleNotes.add (new juce::Label ({}, Modules::description ((Modules::Id) m)));
+        n->setFont (juce::FontOptions (12.0f));
+        n->setColour (juce::Label::textColourId, Colours::textDim);
+        add (*n, modulesSection);
+    }
+    add (welcomeButton, modulesSection);
+    welcomeButton.onClick = [this]
+    {
+        Welcome::open (core, [this] { showSection (audio); });
+    };
+
     // ---- 11. À propos ----
     aboutVersion.setFont (juce::FontOptions (15.0f, juce::Font::bold));
     aboutVersion.setText ("Diligence v" + AppInfo::version()
@@ -728,9 +756,25 @@ SettingsView::~SettingsView()
     core.midi.onLearned = nullptr;
 }
 
+bool SettingsView::isSectionAvailable (int section) const
+{
+    switch (section)
+    {
+        case midiSection: return Modules::isEnabled (Modules::midi);
+        case vbmatrix:    return Modules::isEnabled (Modules::vbMatrix);
+        case vban:        return Modules::isEnabled (Modules::vban);
+        case tascam:      return Modules::isEnabled (Modules::hardwareDiag);
+        default:          return true;
+    }
+}
+
 void SettingsView::showSection (int index)
 {
     current = juce::jlimit (0, numSections - 1, index);
+    if (! isSectionAvailable (current))
+        current = audio;
+    for (int i = 0; i < moduleToggles.size(); ++i)
+        moduleToggles[i]->setToggleState (Modules::isEnabled ((Modules::Id) i), juce::dontSendNotification);
     for (int i = 0; i < navButtons.size(); ++i)
         navButtons[i]->setToggleState (i == current, juce::dontSendNotification);
     navIndicator.update();
@@ -920,8 +964,12 @@ void SettingsView::resized()
     auto r = getLocalBounds();
     auto nav = r.removeFromLeft (230);
     nav.removeFromTop (40);
-    for (auto* b : navButtons)
-        b->setBounds (nav.removeFromTop (38));
+    for (int i = 0; i < navButtons.size(); ++i)
+    {
+        navButtons[i]->setVisible (isSectionAvailable (i));   // modules masqués : leur page disparaît du menu
+        if (navButtons[i]->isVisible())
+            navButtons[i]->setBounds (nav.removeFromTop (38));
+    }
     navIndicator.update (false);
 
     content = r.reduced (28, 18).withWidth (juce::jmin (960, r.getWidth() - 56));
@@ -1145,6 +1193,19 @@ void SettingsView::resized()
         logPathLabel.setBounds (lg.removeFromTop (20));
         lg.removeFromTop (6);
         logViewer.setBounds (lg);
+    }
+
+    // Modules
+    {
+        auto mo = body;
+        for (int i = 0; i < moduleToggles.size(); ++i)
+        {
+            moduleToggles[i]->setBounds (mo.removeFromTop (26).withWidth (juce::jmin (mo.getWidth(), 700)));
+            moduleNotes[i]->setBounds (mo.removeFromTop (20).withTrimmedLeft (28).withWidth (juce::jmin (mo.getWidth(), 860)));
+            mo.removeFromTop (10);
+        }
+        mo.removeFromTop (8);
+        welcomeButton.setBounds (mo.removeFromTop (32).withWidth (360).reduced (0, 2));
     }
 
     // 11. À propos

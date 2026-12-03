@@ -1,5 +1,6 @@
 #include "MainComponent.h"
 #include "../Core/AppInfo.h"
+#include "Modules.h"
 #include "Tray.h"
 #include "Configs.h"
 #include "BugReport.h"
@@ -156,7 +157,7 @@ void HeaderBar::paint (juce::Graphics& g)
 
     bool midiOk = false;
     const auto midiText = core.getMidiSummary (midiOk);
-    if (right.getWidth() >= 74)
+    if (right.getWidth() >= 74 && Modules::isEnabled (Modules::midi))
         pill ("MIDI", midiFlash > 0 ? fr ("reçu") : midiText, 74, midiFlash > 0 ? Colours::learn : midiOk ? Colours::on : Colours::raised);
 
     // CPU avec barre
@@ -371,6 +372,15 @@ MainComponent::MainComponent (AppCore& c) : core (c), header (c)
     if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
         area = d->userArea;
     setSize (juce::jmin (1720, area.getWidth() * 92 / 100), juce::jmin (960, area.getHeight() * 90 / 100));
+}
+
+void MainComponent::showSettingsSection (int section)
+{
+    header.setPage (2);
+    tabs.setCurrentTabIndex (2);
+    if (auto* sv = dynamic_cast<SettingsView*> (tabs.getTabContentComponent (2)))
+        sv->showSection (section);
+    pageFade.start();
 }
 
 void MainComponent::addPages()
