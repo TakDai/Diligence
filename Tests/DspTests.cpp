@@ -1244,3 +1244,49 @@ struct ProfileTests : public juce::UnitTest
     }
 };
 static ProfileTests profileTests;
+
+
+//==============================================================================
+#include "../Source/Core/SessionMigration.h"
+
+/** Sessions enregistrées avec un autre nombre de voies (interfaces à plus de 16 entrées, #9). */
+struct StripCountMigrationTests : public juce::UnitTest
+{
+    StripCountMigrationTests() : juce::UnitTest ("Sessions et nombre de voies", "Moteur") {}
+
+    static juce::var route (int src, int dst)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("src", src);
+        o->setProperty ("dst", dst);
+        o->setProperty ("gain", 1.0f);
+        o->setProperty ("mono", true);
+        return juce::var (o);
+    }
+
+    void runTest() override
+    {
+        using namespace diligence;
+        const int firstInput = 2 + AudioEngine::numBuses * 2 + AudioEngine::numExtIns * 2;
+
+        beginTest (fr ("16 voies vers 24 : les tranches glissent, le reste ne bouge pas"));
+        juce::Array<juce::var> list { route (3, 0), route (firstInput + 5, 1), route (firstInput + 16 + 2, 2) };
+        auto out = SessionMigration::remapMatrixForStripCount (juce::var (list), 16, 24);
+        expectEquals (out.size(), 3);
+        expectEquals ((int) out[0]["src"], 3);                       // bus : inchangé
+        expectEquals ((int) out[1]["src"], firstInput + 5);          // entrée directe 6 : inchangée
+        expectEquals ((int) out[2]["src"], firstInput + 24 + 2);     // tranche 3 : après les 24 entrées
+        expect ((bool) out[2]["mono"]);                              // options de l'envoi gardées
+
+        beginTest (fr ("24 voies vers 16 : les voies absentes sont abandonnées"));
+        juce::Array<juce::var> wide { route (firstInput + 20, 0), route (firstInput + 24 + 1, 1), route (firstInput + 24 + 20, 2) };
+        out = SessionMigration::remapMatrixForStripCount (juce::var (wide), 24, 16);
+        expectEquals (out.size(), 1);
+        expectEquals ((int) out[0]["src"], firstInput + 16 + 1);
+
+        beginTest (fr ("Même nombre de voies : rien ne change"));
+        out = SessionMigration::remapMatrixForStripCount (juce::var (list), 16, 16);
+        expectEquals ((int) out[2]["src"], firstInput + 16 + 2);
+    }
+};
+static StripCountMigrationTests stripCountMigrationTests;

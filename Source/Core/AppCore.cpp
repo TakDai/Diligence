@@ -1,5 +1,6 @@
 #include "AppCore.h"
 #include "AppInfo.h"
+#include "SessionMigration.h"
 #include <algorithm>
 #include <cstdlib>
 #include "Activity.h"
@@ -12,7 +13,7 @@ namespace diligence
 {
 
 AppCore::AppCore()
-    : activeProfile (getTascamUS16x08Profile()),
+    : activeProfile (makeStartupProfile (getDefaultSessionFile())),
       profile (activeProfile),
       engine (params, matrix, profile),
       midi (params)
@@ -271,6 +272,18 @@ void AppCore::fxFromVar (const juce::var& v)
             publishFx (t);
     }
     ++fxSerial;
+}
+
+DeviceProfile AppCore::makeStartupProfile (const juce::File& sessionFile)
+{
+    auto p = getTascamUS16x08Profile();   // 16 voies : la disposition historique des sessions
+    int wanted = p.numInputs();
+    if (sessionFile.existsAsFile())
+        wanted = juce::jmax (wanted, (int) juce::JSON::parse (sessionFile).getProperty ("consoleStrips", 0));
+    wanted = juce::jmin (wanted, AudioEngine::maxChannels);
+    for (int i = p.numInputs(); i < wanted; ++i)
+        p.inputs.add ({ "In " + juce::String (i + 1), {}, false });
+    return p;
 }
 
 juce::File AppCore::getDefaultSessionFile()
@@ -2170,6 +2183,34 @@ void AppCore::logExtState (const juce::String& what, const juce::String& target,
     }
 }
 
+void AppCore::noteDetectedInputs (const juce::String& deviceName, int numInputs)
+{
+    detectedInputs = numInputs;
+    const int missing = getInputsPendingRestart();
+    if (missing <= 0)
+        return;
+
+    // La console est dimensionnée au démarrage : on mémorise le nombre d'entrées et on propose de relancer.
+    saveSession (getDefaultSessionFile());
+    juce::Logger::writeToLog (fr ("Interface « ") + deviceName + " » : " + juce::String (numInputs)
+                              + fr (" entrées, la console en affichera ") + juce::String (juce::jmin (numInputs, AudioEngine::maxChannels))
+                              + fr (" au prochain lancement"));
+    if (deviceName == lastWideDeviceNotice)
+        return;
+    lastWideDeviceNotice = deviceName;
+    juce::MessageManager::callAsync ([deviceName, numInputs]
+    {
+        juce::AlertWindow::showMessageBoxAsync (
+            juce::MessageBoxIconType::InfoIcon,
+            fr ("Nouvelle interface audio"),
+            fr ("« ") + deviceName + fr (" » a ") + juce::String (numInputs) + fr (" entrées.\n\n")
+                + fr ("Redémarrez Diligence pour afficher ")
+                + (numInputs > AudioEngine::maxChannels ? fr ("les ") + juce::String (AudioEngine::maxChannels) + fr (" premières voies (maximum actuel)")
+                                                        : fr ("toutes les voies"))
+                + fr (" dans la console. Vos réglages et votre routage sont conservés."));
+    });
+}
+
 void AppCore::adaptProfileToDevice()
 {
     auto* dev = deviceManager.getCurrentAudioDevice();
@@ -2179,10 +2220,15 @@ void AppCore::adaptProfileToDevice()
     // Profil connu (intégré ou fichier de profiles/) : noms des prises, paire Master, notes.
     if (const auto* known = ProfileRegistry::get().findForDevice (dev->getName()))
     {
+        noteDetectedInputs (dev->getName(), known->numInputs());
         // Même identifiant (ex. TASCAM intégré remplacé par un JSON de profiles/) : on reprend le contenu du registre
         // (noms, notes…) sans toucher aux voies masquées par l'utilisateur.
         if (activeProfile.id == known->id)
+        {
             activeProfile = *known;
+            for (int i = known->numInputs(); i < engine.getNumChannels(); ++i)
+                setStripHidden (i, true);   // console plus large que l'interface (lancement précédent sur une autre)
+        }
         else
         {
             activeProfile = *known;
@@ -2200,7 +2246,8 @@ void AppCore::adaptProfileToDevice()
 
     const auto ins = dev->getInputChannelNames();
     const auto outs = dev->getOutputChannelNames();
-    auto p = makeGenericProfile (engine.getNumChannels(), 16);
+    noteDetectedInputs (dev->getName(), ins.size());
+    auto p = makeGenericProfile (engine.getNumChannels(), juce::jlimit (16, 64, outs.size()));
     for (int i = 0; i < p.inputs.size() && i < ins.size(); ++i)
         if (ins[i].isNotEmpty())
             p.inputs.getReference (i).name = ins[i];
@@ -2269,6 +2316,8 @@ void AppCore::saveSession (const juce::File& file) const
     root->setProperty ("format", "diligence-session");
     root->setProperty ("version", 6);   // v6 : 16 entrées / sorties externes
     root->setProperty ("profile", profile.id);
+    root->setProperty ("numStrips", engine.getNumChannels());
+    root->setProperty ("consoleStrips", juce::jlimit (16, AudioEngine::maxChannels, detectedInputs > 0 ? detectedInputs : engine.getNumChannels()));
     root->setProperty ("params", params.toVar());
     root->setProperty ("matrix", matrix.toVar());
     root->setProperty ("midi", midi.toVar());
@@ -2394,6 +2443,8 @@ bool AppCore::loadSession (const juce::File& file)
             }
             m = fixed;
         }
+        // Session enregistrée avec un autre nombre de voies (interface à plus de 16 entrées, #9)
+        m = SessionMigration::remapMatrixForStripCount (m, (int) v.getProperty ("numStrips", 16), engine.getNumChannels());
         matrix.fromVar (m);
     }
     midi.fromVar (v["midi"]);
