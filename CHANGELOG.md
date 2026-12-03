@@ -3,7 +3,9 @@
 Toutes les versions publiées de Diligence, la plus récente en premier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le détail de chaque version est sur la page [Releases](https://github.com/TakDai/Diligence/releases).
 
-## [Non publié]
+## [1.0.0-beta.1] - 2026-12-03
+
+Première bêta de la V1, à tester avant la version stable.
 
 - Licence AGPLv3 et mentions des composants tiers.
 - Fichiers pour les contributeurs : guide de contribution, code de conduite, politique de sécurité, modèles de tickets et de pull requests.
