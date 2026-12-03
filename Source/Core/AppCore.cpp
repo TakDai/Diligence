@@ -2179,7 +2179,11 @@ void AppCore::adaptProfileToDevice()
     // Profil connu (intégré ou fichier de profiles/) : noms des prises, paire Master, notes.
     if (const auto* known = ProfileRegistry::get().findForDevice (dev->getName()))
     {
-        if (activeProfile.id != known->id)
+        // Même identifiant (ex. TASCAM intégré remplacé par un JSON de profiles/) : on reprend le contenu du registre
+        // (noms, notes…) sans toucher aux voies masquées par l'utilisateur.
+        if (activeProfile.id == known->id)
+            activeProfile = *known;
+        else
         {
             activeProfile = *known;
             for (int i = 0; i < engine.getNumChannels(); ++i)
