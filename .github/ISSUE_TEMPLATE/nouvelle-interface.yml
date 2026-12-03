@@ -1,0 +1,57 @@
+name: Nouvelle interface audio
+description: Demander ou proposer la prise en charge d'une carte son
+labels: ["profil"]
+title: "[Interface] Marque Modèle"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Diligence fonctionne déjà avec toute interface ASIO grâce au profil générique.
+        Un profil dédié ajoute les bons noms de prises, les paires stéréo, la sortie casque et des conseils de réglage.
+  - type: input
+    id: model
+    attributes:
+      label: Marque et modèle
+      placeholder: "Focusrite Scarlett 2i2 (4e génération)"
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: Nom exact du pilote ASIO
+      description: Tel qu'affiché dans Paramètres → Interface audio.
+      placeholder: "Focusrite USB ASIO"
+    validations:
+      required: true
+  - type: textarea
+    id: io
+    attributes:
+      label: Entrées et sorties
+      description: Une ligne par prise, avec son type (XLR, TRS, combo, Hi-Z, casque, ADAT, S/PDIF…).
+      placeholder: |
+        Entrée 1 : Micro/Inst combo XLR-TRS, fantôme 48 V
+        Entrée 2 : Micro/Inst combo XLR-TRS, fantôme 48 V
+        Sorties 1-2 : moniteurs TRS
+        Casque : reprend les sorties 1-2
+    validations:
+      required: true
+  - type: input
+    id: rates
+    attributes:
+      label: Fréquences et tailles de buffer acceptées
+      placeholder: "44,1 à 192 kHz ; buffer 16 à 1024"
+  - type: dropdown
+    id: tested
+    attributes:
+      label: Avez-vous testé Diligence avec cette interface ?
+      options:
+        - Oui, tout fonctionne avec le profil générique
+        - Oui, avec des problèmes (détaillez ci-dessous)
+        - Non, je n'ai pas encore essayé
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Remarques
+      description: Logiciel du fabricant à régler, mixeur interne, problèmes rencontrés, captures…
