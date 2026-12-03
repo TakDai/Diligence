@@ -41,6 +41,7 @@ public:
         correction = 0.0;
         primed = false;
         for (auto& i : interp) i.reset();
+        flushPending.store (false);
         underruns = 0;
         overflows = 0;
         prepared = true;
@@ -51,12 +52,16 @@ public:
     /**
         Change la fréquence de l'écrivain pendant que le son tourne (flux VBAN qui passe de 48 à 96 kHz…).
         Sans réallocation : utilisable depuis le thread écrivain alors que le lecteur tourne.
-        La correction lente du ratio absorbe l'écart de remplissage qui en découle.
+        Les échantillons déjà en attente ont été écrits à l'ancienne fréquence : le lecteur les jette au prochain
+        pull puis se ré-amorce (court silence plutôt qu'un passage joué trop aigu ou trop grave).
     */
     void setWriterRate (double writerRate) noexcept
     {
         if (writerRate > 0.0 && readerRateHz > 0.0)
+        {
             nominalRatio.store (writerRate / readerRateHz);
+            flushPending.store (true, std::memory_order_release);
+        }
     }
 
     /** Côté écriture. Les échantillons qui ne rentrent pas sont perdus (compteur overflows). */
@@ -85,6 +90,15 @@ public:
             juce::FloatVectorOperations::clear (left, n);
             juce::FloatVectorOperations::clear (right, n);
             return;
+        }
+
+        if (flushPending.exchange (false, std::memory_order_acquire))
+        {
+            // Tout ce qui est prêt maintenant a été écrit avant (ou juste après) le changement de fréquence.
+            fifo.finishedRead (fifo.getNumReady());
+            for (auto& i : interp) i.reset();
+            correction = 0.0;
+            primed = false;
         }
 
         const int available = fifo.getNumReady();
@@ -143,6 +157,7 @@ private:
     juce::AudioBuffer<float> storage, scratch;
     juce::LagrangeInterpolator interp[2];
     std::atomic<double> nominalRatio { 1.0 };
+    std::atomic<bool> flushPending { false };
     double readerRateHz = 48000.0, correction = 0.0;
     int target = 512, maxPull = 0;
     bool primed = false;
