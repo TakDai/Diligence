@@ -42,3 +42,12 @@ jobs:
           ASAN_OPTIONS: detect_leaks=0:abort_on_error=1
           UBSAN_OPTIONS: print_stacktrace=1
         run: ./build/DiligenceTests_artefacts/RelWithDebInfo/DiligenceTests
+
+      - name: Traductions à jour
+        # Avertissement seulement : un texte non traduit s'affiche en français, rien ne casse.
+        run: |
+          python3 tools/i18n/extract_strings.py
+          if ! git diff --quiet -- Resources/lang; then
+            echo "::warning::Resources/lang n'est pas à jour : lancez python3 tools/i18n/extract_strings.py"
+          fi
+          python3 tools/i18n/extract_strings.py --check || echo "::warning::Des textes ne sont pas encore traduits (voir ci-dessus)"

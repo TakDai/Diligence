@@ -114,6 +114,9 @@ namespace UiPrefs
     const juce::Array<double>& scaleSteps();
     bool animationsEnabled();
     void setAnimationsEnabled (bool);
+    /** Langue de l'interface : "auto" (celle de Windows), "fr" ou "en". Appliquée au prochain démarrage. */
+    juce::String languageChoice();
+    void setLanguageChoice (const juce::String& code);
     /** Prévenu quand l'échelle ou les animations changent. */
     juce::ChangeBroadcaster& changes();
 }

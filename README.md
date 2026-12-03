@@ -68,6 +68,7 @@ Votre carte son n'est pas listée ? Exportez son profil depuis **Paramètres** e
 - [TASCAM US-16x08](docs/TASCAM-US16x08.md) : notes techniques sur l'interface d'origine du projet.
 - [Développement](docs/DEVELOPPEMENT.md) : architecture du code, compilation, tests.
 - [Publier une version](docs/PUBLIER.md) : versions stables et bêta, version portable, winget.
+- [Traduire](docs/TRADUIRE.md) : ajouter ou corriger une langue de l'interface.
 
 Un problème ? Le bouton **Bug** de Diligence ouvre un ticket pré-rempli, ou [ouvrez-en un ici](https://github.com/TakDai/Diligence/issues/new/choose).
 

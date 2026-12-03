@@ -1,5 +1,6 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Core/AppInfo.h"
+#include "Core/Language.h"
 #include "Core/AppCore.h"
 #include "Bridge/AppCapture.h"
 #include "UI/MainComponent.h"
@@ -100,6 +101,8 @@ public:
         logger = std::make_unique<juce::FileLogger> (logFile, "Diligence " + getApplicationVersion() + " : "
                                                      + juce::Time::getCurrentTime().toString (true, true), 1024 * 1024);
         juce::Logger::setCurrentLogger (logger.get());
+        Language::apply (UiPrefs::languageChoice());   // avant toute fenêtre : les textes sont traduits à leur création
+        juce::Logger::writeToLog ("Langue de l'interface : " + Language::resolve (UiPrefs::languageChoice()));
         stallWatch = std::make_unique<StallWatch>();
 
         // Démarrage en étapes : entre deux étapes la boucle des messages reprend la main, l'écran de démarrage se

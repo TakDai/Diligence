@@ -964,7 +964,7 @@ int main()
     juce::ScopedJuceInitialiser_GUI init;   // nécessaire pour MessageManager (MidiMapper)
     juce::UnitTestRunner runner;
     runner.setAssertOnFailure (false);
-    for (auto* category : { "DSP", "Routage", "MIDI", "Moteur" })
+    for (auto* category : { "DSP", "Routage", "MIDI", "Moteur", "Interface" })
         runner.runTestsInCategory (category);
 
     int failures = 0;
@@ -1290,3 +1290,47 @@ struct StripCountMigrationTests : public juce::UnitTest
     }
 };
 static StripCountMigrationTests stripCountMigrationTests;
+
+
+//==============================================================================
+/** Fichiers de traduction (Resources/lang) : chaque ligne se lit, et la traduction garde la forme du texte d'origine. */
+struct TranslationFileTests : public juce::UnitTest
+{
+    TranslationFileTests() : juce::UnitTest ("Traductions", "Interface") {}
+
+    static int count (const juce::String& s, const juce::String& what)
+    {
+        int n = 0;
+        for (int i = s.indexOf (what); i >= 0; i = s.indexOf (i + what.length(), what))
+            ++n;
+        return n;
+    }
+
+    void runTest() override
+    {
+        for (auto& file : juce::File (DILIGENCE_LANG_DIR).findChildFiles (juce::File::findFiles, false, "*.txt"))
+        {
+            beginTest (file.getFileName());
+            const juce::LocalisedStrings strings (file, false);
+            expect (strings.getLanguageName().isNotEmpty(), "ligne « language: » absente");
+            const auto& map = strings.getMappings();
+            expect (map.size() > 100, "fichier presque vide");
+            for (int i = 0; i < map.size(); ++i)
+            {
+                const auto src = map.getAllKeys()[i], dst = map.getAllValues()[i];
+                const auto what = file.getFileName() + " : " + src;
+                // Typographie française : « : », « ; », « ? » et les guillemets « » prennent une espace qui disparaît
+                // dans d'autres langues (« : non branché » → ": not connected", « Enregistrer « » → "Save “").
+                bool leadOk = src.startsWithChar (' ') == dst.startsWithChar (' ');
+                for (auto* p : { " :", " ;", " ?", " !", " \xc2\xbb" })
+                    leadOk = leadOk || src.startsWith (juce::String::fromUTF8 (p));
+                const bool trailOk = src.endsWithChar (' ') == dst.endsWithChar (' ')
+                                     || src.endsWith (juce::String::fromUTF8 ("\xc2\xab "));
+                expect (leadOk, "espace de début différent : " + what);
+                expect (trailOk, "espace de fin différent : " + what);
+                expectEquals (count (dst, "\n"), count (src, "\n"), "retours à la ligne différents : " + what);
+            }
+        }
+    }
+};
+static TranslationFileTests translationFileTests;

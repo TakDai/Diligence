@@ -96,7 +96,7 @@ private:
     std::vector<Row> rows;
     juce::StringArray outputs;
     juce::String signature;
-    juce::TextButton refreshButton { "Actualiser" };
+    juce::TextButton refreshButton { fr ("Actualiser") };
     juce::Rectangle<int> header, matrixArea;
     juce::ToggleButton matrixToggle { fr ("Diligence lance VB-Matrix (caché) et le ferme en quittant") };
     juce::TextButton matrixButton { fr ("Relancer / repatcher") };

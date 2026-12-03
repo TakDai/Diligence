@@ -85,6 +85,7 @@ target_sources(Diligence PRIVATE
     ${DILIGENCE_CORE_SOURCES}
     Source/Main.cpp
     Source/Core/AppCore.cpp
+    Source/Core/Language.cpp
     Source/Dsp/PluginUnit.cpp
     Source/Bridge/ExternalDevice.cpp
     ${DILIGENCE_APPCAPTURE_SOURCE}
@@ -114,7 +115,12 @@ if(MSVC)
     target_compile_options(Diligence PRIVATE /utf-8)
 endif()
 
+# Traductions de l'interface (Resources/lang/*.txt, tenues à jour par tools/i18n/extract_strings.py)
+file(GLOB DILIGENCE_LANG_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/lang/*.txt")
+juce_add_binary_data(DiligenceLang SOURCES ${DILIGENCE_LANG_FILES})
+
 target_link_libraries(Diligence PRIVATE
+    DiligenceLang
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_audio_devices
@@ -136,6 +142,7 @@ if(DILIGENCE_BUILD_TESTS)
     target_sources(DiligenceTests PRIVATE ${DILIGENCE_CORE_SOURCES} Tests/DspTests.cpp)
     target_compile_definitions(DiligenceTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         DILIGENCE_PROFILES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/profiles"
+        DILIGENCE_LANG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/lang"
         DILIGENCE_VERSION="${DILIGENCE_VERSION_LABEL}")
     target_link_libraries(DiligenceTests PRIVATE
         juce::juce_audio_devices

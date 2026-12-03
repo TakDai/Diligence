@@ -1668,7 +1668,7 @@ RoutingView::RoutingView (AppCore& c)
     flowViewport.setScrollBarsShown (true, true);
     addAndMakeVisible (flowViewport);
 
-    title.setText ("MATRICE DE ROUTAGE", juce::dontSendNotification);
+    title.setText (fr ("MATRICE DE ROUTAGE"), juce::dontSendNotification);
     title.setFont (juce::FontOptions (16.0f, juce::Font::bold));
     title.setColour (juce::Label::textColourId, Colours::text);
 
@@ -1706,7 +1706,7 @@ RoutingView::RoutingView (AppCore& c)
     monoButton.setTooltip (fr ("Chaque canal séparément (L et R), pour les routages particuliers"));
     stereoButton.onClick = [this] { grid.setStereoView (true); };
     monoButton.onClick = [this] { grid.setStereoView (false); };
-    title.setText ("VUE", juce::dontSendNotification);
+    title.setText (fr ("VUE"), juce::dontSendNotification);
     title.setFont (juce::FontOptions (11.0f, juce::Font::bold));
     title.setColour (juce::Label::textColourId, Colours::textDim);
 

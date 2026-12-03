@@ -33,8 +33,8 @@ HeaderBar::HeaderBar (AppCore& c) : core (c)
         addAndMakeVisible (b);
     }
     windowButtons[0]->setTooltip (fr ("Réduire (dans la zone de notification si l'option est active, voir Paramètres → Session)"));
-    windowButtons[1]->setTooltip ("Agrandir / restaurer");
-    windowButtons[2]->setTooltip ("Fermer");
+    windowButtons[1]->setTooltip (fr ("Agrandir / restaurer"));
+    windowButtons[2]->setTooltip (fr ("Fermer"));
     windowButtons[0]->onClick = [this] { Tray::minimiseRequested (*this); };
     windowButtons[1]->onClick = [this] { toggleMaximised(); };
     windowButtons[2]->onClick = [] { Tray::closeRequested(); };
@@ -183,7 +183,7 @@ void HeaderBar::paint (juce::Graphics& g)
     }
 
     if (showLatency)
-        pill ("LATENCE", latencyText, 82, {});
+        pill (fr ("LATENCE"), latencyText, 82, {});
     if (right.getWidth() >= 82)
         bufferPill = pill (juce::String ("BUFFER ") + juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xbe")), bufferText, 82, {});
     if (right.getWidth() >= 86)
@@ -279,7 +279,7 @@ void HeaderBar::mouseDown (const juce::MouseEvent& e)
     if (bufferPill.contains (e.getPosition()))
     {
         const double sr = dev->getCurrentSampleRate() > 0 ? dev->getCurrentSampleRate() : 48000.0;
-        m.addSectionHeader ("Taille de buffer");
+        m.addSectionHeader (fr ("Taille de buffer"));
         for (auto b : core.getAvailableBufferSizes())
             m.addItem (b, juce::String (b) + fr (" éch.  (") + juce::String (1000.0 * b / sr, 1) + " ms)", true,
                        b == dev->getCurrentBufferSizeSamples());

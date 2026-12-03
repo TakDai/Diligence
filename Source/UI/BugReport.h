@@ -155,7 +155,7 @@ private:
     juce::ToggleButton includeLogs { fr ("Inclure les infos système et les dernières lignes du journal (diligence.log)") };
     juce::TextButton sendButton { fr ("Envoyer sur GitHub") };
     juce::TextButton copyButton { fr ("Copier le rapport") };
-    juce::TextButton cancelButton { "Annuler" };
+    juce::TextButton cancelButton { fr ("Annuler") };
 };
 
 inline void openDialog (AppCore& core)

@@ -707,6 +707,8 @@ namespace UiPrefs
 
     bool animationsEnabled()          { return props().getBoolValue ("animations", true); }
     void setAnimationsEnabled (bool b) { props().setValue ("animations", b); changes().sendChangeMessage(); }
+    juce::String languageChoice()      { return props().getValue ("langue", "auto"); }
+    void setLanguageChoice (const juce::String& code) { props().setValue ("langue", code); props().saveIfNeeded(); }
 }
 
 //==============================================================================

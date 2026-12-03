@@ -5,6 +5,7 @@
 #include "Configs.h"
 #include "../Bridge/MatrixEngine.h"
 #include "../Core/AutoUpdater.h"
+#include "../Core/Language.h"
 
 namespace diligence
 {
@@ -37,7 +38,7 @@ namespace
         "(bouton FX des tranches de la console). Lancez une recherche après avoir installé un nouveau plugin.",
         "Une configuration garde tout le réglage du moment : console, effets, grille, VB-Matrix, sortie des applis, liens MIDI. "
         "Rappel rapide : pastille CONFIG en haut. L'interface audio et les réglages de ce PC ne changent pas au chargement.",
-        "La taille de l'interface, les animations et l'aide au survol. Ces réglages sont propres à ce PC "
+        "La taille de l'interface, la langue, les animations et l'aide au survol. Ces réglages sont propres à ce PC "
         "(ils ne changent pas avec la session).",
         "Active ou coupe chaque entrée/sortie de VB-Matrix (VAIO, VASIO pour Ableton, VBAN…). Un slot hors ligne ne passe aucun son. "
         "Pour Ableton : choisissez « VB-Audio Matrix VASIO8 » comme pilote ASIO, activez VASIO8, puis patchez-le dans la grille ou les groupes.",
@@ -199,10 +200,10 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     mappingList.setOutlineThickness (1);
     add (mappingList, midiSection);
 
-    modeBox.addItem ("Absolu (potard / fader)", 1);
+    modeBox.addItem (fr ("Absolu (potard / fader)"), 1);
     modeBox.addItem (fr ("Relatif - complément à 2 (encodeur)"), 2);
-    modeBox.addItem ("Relatif - centre 64 (encodeur)", 3);
-    modeBox.addItem ("Bascule (bouton)", 4);
+    modeBox.addItem (fr ("Relatif - centre 64 (encodeur)"), 3);
+    modeBox.addItem (fr ("Bascule (bouton)"), 4);
     modeBox.addItem (fr ("Momentané (bouton)"), 5);
     modeBox.setTextWhenNothingSelected (fr ("Mode du lien sélectionné"));
     modeBox.setEnabled (false);
@@ -300,7 +301,7 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
                          juce::dontSendNotification);
     sessionInfo.setColour (juce::Label::textColourId, Colours::textDim);
     add (sessionInfo, session);
-    configCaption.setText ("CONFIGURATIONS", juce::dontSendNotification);
+    configCaption.setText (fr ("CONFIGURATIONS"), juce::dontSendNotification);
     configCaption.setFont (juce::FontOptions (12.0f, juce::Font::bold));
     configCaption.setColour (juce::Label::textColourId, Colours::textDim);
     add (configCaption, session);
@@ -596,7 +597,7 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     };
 
     // ---- 6. Affichage ----
-    scaleCaption.setText ("Taille d'affichage", juce::dontSendNotification);
+    scaleCaption.setText (fr ("Taille d'affichage"), juce::dontSendNotification);
     scaleCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
     add (scaleCaption, display);
     add (scaleBox, display);
@@ -617,6 +618,26 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     scaleNote.setJustificationType (juce::Justification::topLeft);
     add (scaleNote, display);
     add (animToggle, display);
+    languageCaption.setText (fr ("Langue"), juce::dontSendNotification);
+    languageCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    add (languageCaption, display);
+    add (languageBox, display);
+    add (languageNote, display);
+    languageBox.addItem (fr ("Automatique (langue de Windows)"), 1);
+    languageBox.addItem ("Français", 2);
+    languageBox.addItem ("English", 3);
+    languageBox.setSelectedId (juce::jmax (1, Language::availableCodes().indexOf (UiPrefs::languageChoice()) + 1), juce::dontSendNotification);
+    languageNote.setFont (juce::FontOptions (12.5f));
+    languageNote.setColour (juce::Label::textColourId, Colours::textDim);
+    languageNote.setText (fr ("La nouvelle langue s'applique au prochain démarrage de Diligence. "
+                              "Traductions : Resources/lang sur GitHub, toute aide est la bienvenue."),
+                          juce::dontSendNotification);
+    languageBox.onChange = [this]
+    {
+        const auto code = Language::availableCodes()[languageBox.getSelectedId() - 1];
+        if (code.isNotEmpty())
+            UiPrefs::setLanguageChoice (code);
+    };
     animToggle.setToggleState (UiPrefs::animationsEnabled(), juce::dontSendNotification);
     animToggle.onClick = [this] { UiPrefs::setAnimationsEnabled (animToggle.getToggleState()); };
     refreshScaleBox();
@@ -1050,6 +1071,11 @@ void SettingsView::resized()
         scaleBox.setBounds (line.removeFromLeft (300).reduced (0, 2));
         d.removeFromTop (8);
         scaleNote.setBounds (d.removeFromTop (54).withWidth (juce::jmin (d.getWidth(), 900)));
+        d.removeFromTop (10);
+        auto langLine = d.removeFromTop (30);
+        languageCaption.setBounds (langLine.removeFromLeft (170));
+        languageBox.setBounds (langLine.removeFromLeft (300).reduced (0, 2));
+        languageNote.setBounds (d.removeFromTop (22).withWidth (juce::jmin (d.getWidth(), 900)));
         d.removeFromTop (16);
         animToggle.setBounds (d.removeFromTop (28).withWidth (juce::jmin (d.getWidth(), 900)));
         infoViewToggle.setBounds (d.removeFromTop (28).withWidth (juce::jmin (d.getWidth(), 900)));
