@@ -24,9 +24,17 @@ Diligence/
 │   │   └── MatrixModel.*           # Modèle complet de la grille VB-Matrix (VAIO 1..8, VASIO-8..512)
 │   ├── Core/
 │   │   ├── Activity.h              # Détecteur de blocage d'interface (watchdog) et journalisation horodatée
-│   │   ├── AppCore.*               # Cœur applicatif : moteur, matrice, FX, sessions, configurations, alignement Windows
+│   │   ├── AppCore.h / .cpp        # Cœur applicatif : assemblage, démarrage, effets (FX), réglages du pilote
+│   │   ├── AppCoreSession.cpp      # Sessions et configurations : enregistrement, lecture, migrations
+│   │   ├── AppCoreWindowsApps.cpp  # Capture des applis, sortie de chaque appli, alignement de Windows, entrées externes
+│   │   ├── AppCoreVbMatrix.cpp     # Slots et patch VB-Matrix
+│   │   ├── AppCoreDevices.cpp      # Envois vers les sorties, interfaces secondaires, service audio, MIDI, profil actif
+│   │   ├── AppInfo.h               # Version, liens du projet (Patreon), mode portable et dossier des données
+│   │   ├── AutoUpdater.*           # Mises à jour (canaux Stable / Bêta, origine et SHA-256 vérifiés)
+│   │   ├── Language.*              # Langue de l'interface (Resources/lang)
+│   │   ├── SessionMigration.h      # Recalage des sessions quand le nombre de voies change
 │   │   ├── Parameter.h             # Paramètres atomiques partagés sans verrou entre UI, MIDI et thread ASIO
-│   │   └── Text.h                  # Utilitaires d'encodage UTF-8 et formatage
+│   │   └── Text.h                  # fr() : texte de l'interface, traduit si une autre langue est active
 │   ├── Devices/
 │   │   ├── DeviceProfile.h         # Abstraction matérielle d'une interface audio multipiste
 │   │   ├── TascamUS16x08.cpp       # Profil dédié TASCAM US-16x08 (16 entrées, 8 sorties, groupes et couleurs)

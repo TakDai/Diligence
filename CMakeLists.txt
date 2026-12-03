@@ -85,6 +85,10 @@ target_sources(Diligence PRIVATE
     ${DILIGENCE_CORE_SOURCES}
     Source/Main.cpp
     Source/Core/AppCore.cpp
+    Source/Core/AppCoreSession.cpp
+    Source/Core/AppCoreWindowsApps.cpp
+    Source/Core/AppCoreVbMatrix.cpp
+    Source/Core/AppCoreDevices.cpp
     Source/Core/Language.cpp
     Source/Dsp/PluginUnit.cpp
     Source/Bridge/ExternalDevice.cpp
