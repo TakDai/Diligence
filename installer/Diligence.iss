@@ -74,6 +74,8 @@ Source: "{#AsioDriverDir}\diligence-asio.dll"; DestDir: "{app}"; Flags: ignoreve
 #endif
 Source: "..\README.md"; DestDir: "{app}"; DestName: "LISEZMOI.md"; Flags: ignoreversion
 Source: "..\docs\TASCAM-US16x08.md"; DestDir: "{app}\docs"; Flags: ignoreversion
+; Profils d'interfaces audio (JSON) lus au démarrage ; les profils personnels vont dans %APPDATA%\Diligence\profiles
+Source: "..\profiles\*"; DestDir: "{app}\profiles"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifdef ObsPluginDir
 ; plugin OBS : dans le dossier d'OBS s'il est trouvé, sinon dans le dossier commun des plugins (OBS 28+) [HYPOTHÈSE]
 Source: "{#ObsPluginDir}\diligence-obs.dll"; DestDir: "{code:ObsPluginDest}"; Flags: ignoreversion; Check: IsObsInstalled

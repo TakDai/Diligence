@@ -1124,3 +1124,76 @@ struct AutoUpdaterTests : public juce::UnitTest
     }
 };
 static AutoUpdaterTests autoUpdaterTests;
+
+
+//==============================================================================
+#include "../Source/Devices/ProfileRegistry.h"
+
+/** Profils d'interfaces : lecture du JSON, validation, fichiers du dépôt (chaque profil proposé passe ici dans la CI). */
+struct ProfileTests : public juce::UnitTest
+{
+    ProfileTests() : juce::UnitTest ("Profils d'interfaces", "Moteur") {}
+
+    void runTest() override
+    {
+        using namespace diligence;
+
+        beginTest (fr ("Tous les profils du dossier profiles/ sont valides"));
+        ProfileRegistry registry;
+        juce::StringArray errors;
+        const juce::File folder (DILIGENCE_PROFILES_DIR);
+        const int loaded = registry.loadFolder (folder, errors);
+        for (auto& e : errors)
+            logMessage ("Profil invalide : " + e);
+        expect (errors.isEmpty());
+        expectGreaterThan (loaded, 0);
+
+        beginTest (fr ("Le profil JSON de la TASCAM reprend le profil intégré"));
+        const auto& builtIn = getTascamUS16x08Profile();
+        const auto* fromFile = registry.findById (builtIn.id);
+        expect (fromFile != nullptr);
+        if (fromFile != nullptr)
+        {
+            expectEquals (fromFile->numInputs(), builtIn.numInputs());
+            expectEquals (fromFile->numOutputs(), builtIn.numOutputs());
+            for (int i = 0; i < builtIn.numInputs(); ++i)
+                expectEquals (fromFile->inputs[i].name, builtIn.inputs[i].name);
+            expectEquals (fromFile->status, juce::String ("verified"));
+            expect (fromFile->matchesDeviceName ("US-16x08 ASIO"));
+        }
+
+        beginTest (fr ("Recherche par nom de pilote : le dernier profil chargé gagne"));
+        expect (registry.findForDevice ("Focusrite USB ASIO") == nullptr);
+        DeviceProfile custom = builtIn;
+        custom.displayName = "TASCAM perso";
+        registry.add (custom);
+        expectEquals (registry.findForDevice ("US-16x08 ASIO")->displayName, juce::String ("TASCAM perso"));
+        expectEquals (registry.getAll().size(), loaded);   // même id : remplacé, pas ajouté
+
+        beginTest (fr ("Export puis relecture d'un profil"));
+        DeviceProfile back;
+        juce::String error;
+        expect (ProfileRegistry::parse (juce::JSON::parse (juce::JSON::toString (ProfileRegistry::toJson (builtIn))), back, error), error);
+        expectEquals (back.numInputs(), builtIn.numInputs());
+        expectEquals (back.inputs[8].connector, builtIn.inputs[8].connector);
+        expectEquals (back.defaultMasterOutputLeft, builtIn.defaultMasterOutputLeft);
+
+        beginTest (fr ("Profils invalides refusés avec une explication"));
+        auto rejects = [&] (const char* json)
+        {
+            DeviceProfile p;
+            juce::String why;
+            const bool ok = ProfileRegistry::parse (juce::JSON::parse (juce::String (json)), p, why);
+            expect (! ok, juce::String ("accepté à tort : ") + json);
+            expect (why.isNotEmpty());
+        };
+        rejects (R"({"schema":2,"id":"a","name":"A","match":{"asio":["Abc"]},"inputs":[{"name":"In"}],"outputs":[{"name":"Out"}]})");
+        rejects (R"({"schema":1,"id":"Pas Valide","name":"A","match":{"asio":["Abc"]},"inputs":[{"name":"In"}],"outputs":[{"name":"Out"}]})");
+        rejects (R"({"schema":1,"id":"a","name":"A","match":{"asio":["ab"]},"inputs":[{"name":"In"}],"outputs":[{"name":"Out"}]})");
+        rejects (R"({"schema":1,"id":"a","name":"A","match":{"asio":["Abc"]},"inputs":[],"outputs":[{"name":"Out"}]})");
+        rejects (R"({"schema":1,"id":"a","name":"A","match":{"asio":["Abc"]},"inputs":[{"name":"In"}],"outputs":[{"name":"L"},{"name":"R"}],"masterOutput":1})");
+        rejects (R"({"schema":1,"id":"a","name":"A","match":{"asio":["Abc"]},"inputs":[{"name":"In"}],"outputs":[{"name":"Out"}],"status":"parfait"})");
+        rejects ("pas du json");
+    }
+};
+static ProfileTests profileTests;
