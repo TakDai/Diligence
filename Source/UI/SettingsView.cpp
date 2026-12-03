@@ -1,4 +1,5 @@
 #include "SettingsView.h"
+#include "../Devices/ProfileRegistry.h"
 #include "Tray.h"
 #include "Configs.h"
 #include "../Bridge/MatrixEngine.h"
@@ -499,6 +500,10 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     }
     dspNote.setColour (juce::Label::textColourId, Colours::solo);
     add (diagButton, tascam);
+    add (exportProfileButton, tascam);
+    exportProfileButton.setTooltip (fr ("Enregistre le profil de l'interface active en JSON dans %APPDATA%\\Diligence\\profiles, "
+                                        "pour le corriger ou le proposer sur GitHub"));
+    exportProfileButton.onClick = [this] { exportActiveProfile(); };
     add (asioPanelButton2, tascam);
     asioPanelButton2.onClick = [this] { core.showDriverPanel(); };
     diagButton.onClick = [this]
@@ -1038,6 +1043,8 @@ void SettingsView::resized()
         diagButton.setBounds (line.removeFromLeft (200));
         line.removeFromLeft (8);
         asioPanelButton2.setBounds (line.removeFromLeft (170));
+        line.removeFromLeft (8);
+        exportProfileButton.setBounds (line.removeFromLeft (170));
     }
 
     // 10. Journal (logs)
@@ -1269,6 +1276,40 @@ void SettingsView::timerCallback()
             profileInfo.setText (info, juce::dontSendNotification);
     }
     mappingList.repaint();
+}
+
+//==============================================================================
+void SettingsView::exportActiveProfile()
+{
+    auto profile = core.profile;
+    // Un profil générique (« generic:Nom du pilote ») reçoit un identifiant valide tiré du nom du pilote.
+    if (profile.status == "generic" || ! profile.id.containsOnly ("abcdefghijklmnopqrstuvwxyz0123456789-"))
+    {
+        juce::String id;
+        for (auto c : profile.displayName.toLowerCase())
+            id << (juce::CharacterFunctions::isLetterOrDigit (c) && c < 128 ? juce::String::charToString (c) : juce::String ("-"));
+        while (id.contains ("--"))
+            id = id.replace ("--", "-");
+        profile.id = id.trimCharactersAtStart ("-").trimCharactersAtEnd ("-").substring (0, 64);
+        if (profile.id.isEmpty())
+            profile.id = "mon-interface";
+        profile.status = "community";
+    }
+
+    const auto folder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                            .getChildFile ("Diligence").getChildFile ("profiles");
+    folder.createDirectory();
+    const auto file = folder.getChildFile (profile.id + ".json");
+    if (file.replaceWithText (juce::JSON::toString (ProfileRegistry::toJson (profile))))
+    {
+        juce::Logger::writeToLog (fr ("Profil exporté : ") + file.getFullPathName());
+        file.revealToUser();
+    }
+    else
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, fr ("Exporter le profil"),
+                                                fr ("Impossible d'écrire ") + file.getFullPathName());
+    }
 }
 
 //==============================================================================

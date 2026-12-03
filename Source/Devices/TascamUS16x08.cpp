@@ -69,6 +69,7 @@ DeviceProfile makeGenericProfile (int numIns, int numOuts)
 {
     DeviceProfile p;
     p.id = "generic";
+    p.status = "generic";
     p.displayName = fr ("Interface générique");
 
     for (int i = 1; i <= numIns; ++i)

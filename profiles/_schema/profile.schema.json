@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Profil d'interface audio Diligence",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "match",
+    "inputs",
+    "outputs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64,
+      "description": "Identifiant unique, ex. focusrite-scarlett-2i2-4gen"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Nom affiché dans Diligence"
+    },
+    "match": {
+      "type": "object",
+      "required": [
+        "asio"
+      ],
+      "properties": {
+        "asio": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 3
+          },
+          "description": "Fragments du nom du pilote ASIO (insensible à la casse)"
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/port"
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/port"
+      }
+    },
+    "masterOutput": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Index de la sortie gauche de la paire Master par défaut"
+    },
+    "sampleRates": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 8000,
+        "maximum": 768000
+      }
+    },
+    "bufferSizes": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 16,
+        "maximum": 8192
+      }
+    },
+    "midiPort": {
+      "type": "string",
+      "description": "Fragment du nom du port MIDI de l'interface"
+    },
+    "status": {
+      "enum": [
+        "verified",
+        "community"
+      ]
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "port": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "connector": {
+          "type": "string"
+        },
+        "phantom": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@
 #include "Activity.h"
 #include <thread>
 #include "../Devices/DriverProbe.h"
+#include "../Devices/ProfileRegistry.h"
 #include "../Bridge/MatrixEngine.h"
 
 namespace diligence
@@ -2009,7 +2010,7 @@ void AppCore::selectProfileDeviceIfAvailable()
         const auto names = type->getDeviceNames();
         juce::StringArray ordered;
         for (auto& n : names)
-            if (! isUnsafeOrVirtualAsio (n) && getTascamUS16x08Profile().matchesDeviceName (n))
+            if (! isUnsafeOrVirtualAsio (n) && ProfileRegistry::get().findForDevice (n) != nullptr)
                 ordered.add (n);
         for (auto& n : names)
             if (! isUnsafeOrVirtualAsio (n))
@@ -2175,14 +2176,20 @@ void AppCore::adaptProfileToDevice()
     if (dev == nullptr)
         return;
 
-    const auto& tascam = getTascamUS16x08Profile();
-    if (tascam.matchesDeviceName (dev->getName()))
+    // Profil connu (intégré ou fichier de profiles/) : noms des prises, paire Master, notes.
+    if (const auto* known = ProfileRegistry::get().findForDevice (dev->getName()))
     {
-        if (activeProfile.id != tascam.id)
+        // Même identifiant (ex. TASCAM intégré remplacé par un JSON de profiles/) : on reprend le contenu du registre
+        // (noms, notes…) sans toucher aux voies masquées par l'utilisateur.
+        if (activeProfile.id == known->id)
+            activeProfile = *known;
+        else
         {
-            activeProfile = tascam;
+            activeProfile = *known;
             for (int i = 0; i < engine.getNumChannels(); ++i)
-                setStripHidden (i, false);
+                setStripHidden (i, i >= known->numInputs());
+            juce::Logger::writeToLog (fr ("Interface « ") + dev->getName() + fr (" » : profil ") + known->displayName
+                                      + " (" + known->status + ")");
         }
         return;
     }

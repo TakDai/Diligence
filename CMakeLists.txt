@@ -35,6 +35,7 @@ set(ASIO_SDK_DIR "" CACHE PATH "Dossier du SDK ASIO de Steinberg (contient commo
 set(DILIGENCE_CORE_SOURCES
     Source/Core/AutoUpdater.cpp
     Source/Devices/TascamUS16x08.cpp
+    Source/Devices/ProfileRegistry.cpp
     Source/Devices/DriverProbe.cpp
     Source/Dsp/ChannelStrip.cpp
     Source/Dsp/FxUnits.cpp
@@ -126,7 +127,8 @@ option(DILIGENCE_BUILD_TESTS "Compiler DiligenceTests" ON)
 if(DILIGENCE_BUILD_TESTS)
     juce_add_console_app(DiligenceTests PRODUCT_NAME "DiligenceTests")
     target_sources(DiligenceTests PRIVATE ${DILIGENCE_CORE_SOURCES} Tests/DspTests.cpp)
-    target_compile_definitions(DiligenceTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_compile_definitions(DiligenceTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+        DILIGENCE_PROFILES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/profiles")
     target_link_libraries(DiligenceTests PRIVATE
         juce::juce_audio_devices
         juce::juce_events
