@@ -474,6 +474,7 @@ void MainComponent::timerCallback()
     if (++appRoutingCountdown >= 15)   // toutes les 3 s : sorties choisies pour les applis lancées depuis
     {
         appRoutingCountdown = 0;
+        core.engine.releaseRetiredRacks();   // effets retirés pendant un callback bloqué (#4)
         core.retryPendingExternal();   // rouvre les entrées / sorties Windows en attente (VB-Matrix qui démarre…), sur toutes les pages
         core.retryBusyMidiInputs();   // contrôleur libéré par une autre appli (le rebranchement, JUCE le signale tout seul)
     }

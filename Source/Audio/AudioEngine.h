@@ -32,6 +32,9 @@ namespace diligence
 class AudioEngine : public juce::AudioIODeviceCallback
 {
 public:
+    /** Thread message : libère les chaînes d'effets retirées pendant un callback bloqué, une fois ce callback fini. */
+    void releaseRetiredRacks();
+
     static constexpr int maxChannels = 32;
     static constexpr int internalBlockSize = 2048;
     static constexpr int numBuses = 8;    // bus stéréo de routage (équivalent des pistes/envois Reaper)
@@ -172,7 +175,6 @@ private:
 
     /** Chaînes d'effets retirées qu'un callback bloqué pourrait encore lire : libérées dès que c'est sûr. */
     std::vector<std::pair<juce::uint64, std::unique_ptr<FxRack>>> retiredRacks;   // thread message
-    void releaseRetiredRacks();
 
     std::array<int, RoutingMatrix::maxSources> inputMap {};        // entrée physique → index dans le callback
     std::array<int, RoutingMatrix::maxDestinations> outputMap {};  // sortie physique (0..M-1) → index dans le callback
