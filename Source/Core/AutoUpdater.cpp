@@ -1,5 +1,6 @@
 #include "AutoUpdater.h"
 #include "Text.h"
+#include "AppInfo.h"
 #include <juce_events/juce_events.h>
 #include <juce_cryptography/juce_cryptography.h>
 #include <thread>
@@ -14,6 +15,7 @@ namespace diligence::AutoUpdater
 namespace
 {
     constexpr const char* latestReleaseApiUrl = "https://api.github.com/repos/TakDai/Diligence/releases/latest";
+    constexpr const char* releaseListApiUrl   = "https://api.github.com/repos/TakDai/Diligence/releases?per_page=20";
     constexpr const char* releasesFallbackUrl = "https://github.com/TakDai/Diligence/releases/latest";
     constexpr const char* trustedDownloadPrefix = "https://github.com/TakDai/Diligence/releases/download/";
 
@@ -30,6 +32,13 @@ namespace
         while (parts.size() < 3)
             parts.add (0);
         return parts;
+    }
+
+    /** Suffixe de pré-version (« beta.2 » pour « v1.0.0-beta.2 »), vide pour une version stable. */
+    juce::String prereleaseSuffix (juce::String v)
+    {
+        v = v.trim().upToFirstOccurrenceOf ("+", false, false);
+        return v.containsChar ('-') ? v.fromFirstOccurrenceOf ("-", false, false) : juce::String();
     }
 
     juce::String summariseNotes (const juce::String& raw)
@@ -68,7 +77,13 @@ bool isNewerVersion (const juce::String& candidate, const juce::String& current)
         if (av != bv)
             return av > bv;
     }
-    return false;
+
+    // Mêmes numéros : une version stable passe avant ses pré-versions (1.0.0 > 1.0.0-beta.3),
+    // et entre deux pré-versions l'ordre naturel s'applique (beta.10 > beta.9, rc.1 > beta.4).
+    const auto pa = prereleaseSuffix (candidate), pb = prereleaseSuffix (current);
+    if (pa.isEmpty() || pb.isEmpty())
+        return pa.isEmpty() && pb.isNotEmpty();
+    return pa.compareNatural (pb) > 0;
 }
 
 bool isTrustedDownloadUrl (const juce::String& url)
@@ -137,17 +152,55 @@ bool parseReleaseJson (const juce::String& jsonText, ReleaseInfo& out)
     return true;
 }
 
+bool parseReleaseListJson (const juce::String& jsonText, bool includePrereleases, ReleaseInfo& out)
+{
+    out = {};
+    const auto parsed = juce::JSON::parse (jsonText);
+    auto* list = parsed.getArray();
+    if (list == nullptr)
+        return false;
+
+    bool found = false;
+    for (auto& r : *list)
+    {
+        if ((bool) r["draft"] || ((bool) r["prerelease"] && ! includePrereleases))
+            continue;
+        ReleaseInfo candidate;
+        if (! parseReleaseJson (juce::JSON::toString (r), candidate))
+            continue;
+        if (! found || isNewerVersion (candidate.version, out.version))
+        {
+            out = candidate;
+            found = true;
+        }
+    }
+    return found;
+}
+
+juce::String channelName (Channel c)
+{
+    return c == Channel::beta ? fr ("Bêta") : fr ("Stable");
+}
+
 void checkAsync (const juce::String& currentVersion,
                  std::function<void (bool ok, bool hasUpdate, const ReleaseInfo& info, const juce::String& error)> callback)
 {
-    std::thread ([currentVersion, cb = std::move (callback)]
+    checkAsync (currentVersion, Channel::stable, std::move (callback));
+}
+
+void checkAsync (const juce::String& currentVersion, Channel channel,
+                 std::function<void (bool ok, bool hasUpdate, const ReleaseInfo& info, const juce::String& error)> callback)
+{
+    std::thread ([currentVersion, channel, cb = std::move (callback)]
     {
         ReleaseInfo info;
         bool ok = false;
         bool hasUpdate = false;
         juce::String error;
 
-        const juce::URL url (latestReleaseApiUrl);
+        // Stable : la dernière version publiée. Bêta : la plus récente des 20 dernières, pré-versions comprises.
+        const bool beta = channel == Channel::beta;
+        const juce::URL url (beta ? releaseListApiUrl : latestReleaseApiUrl);
         const auto headers = "User-Agent: Diligence/" + currentVersion + "\r\nAccept: application/vnd.github+json";
         int statusCode = 0;
 
@@ -160,7 +213,8 @@ void checkAsync (const juce::String& currentVersion,
         if (auto stream = url.createInputStream (options))
         {
             const auto body = stream->readEntireStreamAsString();
-            if (statusCode >= 200 && statusCode < 300 && parseReleaseJson (body, info))
+            if (statusCode >= 200 && statusCode < 300
+                && (beta ? parseReleaseListJson (body, true, info) : parseReleaseJson (body, info)))
             {
                 ok = true;
                 hasUpdate = isNewerVersion (info.version, currentVersion);
@@ -388,7 +442,8 @@ namespace
 
 void downloadAndInstall (const ReleaseInfo& info)
 {
-    if (info.installerUrl.isEmpty())
+    // Version portable : pas d'installateur à lancer, on ouvre la page de la version (archive .zip à décompresser).
+    if (info.installerUrl.isEmpty() || AppInfo::isPortable())
     {
         const auto url = info.releaseUrl.isNotEmpty() ? info.releaseUrl : juce::String (releasesFallbackUrl);
         juce::URL (url).launchInDefaultBrowser();

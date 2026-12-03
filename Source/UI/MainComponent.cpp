@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "../Core/AppInfo.h"
 #include "Tray.h"
 #include "Configs.h"
 #include "BugReport.h"
@@ -43,6 +44,12 @@ HeaderBar::HeaderBar (AppCore& c) : core (c)
     bugReportButton.setColour (juce::TextButton::textColourOffId, Colours::solo);
     bugReportButton.onClick = [this] { BugReport::openDialog (core); };
     addAndMakeVisible (bugReportButton);
+    supportButton.setTooltip (fr ("Diligence est gratuit : soutenez son développement sur Patreon"));
+    supportButton.setColour (juce::TextButton::buttonColourId, Colours::lcdBack);
+    supportButton.setColour (juce::TextButton::textColourOffId, Colours::lcd);
+    supportButton.onClick = [] { juce::URL (AppInfo::patreonUrl).launchInDefaultBrowser(); };
+    addChildComponent (supportButton);
+    supportButton.setVisible (AppInfo::hasPatreon());
     startTimerHz (5);
 }
 
@@ -306,6 +313,11 @@ void HeaderBar::resized()
         windowButtons[i]->setBounds (wb.removeFromRight (40));
     wb.removeFromRight (6);
     bugReportButton.setBounds (wb.removeFromRight (46).reduced (0, 3));
+    if (supportButton.isVisible())
+    {
+        wb.removeFromRight (6);
+        supportButton.setBounds (wb.removeFromRight (78).reduced (0, 3));
+    }
     r.removeFromTop (8);
     r.removeFromLeft (176);
     const bool narrow = getWidth() < 1300;   // fenêtre étroite : onglets plus serrés, place pour les pastilles

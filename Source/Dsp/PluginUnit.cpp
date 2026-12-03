@@ -1,4 +1,5 @@
 #include "PluginUnit.h"
+#include "../Core/AppInfo.h"
 #include "../Core/Text.h"
 
 namespace diligence
@@ -118,8 +119,7 @@ PluginHost::PluginHost()
 
 juce::File PluginHost::getSettingsFile() const
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-        .getChildFile ("Diligence").getChildFile ("plugins.xml");
+    return AppInfo::dataFolder().getChildFile ("plugins.xml");
 }
 
 void PluginHost::save() const

@@ -197,6 +197,9 @@ public:
 
     bool isAutoCheckUpdatesEnabled() const noexcept    { return autoCheckUpdates; }
     void setAutoCheckUpdatesEnabled (bool on)          { autoCheckUpdates = on; }
+    /** Canal de mise à jour : 0 = Stable, 1 = Bêta (pré-versions comprises). */
+    int getUpdateChannel() const noexcept               { return updateChannel; }
+    void setUpdateChannel (int c)                       { updateChannel = juce::jlimit (0, 1, c); }
     juce::String getSkippedUpdateVersion() const       { return skippedUpdateVersion; }
     void setSkippedUpdateVersion (const juce::String& v) { skippedUpdateVersion = v; }
 
@@ -442,6 +445,7 @@ private:
     juce::String alignSummary;
     bool infoView = false;   // son des bus publié pour le plugin OBS
     bool autoCheckUpdates = true;
+    int updateChannel = 0;
     juce::String skippedUpdateVersion;
 };
 

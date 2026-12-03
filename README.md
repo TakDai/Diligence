@@ -43,7 +43,11 @@ Le détail est dans [Fonctionnalités](docs/FONCTIONNALITES.md).
 2. Lancez l'installateur et gardez l'installation **Standard**.
 3. Ouvrez Diligence : votre interface ASIO est détectée, suivez le [guide de démarrage](docs/GUIDE.md).
 
-Windows 10 version 2004 ou plus récent, ou Windows 11, 64 bits. Les mises à jour sont proposées dans l'application et vérifiées avant installation.
+Windows 10 version 2004 ou plus récent, ou Windows 11, 64 bits. Les mises à jour sont proposées dans l'application et vérifiées avant installation (canal Stable, ou Bêta pour tester les nouveautés en avant-première).
+
+Autres façons d'installer :
+- **Version portable** : `Diligence-Portable-<version>.zip`, à décompresser n'importe où (clé USB…). Rien n'est écrit dans le registre ni dans `%APPDATA%`.
+- **winget** (dès la V1) : `winget install TakDai.Diligence`.
 
 ## Interfaces audio
 
@@ -63,6 +67,7 @@ Votre carte son n'est pas listée ? Exportez son profil depuis **Paramètres** e
 - [Profils d'interfaces](profiles/README.md) : ajouter ou corriger le profil d'une carte son.
 - [TASCAM US-16x08](docs/TASCAM-US16x08.md) : notes techniques sur l'interface d'origine du projet.
 - [Développement](docs/DEVELOPPEMENT.md) : architecture du code, compilation, tests.
+- [Publier une version](docs/PUBLIER.md) : versions stables et bêta, version portable, winget.
 
 Un problème ? Le bouton **Bug** de Diligence ouvre un ticket pré-rempli, ou [ouvrez-en un ici](https://github.com/TakDai/Diligence/issues/new/choose).
 
@@ -72,7 +77,7 @@ Profil de carte son, setup partagé, traduction ou code : toutes les contributio
 
 ## Soutenir Diligence
 
-Diligence est développé bénévolement et restera gratuit. Une page Patreon arrive bientôt pour soutenir le projet.
+Diligence est développé bénévolement et restera gratuit, sans fonction payante. Si l'application vous rend service, vous pourrez bientôt soutenir son développement sur Patreon (bouton **Soutenir** dans l'application et page **Paramètres → À propos**). Les dons servent à acheter du matériel de test pour prendre en charge de nouvelles interfaces audio.
 
 ## Licence et remerciements
 

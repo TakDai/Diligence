@@ -49,6 +49,7 @@ private:
     juce::Rectangle<int> ratePill, bufferPill, configPill, servicePill;   // cliquables : menu de réglage / configurations / réparation audio
     juce::OwnedArray<juce::TextButton> windowButtons;
     juce::TextButton bugReportButton { "Bug" };
+    juce::TextButton supportButton { "Soutenir" };   // visible seulement quand AppInfo::patreonUrl est rempli
     juce::ComponentDragger dragger;
     bool dragging = false;
     int pagesRight = 0;   // fin des onglets : les pastilles d'état ne vont pas plus à gauche

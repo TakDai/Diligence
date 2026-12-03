@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "../Core/AppInfo.h"
 #include "../Core/AppCore.h"
 #include "../Core/Text.h"
 #include "../Bridge/MatrixEngine.h"
@@ -13,7 +14,7 @@ inline juce::String buildDiagnostics (AppCore& core)
 {
     juce::String s;
     s << "### Informations système\n"
-      << "- **Version** : Diligence v" << JUCE_APPLICATION_VERSION_STRING << "\n"
+      << "- **Version** : Diligence v" << AppInfo::version() << "\n"
       << "- **OS** : " << juce::SystemStats::getOperatingSystemName() << "\n";
 
     if (auto* dev = core.deviceManager.getCurrentAudioDevice())
@@ -32,8 +33,7 @@ inline juce::String buildDiagnostics (AppCore& core)
 
     s << "- **VB-Matrix** : " << MatrixEngine::describe() << "\n";
 
-    const auto logFile = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                             .getChildFile ("Diligence").getChildFile ("diligence.log");
+    const auto logFile = AppInfo::dataFolder().getChildFile ("diligence.log");
     if (logFile.existsAsFile())
     {
         auto lines = juce::StringArray::fromLines (logFile.loadFileAsString());

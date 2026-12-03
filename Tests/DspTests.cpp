@@ -1148,6 +1148,26 @@ struct AutoUpdaterTests : public juce::UnitTest
         expect (AutoUpdater::findChecksum (sums, "autre.exe").isEmpty());
         expectEquals (juce::SHA256 (juce::String ("test").toRawUTF8(), 4).toHexString(), hash);
         expect (! AutoUpdater::parseReleaseJson ("not json", info));
+
+        beginTest (fr ("Pré-versions et canal bêta (#14)"));
+        expect (AutoUpdater::isNewerVersion ("1.0.0", "1.0.0-beta.3"));
+        expect (! AutoUpdater::isNewerVersion ("1.0.0-beta.3", "1.0.0"));
+        expect (AutoUpdater::isNewerVersion ("v1.0.0-beta.10", "1.0.0-beta.9"));
+        expect (AutoUpdater::isNewerVersion ("1.0.0-rc.1", "1.0.0-beta.4"));
+        expect (AutoUpdater::isNewerVersion ("1.0.0-beta.1", "0.20.6"));
+        expect (! AutoUpdater::isNewerVersion ("1.0.0-beta.2", "1.0.0-beta.2"));
+
+        const juce::String list = R"json([
+            { "tag_name": "v1.0.0-beta.2", "prerelease": true,  "draft": false, "assets": [] },
+            { "tag_name": "v1.1.0",        "prerelease": false, "draft": true,  "assets": [] },
+            { "tag_name": "v0.20.6",       "prerelease": false, "draft": false, "assets": [] },
+            { "tag_name": "v1.0.0-beta.1", "prerelease": true,  "draft": false, "assets": [] }
+        ])json";
+        expect (AutoUpdater::parseReleaseListJson (list, true, info));
+        expectEquals (info.version, juce::String ("1.0.0-beta.2"));
+        expect (AutoUpdater::parseReleaseListJson (list, false, info));
+        expectEquals (info.version, juce::String ("0.20.6"));
+        expect (! AutoUpdater::parseReleaseListJson ("{}", true, info));
     }
 };
 static AutoUpdaterTests autoUpdaterTests;

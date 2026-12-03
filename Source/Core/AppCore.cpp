@@ -1,4 +1,5 @@
 #include "AppCore.h"
+#include "AppInfo.h"
 #include <algorithm>
 #include <cstdlib>
 #include "Activity.h"
@@ -274,8 +275,7 @@ void AppCore::fxFromVar (const juce::var& v)
 
 juce::File AppCore::getDefaultSessionFile()
 {
-    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-        .getChildFile ("Diligence").getChildFile ("session.json");
+    return AppInfo::dataFolder().getChildFile ("session.json");
 }
 
 juce::File AppCore::getConfigFolder()
@@ -2341,6 +2341,7 @@ void AppCore::saveSession (const juce::File& file) const
     root->setProperty ("trayOnClose", trayOnClose);
     root->setProperty ("alignWindows", alignWindows);
     root->setProperty ("autoCheckUpdates", autoCheckUpdates);
+    root->setProperty ("updateChannel", updateChannel == 1 ? "beta" : "stable");
     root->setProperty ("skippedUpdateVersion", skippedUpdateVersion);
     root->setProperty ("vaioRenameAsked", vaioRenameAsked);
     root->setProperty ("currentConfig", currentConfig);
@@ -2456,6 +2457,8 @@ bool AppCore::loadSession (const juce::File& file)
     trayOnClose = (bool) v.getProperty ("trayOnClose", false);
     alignWindows = (bool) v.getProperty ("alignWindows", true);
     autoCheckUpdates = (bool) v.getProperty ("autoCheckUpdates", true);
+    // Sans choix enregistré : une version bêta installée reste sur le canal bêta.
+    updateChannel = v.getProperty ("updateChannel", AppInfo::isPrerelease() ? "beta" : "stable").toString() == "beta" ? 1 : 0;
     skippedUpdateVersion = v.getProperty ("skippedUpdateVersion", {}).toString();
     vaioRenameAsked = (bool) v.getProperty ("vaioRenameAsked", false);
     currentConfig = v.getProperty ("currentConfig", {}).toString();

@@ -16,6 +16,10 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+; Version purement numérique pour les propriétés du fichier (« 1.0.0 » pour « 1.0.0-beta.2 »)
+#ifndef AppVersionNumeric
+  #define AppVersionNumeric Copy(AppVersion, 1, Pos("-", AppVersion + "-") - 1)
+#endif
 #ifndef BuildDir
   #define BuildDir "..\build\Diligence_artefacts\Release"
 #endif
@@ -37,7 +41,7 @@ AppPublisherURL={#AppUrl}
 AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
 AppCopyright=Diligence, licence GNU AGPL v3.0
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#AppVersionNumeric}
 VersionInfoDescription=Installateur de Diligence
 DefaultDirName={autopf}\Diligence
 DefaultGroupName=Diligence

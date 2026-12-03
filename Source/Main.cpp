@@ -1,4 +1,5 @@
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "Core/AppInfo.h"
 #include "Core/AppCore.h"
 #include "Bridge/AppCapture.h"
 #include "UI/MainComponent.h"
@@ -68,7 +69,7 @@ class DiligenceApplication : public juce::JUCEApplication
 {
 public:
     const juce::String getApplicationName() override    { return JUCE_APPLICATION_NAME_STRING; }
-    const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
+    const juce::String getApplicationVersion() override { return AppInfo::version(); }
     bool moreThanOneInstanceAllowed() override          // un seul accès à l'ASIO à la fois (sauf l'outil de renommage)
     {
         return getCommandLineParameters().contains ("--rename-endpoints");
@@ -92,8 +93,7 @@ public:
         }
 
         // journal lisible sur place : %APPDATA%\Diligence\diligence.log (gardé sous ~1 Mo)
-        const auto logFile = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                                 .getChildFile ("Diligence").getChildFile ("diligence.log");
+        const auto logFile = AppInfo::dataFolder().getChildFile ("diligence.log");
         logFile.getParentDirectory().createDirectory();
         if (logFile.existsAsFile())   // le journal du lancement précédent est gardé à côté
             logFile.moveFileTo (logFile.getSiblingFile ("diligence-precedent.log"));
@@ -188,8 +188,8 @@ public:
         {
             if (! token->load() || quitting || core == nullptr)
                 return;
-            const auto current = getApplicationVersion();
-            AutoUpdater::checkAsync (current, [this, token, current] (bool ok, bool hasUpdate,
+            const auto current = AppInfo::version();
+            AutoUpdater::checkAsync (current, (AutoUpdater::Channel) core->getUpdateChannel(), [this, token, current] (bool ok, bool hasUpdate,
                                                                       const AutoUpdater::ReleaseInfo& info,
                                                                       const juce::String&)
             {

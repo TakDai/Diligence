@@ -32,7 +32,7 @@ public:
     static constexpr int sessionSectionIndex = 4;   // Session (configurations)
 
 private:
-    enum Section { audio = 0, external, midiSection, plugins, session, display, vbmatrix, vban, tascam, logs, numSections };
+    enum Section { audio = 0, external, midiSection, plugins, session, display, vbmatrix, vban, tascam, logs, about, numSections };
     NavIndicator navIndicator { *this, true };
 
     // ListBoxModel (liens MIDI)
@@ -152,6 +152,8 @@ private:
     juce::ToggleButton updateAutoToggle { fr ("Proposer automatiquement les mises à jour à l'ouverture de Diligence") };
     juce::TextButton updateCheckButton { fr ("Vérifier les mises à jour") };
     juce::Label updateStatus;
+    juce::Label updateChannelCaption;
+    juce::ComboBox updateChannelBox;
     juce::Label sessionInfo;
     std::unique_ptr<juce::FileChooser> chooser;
 
@@ -260,6 +262,14 @@ private:
     juce::ToggleButton logPrevToggle { fr ("Afficher le journal précédent") };
     juce::TextButton logCopyButton { "Copier le journal" };
     juce::TextButton logRevealButton { "Ouvrir le fichier" };
+
+    // 11. À propos
+    juce::Label aboutVersion, aboutText;
+    juce::TextButton patreonButton { "Soutenir sur Patreon" };
+    juce::TextButton guideButton { fr ("Guide de démarrage") };
+    juce::TextButton githubButton { "Code source (GitHub)" };
+    juce::TextButton releasesButton { fr ("Toutes les versions") };
+    juce::TextButton licenseButton { "Licence AGPLv3" };
     juce::Label logPathLabel;
     juce::TextEditor logViewer;
     void refreshLogs();

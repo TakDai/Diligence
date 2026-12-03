@@ -32,13 +32,30 @@ namespace AutoUpdater
     /** Empreinte SHA-256 (hexadécimal minuscule) de `fileName` dans un fichier SHA256SUMS, ou vide. */
     juce::String findChecksum (const juce::String& sha256sums, const juce::String& fileName);
 
-    /** Compare deux versions sémantiques (accepte un préfixe 'v', ex. "v0.20.3" > "0.20.2"). */
+    /**
+        Compare deux versions sémantiques (accepte un préfixe 'v', ex. "v0.20.3" > "0.20.2").
+        Une version stable passe avant ses pré-versions : "1.0.0" > "1.0.0-beta.3" > "1.0.0-beta.2".
+    */
     bool isNewerVersion (const juce::String& candidate, const juce::String& current);
 
     /** Extrait les informations d'une release depuis le JSON de l'API GitHub Releases. */
     bool parseReleaseJson (const juce::String& jsonText, ReleaseInfo& out);
 
+    /** Canal de mise à jour : Stable (versions publiées) ou Bêta (pré-versions comprises, tags « vX.Y.Z-beta.N »). */
+    enum class Channel { stable = 0, beta = 1 };
+    juce::String channelName (Channel);
+
+    /**
+        Choisit dans le JSON de l'API GitHub « liste des releases » la version la plus récente
+        (brouillons ignorés, pré-versions seulement si includePrereleases).
+    */
+    bool parseReleaseListJson (const juce::String& jsonText, bool includePrereleases, ReleaseInfo& out);
+
     /** Interroge GitHub Releases en arrière-plan et appelle `callback` sur le fil message. */
+    void checkAsync (const juce::String& currentVersion, Channel channel,
+                     std::function<void (bool ok, bool hasUpdate, const ReleaseInfo& info, const juce::String& error)> callback);
+
+    /** Canal stable. */
     void checkAsync (const juce::String& currentVersion,
                      std::function<void (bool ok, bool hasUpdate, const ReleaseInfo& info, const juce::String& error)> callback);
 

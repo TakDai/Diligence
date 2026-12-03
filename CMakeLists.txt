@@ -30,6 +30,12 @@ endif()
 # Téléchargez-le sur https://www.steinberg.net/developers/ puis :
 #   cmake -B build -DASIO_SDK_DIR=C:/dev/asiosdk
 # ------------------------------------------------------------------------------
+# Version affichée, avec suffixe de pré-version éventuel (la CI la remplit depuis le tag : v1.0.0-beta.2 → 1.0.0-beta.2).
+set(DILIGENCE_VERSION_LABEL "${PROJECT_VERSION}" CACHE STRING "Version affichée (ex. 1.0.0-beta.2)")
+if(NOT DILIGENCE_VERSION_LABEL MATCHES "^${PROJECT_VERSION}(-[0-9A-Za-z.]+)?$")
+    message(FATAL_ERROR "DILIGENCE_VERSION_LABEL (${DILIGENCE_VERSION_LABEL}) doit commencer par la version du projet (${PROJECT_VERSION})")
+endif()
+
 set(ASIO_SDK_DIR "" CACHE PATH "Dossier du SDK ASIO de Steinberg (contient common/iasiodrv.h)")
 
 set(DILIGENCE_CORE_SOURCES
@@ -97,6 +103,7 @@ target_compile_definitions(Diligence PRIVATE
     JUCE_USE_CURL=0
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Diligence,JUCE_PRODUCT_NAME>"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Diligence,JUCE_VERSION>"
+    DILIGENCE_VERSION="${DILIGENCE_VERSION_LABEL}"
     JUCE_WASAPI=1
     JUCE_DIRECTSOUND=1
     JUCE_PLUGINHOST_VST3=1)
@@ -128,7 +135,8 @@ if(DILIGENCE_BUILD_TESTS)
     juce_add_console_app(DiligenceTests PRODUCT_NAME "DiligenceTests")
     target_sources(DiligenceTests PRIVATE ${DILIGENCE_CORE_SOURCES} Tests/DspTests.cpp)
     target_compile_definitions(DiligenceTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
-        DILIGENCE_PROFILES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/profiles")
+        DILIGENCE_PROFILES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/profiles"
+        DILIGENCE_VERSION="${DILIGENCE_VERSION_LABEL}")
     target_link_libraries(DiligenceTests PRIVATE
         juce::juce_audio_devices
         juce::juce_events
