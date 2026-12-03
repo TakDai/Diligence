@@ -160,7 +160,7 @@ Name: "{autodesktop}\Diligence"; Filename: "{app}\Diligence.exe"; Tasks: desktop
 
 [Registry]
 ; Même clé que l'option « Lancer au démarrage » de Diligence (UI/Tray.cpp) : cochable/décochable ensuite dans l'application.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Diligence"; ValueData: """"{app}\Diligence.exe"" --tray"; Tasks: startup; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Diligence"; ValueData: """{app}\Diligence.exe"" --tray"; Tasks: startup; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "Diligence"; Flags: dontcreatekey uninsdeletevalue
 
 [Run]
