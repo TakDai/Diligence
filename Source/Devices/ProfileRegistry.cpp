@@ -1,4 +1,5 @@
 #include "ProfileRegistry.h"
+#include "../Core/AppInfo.h"
 
 namespace diligence
 {
@@ -40,7 +41,7 @@ juce::Array<juce::File> ProfileRegistry::defaultFolders()
 {
     return {
         juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory().getChildFile ("profiles"),
-        juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Diligence").getChildFile ("profiles")
+        AppInfo::dataFolder().getChildFile ("profiles")
     };
 }
 

@@ -1,4 +1,5 @@
 #include "Controls.h"
+#include "../Core/AppInfo.h"
 
 namespace diligence
 {
@@ -647,13 +648,13 @@ namespace UiPrefs
 {
     juce::PropertiesFile& props()
     {
-        static juce::PropertiesFile file ([]
+        static juce::PropertiesFile file (AppInfo::dataFolder().getChildFile ("interface.settings"), []
         {
+            // même fichier qu'avant (%APPDATA%\Diligence\interface.settings), ou data\ en mode portable
             juce::PropertiesFile::Options o;
             o.applicationName = "interface";
             o.filenameSuffix = ".settings";
             o.folderName = "Diligence";
-            o.osxLibrarySubFolder = "Application Support";
             o.millisecondsBeforeSaving = 1500;
             return o;
         }());
@@ -706,6 +707,8 @@ namespace UiPrefs
 
     bool animationsEnabled()          { return props().getBoolValue ("animations", true); }
     void setAnimationsEnabled (bool b) { props().setValue ("animations", b); changes().sendChangeMessage(); }
+    juce::String languageChoice()      { return props().getValue ("langue", "auto"); }
+    void setLanguageChoice (const juce::String& code) { props().setValue ("langue", code); props().saveIfNeeded(); }
 }
 
 //==============================================================================

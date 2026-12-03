@@ -225,7 +225,7 @@ void BusStripComponent::showSendMenu()
     juce::PopupMenu m;
     m.addSectionHeader (fr ("Envoyer « ") + core.engine.getBusName (bus) + fr (" » vers"));
 
-    m.addSectionHeader ("SORTIES DE L'INTERFACE");
+    m.addSectionHeader (fr ("SORTIES DE L'INTERFACE"));
     const int pairs = core.engine.getNumOutputs() / 2;
     for (int p = 0; p < pairs; ++p)
         m.addItem (1 + p, "Out " + juce::String (p * 2 + 1) + "-" + juce::String (p * 2 + 2), true, core.isBusSentToOutputPair (bus, p));
@@ -250,7 +250,7 @@ void BusStripComponent::showSendMenu()
         otherMenu.addItem (300 + i, AppCore::shortName (others[i]), true, core.isBusSentToDevice (bus, others[i]));
     m.addSubMenu (fr ("Autres sorties Windows (haut-parleurs, HDMI…)"), otherMenu, ! others.isEmpty());
 
-    m.addSectionHeader ("OBS");
+    m.addSectionHeader (fr ("OBS"));
     m.addItem (-2, fr ("Source « Diligence (bus audio) » → bus ") + juce::String (bus + 1)
                    + (core.isObsShareActive() ? fr (" : disponible") : fr (" : indisponible")), false, core.isObsShareActive());
 
@@ -458,7 +458,7 @@ void MixerView::resized()
         const auto fam = family (i);
         if (fam != currentFamily || stripHolder.sections.empty())
         {
-            stripHolder.sections.push_back ({ { x, 0, 0, sectionH }, fam, fam == "MICROS" ? Colours::mic : Colours::line });
+            stripHolder.sections.push_back ({ { x, 0, 0, sectionH }, fam == "MICROS" ? fr ("MICROS") : fr ("LIGNES"), fam == "MICROS" ? Colours::mic : Colours::line });
             currentFamily = fam;
         }
         placed.push_back ({ i, x });
@@ -476,7 +476,7 @@ void MixerView::resized()
         if (! anyBus)
         {
             x += gap;
-            stripHolder.sections.push_back ({ { x, 0, 0, sectionH }, "GROUPES (bus)", Colours::bus });
+            stripHolder.sections.push_back ({ { x, 0, 0, sectionH }, fr ("GROUPES (bus)"), Colours::bus });
             anyBus = true;
         }
         placedBus.push_back ({ b, x });
@@ -487,7 +487,7 @@ void MixerView::resized()
     // nombre de voies dans le bandeau : « MICROS · 8 »
     for (auto& sec : stripHolder.sections)
     {
-        const int n = sec.area.getWidth() / (sec.name.startsWith ("GROUPES") ? busW : stripW);
+        const int n = sec.area.getWidth() / (sec.colour == Colours::bus ? busW : stripW);
         sec.name << "  " << juce::String (juce::CharPointer_UTF8 ("\xc2\xb7")) << "  " << n;
     }
 

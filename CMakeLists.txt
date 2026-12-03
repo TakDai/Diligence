@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Diligence VERSION 0.20.6 LANGUAGES C CXX)
+project(Diligence VERSION 1.0.0 LANGUAGES C CXX)
 
 # Windows : runtime C++ lié statiquement -> l'exe tourne sans installer
 # « Visual C++ Redistributable » (indispensable pour un installateur autonome).
@@ -30,6 +30,12 @@ endif()
 # Téléchargez-le sur https://www.steinberg.net/developers/ puis :
 #   cmake -B build -DASIO_SDK_DIR=C:/dev/asiosdk
 # ------------------------------------------------------------------------------
+# Version affichée, avec suffixe de pré-version éventuel (la CI la remplit depuis le tag : v1.0.0-beta.2 → 1.0.0-beta.2).
+set(DILIGENCE_VERSION_LABEL "${PROJECT_VERSION}" CACHE STRING "Version affichée (ex. 1.0.0-beta.2)")
+if(NOT DILIGENCE_VERSION_LABEL MATCHES "^${PROJECT_VERSION}(-[0-9A-Za-z.]+)?$")
+    message(FATAL_ERROR "DILIGENCE_VERSION_LABEL (${DILIGENCE_VERSION_LABEL}) doit commencer par la version du projet (${PROJECT_VERSION})")
+endif()
+
 set(ASIO_SDK_DIR "" CACHE PATH "Dossier du SDK ASIO de Steinberg (contient common/iasiodrv.h)")
 
 set(DILIGENCE_CORE_SOURCES
@@ -79,6 +85,11 @@ target_sources(Diligence PRIVATE
     ${DILIGENCE_CORE_SOURCES}
     Source/Main.cpp
     Source/Core/AppCore.cpp
+    Source/Core/AppCoreSession.cpp
+    Source/Core/AppCoreWindowsApps.cpp
+    Source/Core/AppCoreVbMatrix.cpp
+    Source/Core/AppCoreDevices.cpp
+    Source/Core/Language.cpp
     Source/Dsp/PluginUnit.cpp
     Source/Bridge/ExternalDevice.cpp
     ${DILIGENCE_APPCAPTURE_SOURCE}
@@ -97,6 +108,7 @@ target_compile_definitions(Diligence PRIVATE
     JUCE_USE_CURL=0
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Diligence,JUCE_PRODUCT_NAME>"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Diligence,JUCE_VERSION>"
+    DILIGENCE_VERSION="${DILIGENCE_VERSION_LABEL}"
     JUCE_WASAPI=1
     JUCE_DIRECTSOUND=1
     JUCE_PLUGINHOST_VST3=1)
@@ -107,7 +119,12 @@ if(MSVC)
     target_compile_options(Diligence PRIVATE /utf-8)
 endif()
 
+# Traductions de l'interface (Resources/lang/*.txt, tenues à jour par tools/i18n/extract_strings.py)
+file(GLOB DILIGENCE_LANG_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/lang/*.txt")
+juce_add_binary_data(DiligenceLang SOURCES ${DILIGENCE_LANG_FILES})
+
 target_link_libraries(Diligence PRIVATE
+    DiligenceLang
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_audio_devices
@@ -128,7 +145,9 @@ if(DILIGENCE_BUILD_TESTS)
     juce_add_console_app(DiligenceTests PRODUCT_NAME "DiligenceTests")
     target_sources(DiligenceTests PRIVATE ${DILIGENCE_CORE_SOURCES} Tests/DspTests.cpp)
     target_compile_definitions(DiligenceTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
-        DILIGENCE_PROFILES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/profiles")
+        DILIGENCE_PROFILES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/profiles"
+        DILIGENCE_LANG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Resources/lang"
+        DILIGENCE_VERSION="${DILIGENCE_VERSION_LABEL}")
     target_link_libraries(DiligenceTests PRIVATE
         juce::juce_audio_devices
         juce::juce_events

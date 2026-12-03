@@ -35,4 +35,4 @@ Les tests automatiques de la CI vérifient chaque profil du dossier.
 
 Le schéma complet est dans [`_schema/profile.schema.json`](_schema/profile.schema.json). Pour que VS Code complète et vérifie votre fichier, ajoutez en tête : `"$schema": "https://raw.githubusercontent.com/TakDai/Diligence/main/profiles/_schema/profile.schema.json"`.
 
-**Limite actuelle** : la console affiche au plus 16 entrées physiques ; une interface qui en a plus est tronquée (suivi dans le ticket #9).
+**Nombre d'entrées** : la console affiche jusqu'à 32 voies. Quand Diligence détecte une interface qui a plus de 16 entrées, il propose de redémarrer et la console s'élargit (le routage enregistré est recalé automatiquement). Au-delà de 32 entrées, seules les 32 premières sont affichées.

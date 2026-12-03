@@ -144,7 +144,7 @@ private:
 
     AppCore& core;
     juce::Label inTitle, outTitle, help;
-    juce::TextButton refreshButton { "Actualiser" };
+    juce::TextButton refreshButton { fr ("Actualiser") };
     juce::OwnedArray<Card> inCards, outCards;
     juce::Array<AudioAppInfo> apps;
     juce::StringArray inDevices, outDevices;
@@ -167,7 +167,7 @@ private:
     AppCore& core;
     bool simpleMode = true;
 
-    juce::TextButton groupsButton { "GROUPES" }, gridButton { "GRILLE" };
+    juce::TextButton groupsButton { fr ("GROUPES") }, gridButton { fr ("GRILLE") };
     juce::TextButton appsFold;   // bandeau repliable de la grille : VB-Matrix et sortie Windows de chaque appli
     bool appsShown = true;
     juce::Viewport flowViewport;
@@ -178,8 +178,8 @@ private:
     juce::Label title, help;
     juce::TextButton resetButton { fr ("Par défaut") };
     juce::TextButton directButton { fr ("Entrées → sorties") };
-    juce::TextButton clearButton { "Tout effacer" };
-    juce::TextButton foldButton { "Tout replier" }, unfoldButton { fr ("Tout déplier") };
+    juce::TextButton clearButton { fr ("Tout effacer") };
+    juce::TextButton foldButton { fr ("Tout replier") }, unfoldButton { fr ("Tout déplier") };
     juce::TextButton hideUnusedButton { fr ("Masquer inutilisés") };
     juce::TextButton stereoButton { fr ("STÉRÉO") }, monoButton { "MONO (L / R)" };
     struct StickyViewport : public juce::Viewport

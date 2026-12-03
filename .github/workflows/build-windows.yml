@@ -20,13 +20,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Extract version from CMakeLists.txt
+      - name: Extract version from CMakeLists.txt (and tag)
         id: version
         shell: pwsh
         run: |
           $v = (Select-String -Path CMakeLists.txt -Pattern 'project\(Diligence VERSION ([0-9.]+)').Matches[0].Groups[1].Value
-          Write-Host "Detected version: $v"
-          "version=$v" >> $env:GITHUB_OUTPUT
+          $label = $v
+          # Tag v1.0.0-beta.2 : la version affichée garde le suffixe ; les numéros doivent suivre CMakeLists.txt
+          if ("${{ github.ref_type }}" -eq "tag") {
+            $tag = "${{ github.ref_name }}" -replace '^v', ''
+            if ($tag -notmatch "^$([regex]::Escape($v))(-[0-9A-Za-z.]+)?$") {
+              throw "Le tag ${{ github.ref_name }} ne correspond pas à la version de CMakeLists.txt ($v)"
+            }
+            $label = $tag
+          }
+          Write-Host "Detected version: $label (numeric $v)"
+          "version=$label" >> $env:GITHUB_OUTPUT
+          "numeric=$v" >> $env:GITHUB_OUTPUT
 
       - name: Fetch ASIO SDK & OBS Studio headers
         id: deps
@@ -66,7 +76,7 @@ jobs:
         shell: pwsh
         run: |
           $asioArg = if ("${{ steps.deps.outputs.asio_dir }}") { "-DASIO_SDK_DIR=${{ steps.deps.outputs.asio_dir }}" } else { "" }
-          cmake -S . -B build -A x64 -DDILIGENCE_BUILD_TESTS=ON $asioArg
+          cmake -S . -B build -A x64 -DDILIGENCE_BUILD_TESTS=ON "-DDILIGENCE_VERSION_LABEL=${{ steps.version.outputs.version }}" $asioArg
 
       - name: Build Diligence & DiligenceTests (Release)
         run: |
@@ -137,6 +147,7 @@ jobs:
           }
           $argsList = @(
             "/DAppVersion=${{ steps.version.outputs.version }}",
+            "/DAppVersionNumeric=${{ steps.version.outputs.numeric }}",
             "/DBuildDir=$PWD\build\Diligence_artefacts\Release",
             "/O$PWD\dist"
           )
@@ -147,10 +158,35 @@ jobs:
             $argsList += "/DAsioDriverDir=${{ steps.asio_drv.outputs.driver_dir }}"
           }
           & $iscc @argsList "installer\Diligence.iss"
-          # Empreinte vérifiée par la mise à jour automatique avant de lancer l'installateur (#6)
-          $setup = "Diligence-Setup-${{ steps.version.outputs.version }}.exe"
-          $hash = (Get-FileHash (Join-Path "dist" $setup) -Algorithm SHA256).Hash.ToLower()
-          "$hash  $setup" | Set-Content -Encoding ascii -NoNewline "dist\SHA256SUMS"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué ($LASTEXITCODE)" }
+
+      - name: Build portable archive
+        shell: pwsh
+        run: |
+          # Version portable : l'exe, les profils, la licence et le fichier Diligence.portable
+          # (les données vont dans data\ à côté de l'exe, rien dans %APPDATA% ni dans le registre)
+          $ver = "${{ steps.version.outputs.version }}"
+          $dir = Join-Path $PWD "build\portable\Diligence"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item "build\Diligence_artefacts\Release\Diligence.exe" $dir
+          Copy-Item -Recurse "profiles" (Join-Path $dir "profiles")
+          Copy-Item "LICENSE" (Join-Path $dir "LICENCE.txt")
+          Copy-Item "THIRD-PARTY-NOTICES.md" $dir
+          Copy-Item "installer\portable-LISEZMOI.txt" (Join-Path $dir "LISEZMOI.txt")
+          "Ce fichier active le mode portable de Diligence. Supprimez-le pour utiliser %APPDATA%\Diligence." |
+            Set-Content -Encoding utf8 (Join-Path $dir "Diligence.portable")
+          Compress-Archive -Force -Path $dir -DestinationPath "dist\Diligence-Portable-$ver.zip"
+
+      - name: Write SHA256SUMS
+        shell: pwsh
+        run: |
+          # Empreintes vérifiées par la mise à jour automatique avant de lancer l'installateur (#6)
+          $ver = "${{ steps.version.outputs.version }}"
+          $lines = foreach ($f in @("Diligence-Setup-$ver.exe", "Diligence-Portable-$ver.zip")) {
+            $hash = (Get-FileHash (Join-Path "dist" $f) -Algorithm SHA256).Hash.ToLower()
+            "$hash  $f"
+          }
+          ($lines -join "`n") + "`n" | Set-Content -Encoding ascii -NoNewline "dist\SHA256SUMS"
           Get-Content "dist\SHA256SUMS"
 
       - name: Upload Installer Artifact
@@ -159,6 +195,7 @@ jobs:
           name: Diligence-Setup-${{ steps.version.outputs.version }}
           path: |
             dist/Diligence-Setup-${{ steps.version.outputs.version }}.exe
+            dist/Diligence-Portable-${{ steps.version.outputs.version }}.zip
             dist/SHA256SUMS
 
       - name: Publish GitHub Release
@@ -168,6 +205,7 @@ jobs:
           name: "Diligence v${{ steps.version.outputs.version }} — Console de mixage ASIO, Matrice de routage & Hôte VST3"
           files: |
             dist/Diligence-Setup-${{ steps.version.outputs.version }}.exe
+            dist/Diligence-Portable-${{ steps.version.outputs.version }}.zip
             dist/SHA256SUMS
           body_path: .github/RELEASE_NOTES.md
           draft: false

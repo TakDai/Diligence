@@ -257,7 +257,7 @@ void FxChainEditor::showAddMenu (AppCore& core, int target, juce::Component* anc
     m.addItem (1, fr ("Égaliseur 4 bandes") + (hasEq ? fr ("  (déjà sur cette piste)") : juce::String()), ! hasEq);
     m.addItem (2, fr ("Compresseur") + (hasComp ? fr ("  (déjà sur cette piste)") : juce::String()), ! hasComp);
 
-    m.addSectionHeader ("PLUGINS VST3");
+    m.addSectionHeader (fr ("PLUGINS VST3"));
     auto& host = core.getPluginHost();
     const auto types = host.list.getTypes();
     if (types.isEmpty())

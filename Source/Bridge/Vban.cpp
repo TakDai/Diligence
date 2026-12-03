@@ -1,4 +1,5 @@
 #include "Vban.h"
+#include "../Core/AppInfo.h"
 #include "../Core/Text.h"
 #include <chrono>
 #include <thread>
@@ -19,7 +20,7 @@ namespace
 
     juce::File configFile()
     {
-        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Diligence").getChildFile ("vban.txt");
+        return AppInfo::dataFolder().getChildFile ("vban.txt");
     }
 }
 

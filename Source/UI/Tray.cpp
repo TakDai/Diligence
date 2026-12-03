@@ -49,7 +49,7 @@ void TrayIcon::mouseDown (const juce::MouseEvent& e)
     }
 
     juce::PopupMenu m;
-    m.addSectionHeader ("Diligence");
+    m.addSectionHeader (fr ("Diligence"));
     m.addItem (fr ("Ouvrir Diligence"), [this] { show(); });
     m.addItem (fr ("Cacher la fenêtre (le son continue)"), isShown(), false, [this] { hide(); });
     m.addSeparator();

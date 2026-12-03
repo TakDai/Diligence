@@ -964,7 +964,7 @@ int main()
     juce::ScopedJuceInitialiser_GUI init;   // nécessaire pour MessageManager (MidiMapper)
     juce::UnitTestRunner runner;
     runner.setAssertOnFailure (false);
-    for (auto* category : { "DSP", "Routage", "MIDI", "Moteur" })
+    for (auto* category : { "DSP", "Routage", "MIDI", "Moteur", "Interface" })
         runner.runTestsInCategory (category);
 
     int failures = 0;
@@ -1148,6 +1148,26 @@ struct AutoUpdaterTests : public juce::UnitTest
         expect (AutoUpdater::findChecksum (sums, "autre.exe").isEmpty());
         expectEquals (juce::SHA256 (juce::String ("test").toRawUTF8(), 4).toHexString(), hash);
         expect (! AutoUpdater::parseReleaseJson ("not json", info));
+
+        beginTest (fr ("Pré-versions et canal bêta (#14)"));
+        expect (AutoUpdater::isNewerVersion ("1.0.0", "1.0.0-beta.3"));
+        expect (! AutoUpdater::isNewerVersion ("1.0.0-beta.3", "1.0.0"));
+        expect (AutoUpdater::isNewerVersion ("v1.0.0-beta.10", "1.0.0-beta.9"));
+        expect (AutoUpdater::isNewerVersion ("1.0.0-rc.1", "1.0.0-beta.4"));
+        expect (AutoUpdater::isNewerVersion ("1.0.0-beta.1", "0.20.6"));
+        expect (! AutoUpdater::isNewerVersion ("1.0.0-beta.2", "1.0.0-beta.2"));
+
+        const juce::String list = R"json([
+            { "tag_name": "v1.0.0-beta.2", "prerelease": true,  "draft": false, "assets": [] },
+            { "tag_name": "v1.1.0",        "prerelease": false, "draft": true,  "assets": [] },
+            { "tag_name": "v0.20.6",       "prerelease": false, "draft": false, "assets": [] },
+            { "tag_name": "v1.0.0-beta.1", "prerelease": true,  "draft": false, "assets": [] }
+        ])json";
+        expect (AutoUpdater::parseReleaseListJson (list, true, info));
+        expectEquals (info.version, juce::String ("1.0.0-beta.2"));
+        expect (AutoUpdater::parseReleaseListJson (list, false, info));
+        expectEquals (info.version, juce::String ("0.20.6"));
+        expect (! AutoUpdater::parseReleaseListJson ("{}", true, info));
     }
 };
 static AutoUpdaterTests autoUpdaterTests;
@@ -1224,3 +1244,93 @@ struct ProfileTests : public juce::UnitTest
     }
 };
 static ProfileTests profileTests;
+
+
+//==============================================================================
+#include "../Source/Core/SessionMigration.h"
+
+/** Sessions enregistrées avec un autre nombre de voies (interfaces à plus de 16 entrées, #9). */
+struct StripCountMigrationTests : public juce::UnitTest
+{
+    StripCountMigrationTests() : juce::UnitTest ("Sessions et nombre de voies", "Moteur") {}
+
+    static juce::var route (int src, int dst)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("src", src);
+        o->setProperty ("dst", dst);
+        o->setProperty ("gain", 1.0f);
+        o->setProperty ("mono", true);
+        return juce::var (o);
+    }
+
+    void runTest() override
+    {
+        using namespace diligence;
+        const int firstInput = 2 + AudioEngine::numBuses * 2 + AudioEngine::numExtIns * 2;
+
+        beginTest (fr ("16 voies vers 24 : les tranches glissent, le reste ne bouge pas"));
+        juce::Array<juce::var> list { route (3, 0), route (firstInput + 5, 1), route (firstInput + 16 + 2, 2) };
+        auto out = SessionMigration::remapMatrixForStripCount (juce::var (list), 16, 24);
+        expectEquals (out.size(), 3);
+        expectEquals ((int) out[0]["src"], 3);                       // bus : inchangé
+        expectEquals ((int) out[1]["src"], firstInput + 5);          // entrée directe 6 : inchangée
+        expectEquals ((int) out[2]["src"], firstInput + 24 + 2);     // tranche 3 : après les 24 entrées
+        expect ((bool) out[2]["mono"]);                              // options de l'envoi gardées
+
+        beginTest (fr ("24 voies vers 16 : les voies absentes sont abandonnées"));
+        juce::Array<juce::var> wide { route (firstInput + 20, 0), route (firstInput + 24 + 1, 1), route (firstInput + 24 + 20, 2) };
+        out = SessionMigration::remapMatrixForStripCount (juce::var (wide), 24, 16);
+        expectEquals (out.size(), 1);
+        expectEquals ((int) out[0]["src"], firstInput + 16 + 1);
+
+        beginTest (fr ("Même nombre de voies : rien ne change"));
+        out = SessionMigration::remapMatrixForStripCount (juce::var (list), 16, 16);
+        expectEquals ((int) out[2]["src"], firstInput + 16 + 2);
+    }
+};
+static StripCountMigrationTests stripCountMigrationTests;
+
+
+//==============================================================================
+/** Fichiers de traduction (Resources/lang) : chaque ligne se lit, et la traduction garde la forme du texte d'origine. */
+struct TranslationFileTests : public juce::UnitTest
+{
+    TranslationFileTests() : juce::UnitTest ("Traductions", "Interface") {}
+
+    static int count (const juce::String& s, const juce::String& what)
+    {
+        int n = 0;
+        for (int i = s.indexOf (what); i >= 0; i = s.indexOf (i + what.length(), what))
+            ++n;
+        return n;
+    }
+
+    void runTest() override
+    {
+        for (auto& file : juce::File (DILIGENCE_LANG_DIR).findChildFiles (juce::File::findFiles, false, "*.txt"))
+        {
+            beginTest (file.getFileName());
+            const juce::LocalisedStrings strings (file, false);
+            expect (strings.getLanguageName().isNotEmpty(), "ligne « language: » absente");
+            const auto& map = strings.getMappings();
+            expect (map.size() > 100, "fichier presque vide");
+            for (int i = 0; i < map.size(); ++i)
+            {
+                const auto src = map.getAllKeys()[i], dst = map.getAllValues()[i];
+                const auto what = file.getFileName() + " : " + src;
+                // Typographie française : « : », « ; », « ? » et les guillemets « » prennent une espace qui disparaît
+                // dans d'autres langues (« : non branché » → ": not connected", « Enregistrer « » → "Save “").
+                bool leadOk = src.startsWithChar (' ') == dst.startsWithChar (' ');
+                for (auto* p : { " :", " ;", " ?", " !", " \xc2\xbb" })
+                    leadOk = leadOk || src.startsWith (juce::String::fromUTF8 (p));
+                const bool trailOk = src.endsWithChar (' ') == dst.endsWithChar (' ')
+                                     || src.endsWith (juce::String::fromUTF8 ("\xc2\xab "));
+                expect (leadOk, "espace de début différent : " + what);
+                expect (trailOk, "espace de fin différent : " + what);
+                expectEquals (count (dst, "\n"), count (src, "\n"), "retours à la ligne différents : " + what);
+            }
+        }
+    }
+};
+static TranslationFileTests translationFileTests;

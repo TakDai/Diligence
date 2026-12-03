@@ -48,7 +48,7 @@ GroupCard::GroupCard (AppCore& c, int b)
     }
     else
     {
-        nameLabel.setText ("MASTER", juce::dontSendNotification);
+        nameLabel.setText (fr ("MASTER"), juce::dontSendNotification);
         fader.setParameter (&core.engine.masterFader);
         mute.setParameter (&core.engine.masterMute);
     }

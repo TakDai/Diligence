@@ -1,0 +1,19 @@
+DILIGENCE - VERSION PORTABLE
+============================
+
+1. Décompressez ce dossier où vous voulez (clé USB, disque externe, D:\Outils…).
+2. Lancez Diligence.exe.
+
+Tout ce que Diligence enregistre (session, configurations, profils, journal) va dans
+le sous-dossier « data » à côté de Diligence.exe. Rien n'est écrit dans %APPDATA%
+ni dans le registre de Windows : pour tout effacer, supprimez simplement le dossier.
+
+Différences avec la version installée :
+- pas de démarrage automatique avec Windows ;
+- pas de pilote ASIO virtuel ni de plugin OBS (prenez l'installateur pour ces deux options) ;
+- les mises à jour ouvrent la page de téléchargement au lieu de s'installer seules.
+
+Pour repasser en mode normal, supprimez le fichier « Diligence.portable ».
+
+Aide : https://github.com/TakDai/Diligence/blob/main/docs/GUIDE.md
+Licence : GNU AGPL v3.0 (voir LICENCE.txt)

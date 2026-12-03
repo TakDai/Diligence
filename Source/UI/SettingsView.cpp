@@ -1,16 +1,20 @@
 #include "SettingsView.h"
+#include "../Core/AppInfo.h"
 #include "../Devices/ProfileRegistry.h"
 #include "Tray.h"
 #include "Configs.h"
 #include "../Bridge/MatrixEngine.h"
 #include "../Core/AutoUpdater.h"
+#include "../Core/Language.h"
+#include "Modules.h"
+#include "Welcome.h"
 
 namespace diligence
 {
 
 namespace
 {
-    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "VB-Matrix / VASIO", "VBAN réseau", "Diagnostic matériel", "Journal (logs)" };
+    const char* sectionNames[] = { "Interface audio", "Entrées / sorties Windows", "Contrôleurs MIDI", "Plugins VST3", "Session", "Affichage", "Modules", "VB-Matrix / VASIO", "VBAN réseau", "Diagnostic matériel", "Journal (logs)", "À propos" };
     const char* sectionTitles[] = {
         "INTERFACE AUDIO",
         "ENTRÉES / SORTIES WINDOWS",
@@ -18,10 +22,12 @@ namespace
         "PLUGINS VST3",
         "SESSION",
         "AFFICHAGE",
+        "MODULES",
         "VB-MATRIX / VASIO / VBAN",
         "VBAN RÉSEAU (NATIF)",
         "DIAGNOSTIC MATÉRIEL & PILOTE",
         "JOURNAL DE LOGS (DILIGENCE.LOG)",
+        "À PROPOS DE DILIGENCE",
     };
     const char* sectionHelp[] = {
         "Le pilote et l'interface audio principale qu'utilise Diligence (ASIO recommandé pour la latence minimale). "
@@ -35,14 +41,18 @@ namespace
         "(bouton FX des tranches de la console). Lancez une recherche après avoir installé un nouveau plugin.",
         "Une configuration garde tout le réglage du moment : console, effets, grille, VB-Matrix, sortie des applis, liens MIDI. "
         "Rappel rapide : pastille CONFIG en haut. L'interface audio et les réglages de ce PC ne changent pas au chargement.",
-        "La taille de l'interface, les animations et l'aide au survol. Ces réglages sont propres à ce PC "
+        "La taille de l'interface, la langue, les animations et l'aide au survol. Ces réglages sont propres à ce PC "
         "(ils ne changent pas avec la session).",
+        "Chaque setup n'affiche que ce dont il a besoin. Un module masqué ne coupe rien dans le son : "
+        "ses pages et ses boutons disparaissent seulement de l'interface.",
         "Active ou coupe chaque entrée/sortie de VB-Matrix (VAIO, VASIO pour Ableton, VBAN…). Un slot hors ligne ne passe aucun son. "
         "Pour Ableton : choisissez « VB-Audio Matrix VASIO8 » comme pilote ASIO, activez VASIO8, puis patchez-le dans la grille ou les groupes.",
         "VBAN natif : Diligence reçoit et envoie de l'audio sur le réseau (PC, téléphone, Voicemeeter, VB-Matrix, OBS…) sans autre logiciel. "
         "Les points d'accès ci-dessous apparaissent comme des périphériques dans les entrées / sorties Windows, la grille et les groupes.",
         "Informations sur le profil matériel actif, les entrées/sorties détectées et le diagnostic du pilote ASIO.",
         "Journal détaillé du démarrage, de l'interface audio, de VB-Matrix et des captures Windows (utile pour diagnostiquer un problème).",
+        "La version installée, l'aide en ligne, le code source et la licence. Diligence est gratuit et libre : "
+        "si l'application vous rend service, vous pouvez soutenir son développement.",
     };
 }
 
@@ -195,10 +205,10 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     mappingList.setOutlineThickness (1);
     add (mappingList, midiSection);
 
-    modeBox.addItem ("Absolu (potard / fader)", 1);
+    modeBox.addItem (fr ("Absolu (potard / fader)"), 1);
     modeBox.addItem (fr ("Relatif - complément à 2 (encodeur)"), 2);
-    modeBox.addItem ("Relatif - centre 64 (encodeur)", 3);
-    modeBox.addItem ("Bascule (bouton)", 4);
+    modeBox.addItem (fr ("Relatif - centre 64 (encodeur)"), 3);
+    modeBox.addItem (fr ("Bascule (bouton)"), 4);
     modeBox.addItem (fr ("Momentané (bouton)"), 5);
     modeBox.setTextWhenNothingSelected (fr ("Mode du lien sélectionné"));
     modeBox.setEnabled (false);
@@ -296,7 +306,7 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
                          juce::dontSendNotification);
     sessionInfo.setColour (juce::Label::textColourId, Colours::textDim);
     add (sessionInfo, session);
-    configCaption.setText ("CONFIGURATIONS", juce::dontSendNotification);
+    configCaption.setText (fr ("CONFIGURATIONS"), juce::dontSendNotification);
     configCaption.setFont (juce::FontOptions (12.0f, juce::Font::bold));
     configCaption.setColour (juce::Label::textColourId, Colours::textDim);
     add (configCaption, session);
@@ -369,6 +379,25 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     add (updateAutoToggle, session);
     add (updateCheckButton, session);
     add (updateStatus, session);
+    add (updateChannelCaption, session);
+    add (updateChannelBox, session);
+    updateChannelCaption.setText (fr ("Canal de mise à jour"), juce::dontSendNotification);
+    updateChannelCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    updateChannelBox.addItem (fr ("Stable : versions testées (recommandé)"), 1);
+    updateChannelBox.addItem (fr ("Bêta : nouveautés en avant-première, peut contenir des bugs"), 2);
+    updateChannelBox.setSelectedId (core.getUpdateChannel() + 1, juce::dontSendNotification);
+    updateChannelBox.setTooltip (fr ("Bêta : Diligence propose aussi les pré-versions publiées sur GitHub. "
+                                     "Revenir en Stable n'installe rien : la prochaine version stable remplacera la bêta."));
+    updateChannelBox.onChange = [this]
+    {
+        core.setUpdateChannel (updateChannelBox.getSelectedId() - 1);
+        core.saveSession (AppCore::getDefaultSessionFile());
+    };
+    if (AppInfo::isPortable())
+    {
+        autoStartToggle.setEnabled (false);
+        autoStartToggle.setTooltip (fr ("Indisponible en version portable (rien n'est écrit dans le registre de Windows)."));
+    }
     trayMinToggle.setToggleState (core.isTrayOnMinimise(), juce::dontSendNotification);
     trayCloseToggle.setToggleState (core.isTrayOnClose(), juce::dontSendNotification);
     autoStartToggle.setToggleState (Tray::isStartWithWindows(), juce::dontSendNotification);
@@ -379,14 +408,14 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     updateAutoToggle.onClick = [this] { core.setAutoCheckUpdatesEnabled (updateAutoToggle.getToggleState()); };
     updateStatus.setColour (juce::Label::textColourId, Colours::textDim);
     updateStatus.setFont (juce::FontOptions (12.5f));
-    updateStatus.setText (fr ("Version installée : v") + juce::String (JUCE_APPLICATION_VERSION_STRING), juce::dontSendNotification);
+    updateStatus.setText (fr ("Version installée : v") + AppInfo::version(), juce::dontSendNotification);
     updateCheckButton.onClick = [this]
     {
         updateCheckButton.setEnabled (false);
         updateStatus.setText (fr ("Vérification des mises à jour…"), juce::dontSendNotification);
-        const juce::String curVersion (JUCE_APPLICATION_VERSION_STRING);
+        const juce::String curVersion (AppInfo::version());
         juce::Component::SafePointer<SettingsView> safe (this);
-        AutoUpdater::checkAsync (curVersion, [safe, curVersion] (bool ok, bool hasUpdate,
+        AutoUpdater::checkAsync (curVersion, (AutoUpdater::Channel) core.getUpdateChannel(), [safe, curVersion] (bool ok, bool hasUpdate,
                                                                  const AutoUpdater::ReleaseInfo& info,
                                                                  const juce::String& error)
         {
@@ -535,14 +564,68 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     };
     logRevealButton.onClick  = [this]
     {
-        const auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Diligence");
+        const auto dir = AppInfo::dataFolder();
         const auto f = dir.getChildFile (logPrevToggle.getToggleState() ? "diligence-precedent.log" : "diligence.log");
         if (f.existsAsFile()) f.revealToUser();
         else                  dir.startAsProcess();
     };
 
+    // ---- Modules ----
+    for (int m = 0; m < Modules::numModules; ++m)
+    {
+        auto* t = moduleToggles.add (new juce::ToggleButton (Modules::name ((Modules::Id) m)));
+        t->setToggleState (Modules::isEnabled ((Modules::Id) m), juce::dontSendNotification);
+        t->onClick = [this, t, m]
+        {
+            Modules::setEnabled ((Modules::Id) m, t->getToggleState());
+            resized();
+            showSection (current);
+        };
+        add (*t, modulesSection);
+        auto* n = moduleNotes.add (new juce::Label ({}, Modules::description ((Modules::Id) m)));
+        n->setFont (juce::FontOptions (12.0f));
+        n->setColour (juce::Label::textColourId, Colours::textDim);
+        add (*n, modulesSection);
+    }
+    add (welcomeButton, modulesSection);
+    welcomeButton.onClick = [this]
+    {
+        Welcome::open (core, [this] { showSection (audio); });
+    };
+
+    // ---- 11. À propos ----
+    aboutVersion.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+    aboutVersion.setText ("Diligence v" + AppInfo::version()
+                              + (AppInfo::isPrerelease() ? fr (" (bêta)") : juce::String())
+                              + (AppInfo::isPortable() ? fr (" · version portable") : juce::String()),
+                          juce::dontSendNotification);
+    aboutText.setFont (juce::FontOptions (12.5f));
+    aboutText.setColour (juce::Label::textColourId, Colours::textDim);
+    aboutText.setJustificationType (juce::Justification::topLeft);
+    aboutText.setText (fr ("Console de mixage et de routage audio pour Windows, gratuite et libre (licence AGPLv3).\n"
+                           "Développée sur temps libre : chaque soutien aide à acheter du matériel de test et à ajouter "
+                           "de nouvelles interfaces audio.\n\n"
+                           "Données de l'utilisateur : ") + AppInfo::dataFolder().getFullPathName(),
+                       juce::dontSendNotification);
+    for (auto* comp : std::initializer_list<juce::Component*> { &aboutVersion, &aboutText, &guideButton, &githubButton, &releasesButton, &licenseButton })
+        add (*comp, about);
+    if (AppInfo::hasPatreon())
+        add (patreonButton, about);
+    patreonButton.setColour (juce::TextButton::buttonColourId, Colours::lcd.darker (0.35f));
+    patreonButton.setColour (juce::TextButton::textColourOffId, Colours::text);
+    patreonButton.onClick  = [] { juce::URL (AppInfo::patreonUrl).launchInDefaultBrowser(); };
+    guideButton.onClick    = [] { juce::URL (AppInfo::guideUrl).launchInDefaultBrowser(); };
+    githubButton.onClick   = [] { juce::URL (AppInfo::repoUrl).launchInDefaultBrowser(); };
+    releasesButton.onClick = [] { juce::URL (AppInfo::releasesUrl).launchInDefaultBrowser(); };
+    licenseButton.onClick  = []
+    {
+        const auto local = AppInfo::executableFolder().getChildFile ("LICENCE.txt");
+        if (local.existsAsFile()) local.startAsProcess();
+        else                      juce::URL (AppInfo::licenseUrl).launchInDefaultBrowser();
+    };
+
     // ---- 6. Affichage ----
-    scaleCaption.setText ("Taille d'affichage", juce::dontSendNotification);
+    scaleCaption.setText (fr ("Taille d'affichage"), juce::dontSendNotification);
     scaleCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
     add (scaleCaption, display);
     add (scaleBox, display);
@@ -563,6 +646,26 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     scaleNote.setJustificationType (juce::Justification::topLeft);
     add (scaleNote, display);
     add (animToggle, display);
+    languageCaption.setText (fr ("Langue"), juce::dontSendNotification);
+    languageCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    add (languageCaption, display);
+    add (languageBox, display);
+    add (languageNote, display);
+    languageBox.addItem (fr ("Automatique (langue de Windows)"), 1);
+    languageBox.addItem ("Français", 2);
+    languageBox.addItem ("English", 3);
+    languageBox.setSelectedId (juce::jmax (1, Language::availableCodes().indexOf (UiPrefs::languageChoice()) + 1), juce::dontSendNotification);
+    languageNote.setFont (juce::FontOptions (12.5f));
+    languageNote.setColour (juce::Label::textColourId, Colours::textDim);
+    languageNote.setText (fr ("La nouvelle langue s'applique au prochain démarrage de Diligence. "
+                              "Traductions : Resources/lang sur GitHub, toute aide est la bienvenue."),
+                          juce::dontSendNotification);
+    languageBox.onChange = [this]
+    {
+        const auto code = Language::availableCodes()[languageBox.getSelectedId() - 1];
+        if (code.isNotEmpty())
+            UiPrefs::setLanguageChoice (code);
+    };
     animToggle.setToggleState (UiPrefs::animationsEnabled(), juce::dontSendNotification);
     animToggle.onClick = [this] { UiPrefs::setAnimationsEnabled (animToggle.getToggleState()); };
     refreshScaleBox();
@@ -653,9 +756,25 @@ SettingsView::~SettingsView()
     core.midi.onLearned = nullptr;
 }
 
+bool SettingsView::isSectionAvailable (int section) const
+{
+    switch (section)
+    {
+        case midiSection: return Modules::isEnabled (Modules::midi);
+        case vbmatrix:    return Modules::isEnabled (Modules::vbMatrix);
+        case vban:        return Modules::isEnabled (Modules::vban);
+        case tascam:      return Modules::isEnabled (Modules::hardwareDiag);
+        default:          return true;
+    }
+}
+
 void SettingsView::showSection (int index)
 {
     current = juce::jlimit (0, numSections - 1, index);
+    if (! isSectionAvailable (current))
+        current = audio;
+    for (int i = 0; i < moduleToggles.size(); ++i)
+        moduleToggles[i]->setToggleState (Modules::isEnabled ((Modules::Id) i), juce::dontSendNotification);
     for (int i = 0; i < navButtons.size(); ++i)
         navButtons[i]->setToggleState (i == current, juce::dontSendNotification);
     navIndicator.update();
@@ -845,8 +964,12 @@ void SettingsView::resized()
     auto r = getLocalBounds();
     auto nav = r.removeFromLeft (230);
     nav.removeFromTop (40);
-    for (auto* b : navButtons)
-        b->setBounds (nav.removeFromTop (38));
+    for (int i = 0; i < navButtons.size(); ++i)
+    {
+        navButtons[i]->setVisible (isSectionAvailable (i));   // modules masqués : leur page disparaît du menu
+        if (navButtons[i]->isVisible())
+            navButtons[i]->setBounds (nav.removeFromTop (38));
+    }
     navIndicator.update (false);
 
     content = r.reduced (28, 18).withWidth (juce::jmin (960, r.getWidth() - 56));
@@ -983,6 +1106,9 @@ void SettingsView::resized()
         updateCheckButton.setBounds (line3.removeFromLeft (210).reduced (0, 2));
         line3.removeFromLeft (10);
         updateStatus.setBounds (line3.withWidth (juce::jmin (line3.getWidth(), 680)));
+        auto line4 = s.removeFromTop (30);
+        updateChannelCaption.setBounds (line4.removeFromLeft (190));
+        updateChannelBox.setBounds (line4.removeFromLeft (470).reduced (0, 2));
     }
 
     // 6. Affichage
@@ -993,6 +1119,11 @@ void SettingsView::resized()
         scaleBox.setBounds (line.removeFromLeft (300).reduced (0, 2));
         d.removeFromTop (8);
         scaleNote.setBounds (d.removeFromTop (54).withWidth (juce::jmin (d.getWidth(), 900)));
+        d.removeFromTop (10);
+        auto langLine = d.removeFromTop (30);
+        languageCaption.setBounds (langLine.removeFromLeft (170));
+        languageBox.setBounds (langLine.removeFromLeft (300).reduced (0, 2));
+        languageNote.setBounds (d.removeFromTop (22).withWidth (juce::jmin (d.getWidth(), 900)));
         d.removeFromTop (16);
         animToggle.setBounds (d.removeFromTop (28).withWidth (juce::jmin (d.getWidth(), 900)));
         infoViewToggle.setBounds (d.removeFromTop (28).withWidth (juce::jmin (d.getWidth(), 900)));
@@ -1063,11 +1194,44 @@ void SettingsView::resized()
         lg.removeFromTop (6);
         logViewer.setBounds (lg);
     }
+
+    // Modules
+    {
+        auto mo = body;
+        for (int i = 0; i < moduleToggles.size(); ++i)
+        {
+            moduleToggles[i]->setBounds (mo.removeFromTop (26).withWidth (juce::jmin (mo.getWidth(), 700)));
+            moduleNotes[i]->setBounds (mo.removeFromTop (20).withTrimmedLeft (28).withWidth (juce::jmin (mo.getWidth(), 860)));
+            mo.removeFromTop (10);
+        }
+        mo.removeFromTop (8);
+        welcomeButton.setBounds (mo.removeFromTop (32).withWidth (360).reduced (0, 2));
+    }
+
+    // 11. À propos
+    {
+        auto a = body;
+        aboutVersion.setBounds (a.removeFromTop (26));
+        a.removeFromTop (4);
+        aboutText.setBounds (a.removeFromTop (84).withWidth (juce::jmin (a.getWidth(), 900)));
+        a.removeFromTop (10);
+        if (AppInfo::hasPatreon())
+        {
+            patreonButton.setBounds (a.removeFromTop (36).withWidth (260).reduced (0, 2));
+            a.removeFromTop (12);
+        }
+        auto line = a.removeFromTop (30);
+        for (auto* b : { &guideButton, &githubButton, &releasesButton, &licenseButton })
+        {
+            b->setBounds (line.removeFromLeft (180).reduced (0, 2));
+            line.removeFromLeft (8);
+        }
+    }
 }
 
 void SettingsView::refreshLogs()
 {
-    const auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Diligence");
+    const auto dir = AppInfo::dataFolder();
     const auto f = dir.getChildFile (logPrevToggle.getToggleState() ? "diligence-precedent.log" : "diligence.log");
     logPathLabel.setText (f.getFullPathName(), juce::dontSendNotification);
     if (! f.existsAsFile())
@@ -1296,8 +1460,7 @@ void SettingsView::exportActiveProfile()
         profile.status = "community";
     }
 
-    const auto folder = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                            .getChildFile ("Diligence").getChildFile ("profiles");
+    const auto folder = AppInfo::dataFolder().getChildFile ("profiles");
     folder.createDirectory();
     const auto file = folder.getChildFile (profile.id + ".json");
     if (file.replaceWithText (juce::JSON::toString (ProfileRegistry::toJson (profile))))

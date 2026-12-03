@@ -1,4 +1,6 @@
 #include "MainComponent.h"
+#include "../Core/AppInfo.h"
+#include "Modules.h"
 #include "Tray.h"
 #include "Configs.h"
 #include "BugReport.h"
@@ -32,8 +34,8 @@ HeaderBar::HeaderBar (AppCore& c) : core (c)
         addAndMakeVisible (b);
     }
     windowButtons[0]->setTooltip (fr ("Réduire (dans la zone de notification si l'option est active, voir Paramètres → Session)"));
-    windowButtons[1]->setTooltip ("Agrandir / restaurer");
-    windowButtons[2]->setTooltip ("Fermer");
+    windowButtons[1]->setTooltip (fr ("Agrandir / restaurer"));
+    windowButtons[2]->setTooltip (fr ("Fermer"));
     windowButtons[0]->onClick = [this] { Tray::minimiseRequested (*this); };
     windowButtons[1]->onClick = [this] { toggleMaximised(); };
     windowButtons[2]->onClick = [] { Tray::closeRequested(); };
@@ -43,6 +45,12 @@ HeaderBar::HeaderBar (AppCore& c) : core (c)
     bugReportButton.setColour (juce::TextButton::textColourOffId, Colours::solo);
     bugReportButton.onClick = [this] { BugReport::openDialog (core); };
     addAndMakeVisible (bugReportButton);
+    supportButton.setTooltip (fr ("Diligence est gratuit : soutenez son développement sur Patreon"));
+    supportButton.setColour (juce::TextButton::buttonColourId, Colours::lcdBack);
+    supportButton.setColour (juce::TextButton::textColourOffId, Colours::lcd);
+    supportButton.onClick = [] { juce::URL (AppInfo::patreonUrl).launchInDefaultBrowser(); };
+    addChildComponent (supportButton);
+    supportButton.setVisible (AppInfo::hasPatreon());
     startTimerHz (5);
 }
 
@@ -149,7 +157,7 @@ void HeaderBar::paint (juce::Graphics& g)
 
     bool midiOk = false;
     const auto midiText = core.getMidiSummary (midiOk);
-    if (right.getWidth() >= 74)
+    if (right.getWidth() >= 74 && Modules::isEnabled (Modules::midi))
         pill ("MIDI", midiFlash > 0 ? fr ("reçu") : midiText, 74, midiFlash > 0 ? Colours::learn : midiOk ? Colours::on : Colours::raised);
 
     // CPU avec barre
@@ -176,7 +184,7 @@ void HeaderBar::paint (juce::Graphics& g)
     }
 
     if (showLatency)
-        pill ("LATENCE", latencyText, 82, {});
+        pill (fr ("LATENCE"), latencyText, 82, {});
     if (right.getWidth() >= 82)
         bufferPill = pill (juce::String ("BUFFER ") + juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xbe")), bufferText, 82, {});
     if (right.getWidth() >= 86)
@@ -272,7 +280,7 @@ void HeaderBar::mouseDown (const juce::MouseEvent& e)
     if (bufferPill.contains (e.getPosition()))
     {
         const double sr = dev->getCurrentSampleRate() > 0 ? dev->getCurrentSampleRate() : 48000.0;
-        m.addSectionHeader ("Taille de buffer");
+        m.addSectionHeader (fr ("Taille de buffer"));
         for (auto b : core.getAvailableBufferSizes())
             m.addItem (b, juce::String (b) + fr (" éch.  (") + juce::String (1000.0 * b / sr, 1) + " ms)", true,
                        b == dev->getCurrentBufferSizeSamples());
@@ -306,6 +314,11 @@ void HeaderBar::resized()
         windowButtons[i]->setBounds (wb.removeFromRight (40));
     wb.removeFromRight (6);
     bugReportButton.setBounds (wb.removeFromRight (46).reduced (0, 3));
+    if (supportButton.isVisible())
+    {
+        wb.removeFromRight (6);
+        supportButton.setBounds (wb.removeFromRight (78).reduced (0, 3));
+    }
     r.removeFromTop (8);
     r.removeFromLeft (176);
     const bool narrow = getWidth() < 1300;   // fenêtre étroite : onglets plus serrés, place pour les pastilles
@@ -359,6 +372,15 @@ MainComponent::MainComponent (AppCore& c) : core (c), header (c)
     if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
         area = d->userArea;
     setSize (juce::jmin (1720, area.getWidth() * 92 / 100), juce::jmin (960, area.getHeight() * 90 / 100));
+}
+
+void MainComponent::showSettingsSection (int section)
+{
+    header.setPage (2);
+    tabs.setCurrentTabIndex (2);
+    if (auto* sv = dynamic_cast<SettingsView*> (tabs.getTabContentComponent (2)))
+        sv->showSection (section);
+    pageFade.start();
 }
 
 void MainComponent::addPages()

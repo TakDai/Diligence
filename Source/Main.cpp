@@ -1,10 +1,13 @@
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "Core/AppInfo.h"
+#include "Core/Language.h"
 #include "Core/AppCore.h"
 #include "Bridge/AppCapture.h"
 #include "UI/MainComponent.h"
 #include "UI/FxView.h"
 #include "UI/Tray.h"
 #include "UI/Splash.h"
+#include "UI/Welcome.h"
 #include "Core/Activity.h"
 #include "Core/AutoUpdater.h"
 #include "Core/Text.h"
@@ -68,7 +71,7 @@ class DiligenceApplication : public juce::JUCEApplication
 {
 public:
     const juce::String getApplicationName() override    { return JUCE_APPLICATION_NAME_STRING; }
-    const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
+    const juce::String getApplicationVersion() override { return AppInfo::version(); }
     bool moreThanOneInstanceAllowed() override          // un seul accès à l'ASIO à la fois (sauf l'outil de renommage)
     {
         return getCommandLineParameters().contains ("--rename-endpoints");
@@ -92,14 +95,15 @@ public:
         }
 
         // journal lisible sur place : %APPDATA%\Diligence\diligence.log (gardé sous ~1 Mo)
-        const auto logFile = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                                 .getChildFile ("Diligence").getChildFile ("diligence.log");
+        const auto logFile = AppInfo::dataFolder().getChildFile ("diligence.log");
         logFile.getParentDirectory().createDirectory();
         if (logFile.existsAsFile())   // le journal du lancement précédent est gardé à côté
             logFile.moveFileTo (logFile.getSiblingFile ("diligence-precedent.log"));
         logger = std::make_unique<juce::FileLogger> (logFile, "Diligence " + getApplicationVersion() + " : "
                                                      + juce::Time::getCurrentTime().toString (true, true), 1024 * 1024);
         juce::Logger::setCurrentLogger (logger.get());
+        Language::apply (UiPrefs::languageChoice());   // avant toute fenêtre : les textes sont traduits à leur création
+        juce::Logger::writeToLog ("Langue de l'interface : " + Language::resolve (UiPrefs::languageChoice()));
         stallWatch = std::make_unique<StallWatch>();
 
         // Démarrage en étapes : entre deux étapes la boucle des messages reprend la main, l'écran de démarrage se
@@ -129,6 +133,9 @@ public:
             case 0:
             {
                 Activity::Scope act ("démarrage de Diligence (session, plugins)");
+                firstRun = ! AppCore::getDefaultSessionFile().existsAsFile();
+                if (! firstRun && ! Modules::welcomeDone())
+                    Modules::setWelcomeDone (true);   // déjà utilisateur avant l'assistant : tout reste affiché
                 core = std::make_unique<AppCore>();
                 core->startupLoadSession();
                 setStep ("Démarrage de VB-Matrix…", 0.4f);
@@ -162,7 +169,21 @@ public:
                     splash->toFront (false);   // s'efface au-dessus de la console déjà dessinée
                     splash->finish ([this] { splash.reset(); });
                 }
-                if (! startHidden)
+                if (! startHidden && ! Modules::welcomeDone())
+                {
+                    // premier lancement : l'assistant s'ouvre une fois la console affichée
+                    juce::Timer::callAfterDelay (900, [this]
+                    {
+                        if (window == nullptr || quitting)
+                            return;
+                        Welcome::open (*core, [this]
+                        {
+                            if (auto* mc = window != nullptr ? dynamic_cast<MainComponent*> (window->getContentComponent()) : nullptr)
+                                mc->showSettingsSection (0);   // Interface audio
+                        });
+                    });
+                }
+                else if (! startHidden)
                     scheduleStartupUpdateCheck();
                 return;
             }
@@ -188,8 +209,8 @@ public:
         {
             if (! token->load() || quitting || core == nullptr)
                 return;
-            const auto current = getApplicationVersion();
-            AutoUpdater::checkAsync (current, [this, token, current] (bool ok, bool hasUpdate,
+            const auto current = AppInfo::version();
+            AutoUpdater::checkAsync (current, (AutoUpdater::Channel) core->getUpdateChannel(), [this, token, current] (bool ok, bool hasUpdate,
                                                                       const AutoUpdater::ReleaseInfo& info,
                                                                       const juce::String&)
             {
@@ -390,7 +411,7 @@ private:
     std::unique_ptr<Autosave> autosave;
     std::unique_ptr<TrayIcon> tray;
     std::unique_ptr<SplashWindow> splash;
-    bool startHidden = false, quitting = false, updateChecked = false;
+    bool startHidden = false, quitting = false, updateChecked = false, firstRun = false;
     std::shared_ptr<std::atomic<bool>> appAlive = std::make_shared<std::atomic<bool>> (true);
 };
 

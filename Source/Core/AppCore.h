@@ -41,6 +41,16 @@ public:
     bool loadSession (const juce::File& file);
     static juce::File getDefaultSessionFile();
 
+    /**
+        Profil de départ, avant l'ouverture de l'interface audio : il fixe le nombre de voies de la console
+        pour toute la durée du lancement. Au-delà de 16, le nombre vient de la dernière interface détectée
+        (« consoleStrips » dans la session), plafonné à AudioEngine::maxChannels (#9).
+    */
+    static DeviceProfile makeStartupProfile (const juce::File& sessionFile);
+
+    /** Entrées de l'interface détectée que la console ne peut pas afficher avant un redémarrage (0 = aucune). */
+    int getInputsPendingRestart() const noexcept        { return juce::jmax (0, juce::jmin (detectedInputs, AudioEngine::maxChannels) - engine.getNumChannels()); }
+
     //==========================================================================
     // Configurations nommées : des copies de la session (console, effets, grille, VB-Matrix, applis, MIDI) dans
     // %APPDATA%\Diligence\Configurations, à rappeler en un clic. L'interface audio et les réglages propres au PC
@@ -197,6 +207,9 @@ public:
 
     bool isAutoCheckUpdatesEnabled() const noexcept    { return autoCheckUpdates; }
     void setAutoCheckUpdatesEnabled (bool on)          { autoCheckUpdates = on; }
+    /** Canal de mise à jour : 0 = Stable, 1 = Bêta (pré-versions comprises). */
+    int getUpdateChannel() const noexcept               { return updateChannel; }
+    void setUpdateChannel (int c)                       { updateChannel = juce::jlimit (0, 1, c); }
     juce::String getSkippedUpdateVersion() const       { return skippedUpdateVersion; }
     void setSkippedUpdateVersion (const juce::String& v) { skippedUpdateVersion = v; }
 
@@ -310,6 +323,9 @@ public:
     DeviceProfile activeProfile;
     const DeviceProfile& profile;
     void adaptProfileToDevice();
+    int detectedInputs = 0;   // entrées de la dernière interface détectée
+    juce::String lastWideDeviceNotice;
+    void noteDetectedInputs (const juce::String& deviceName, int numInputs);
     ParameterStore params;
     RoutingMatrix matrix;
     AudioEngine engine;
@@ -442,6 +458,7 @@ private:
     juce::String alignSummary;
     bool infoView = false;   // son des bus publié pour le plugin OBS
     bool autoCheckUpdates = true;
+    int updateChannel = 0;
     juce::String skippedUpdateVersion;
 };
 

@@ -1,0 +1,3 @@
+# Bouton « Sponsor » de GitHub. Décommentez la ligne quand la page Patreon existe,
+# avec le même nom que AppInfo::patreonUrl (Source/Core/AppInfo.h).
+# patreon: NomDeLaPage

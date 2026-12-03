@@ -32,7 +32,8 @@ public:
     static constexpr int sessionSectionIndex = 4;   // Session (configurations)
 
 private:
-    enum Section { audio = 0, external, midiSection, plugins, session, display, vbmatrix, vban, tascam, logs, numSections };
+    enum Section { audio = 0, external, midiSection, plugins, session, display, modulesSection, vbmatrix, vban, tascam, logs, about, numSections };
+    bool isSectionAvailable (int section) const;
     NavIndicator navIndicator { *this, true };
 
     // ListBoxModel (liens MIDI)
@@ -64,11 +65,11 @@ private:
     juce::Label audioStatus, bufferNote;
     juce::TextButton findTascamButton { fr ("Détecter ASIO") };
     juce::TextButton repairAudioServiceButton { fr ("Réparer service Windows") };
-    juce::TextButton asioPanelButton { "Panneau du pilote" };
+    juce::TextButton asioPanelButton { fr ("Panneau du pilote") };
 
     // Multi-interface : interfaces audio secondaires simultanées (entrées / sorties matérielles via ClockBridge)
     juce::Label multiTitle, multiHelp;
-    juce::TextButton multiRefreshButton { "Actualiser la liste" };
+    juce::TextButton multiRefreshButton { fr ("Actualiser la liste") };
     struct MultiInterfacePanel : public juce::Component
     {
         explicit MultiInterfacePanel (AppCore& c) : core (c) {}
@@ -102,7 +103,7 @@ private:
     juce::StringArray midiInputIds;
     juce::ListBox mappingList;
     juce::ComboBox modeBox;
-    juce::TextButton deleteMapping { "Supprimer le lien" };
+    juce::TextButton deleteMapping { fr ("Supprimer le lien") };
     juce::Array<MidiMapper::Mapping> mappings;
     juce::Label *midiInputsTitle = nullptr, *mappingTitle = nullptr;
 
@@ -129,18 +130,18 @@ private:
     juce::String shownConfigName;
     int configPoll = 0;
     juce::Label configCaption;
-    juce::TextButton configLoadButton { "Charger" };
+    juce::TextButton configLoadButton { fr ("Charger") };
     juce::TextButton configOverwriteButton { fr ("Enregistrer ici") };
-    juce::TextButton configNewButton { "Nouvelle..." };
-    juce::TextButton configRenameButton { "Renommer..." };
-    juce::TextButton configDeleteButton { "Supprimer" };
+    juce::TextButton configNewButton { fr ("Nouvelle...") };
+    juce::TextButton configRenameButton { fr ("Renommer...") };
+    juce::TextButton configDeleteButton { fr ("Supprimer") };
     void refreshConfigs();
     void updateConfigButtons();
     juce::File selectedConfig() const;
 
-    juce::TextButton saveButton { "Exporter..." };
-    juce::TextButton loadButton { "Importer..." };
-    juce::TextButton revealButton { "Ouvrir le dossier" };
+    juce::TextButton saveButton { fr ("Exporter...") };
+    juce::TextButton loadButton { fr ("Importer...") };
+    juce::TextButton revealButton { fr ("Ouvrir le dossier") };
     juce::ToggleButton infoViewToggle { fr ("Aide au survol : une barre en bas décrit l'élément sous la souris (comme l'Info View d'Ableton)") };
     juce::ToggleButton trayMinToggle { fr ("Le bouton « réduire » cache Diligence dans la zone de notification (icône près de l'horloge)") };
     juce::ToggleButton alignToggle { fr ("Windows suit Diligence : fréquence des VBMatrix et des périphériques utilisés, volume des VBMatrix à 100 %") };
@@ -152,6 +153,8 @@ private:
     juce::ToggleButton updateAutoToggle { fr ("Proposer automatiquement les mises à jour à l'ouverture de Diligence") };
     juce::TextButton updateCheckButton { fr ("Vérifier les mises à jour") };
     juce::Label updateStatus;
+    juce::Label updateChannelCaption;
+    juce::ComboBox updateChannelBox;
     juce::Label sessionInfo;
     std::unique_ptr<juce::FileChooser> chooser;
 
@@ -244,22 +247,37 @@ private:
     // 6. Affichage
     juce::Label scaleCaption, scaleNote;
     juce::ComboBox scaleBox;
+    juce::Label languageCaption, languageNote;
+    juce::ComboBox languageBox;
     juce::ToggleButton animToggle { fr ("Animations de l'interface : onglets, volets et changements de page en douceur (très courtes, sans effet sur le son)") };
     void refreshScaleBox();
     double shownScaleChoice = -1.0;
 
     // 9. TASCAM / Diagnostic matériel
     juce::Label profileInfo, dspNote;
-    juce::TextButton diagButton { "Diagnostic du pilote" };
-    juce::TextButton exportProfileButton { "Exporter le profil" };
+    juce::TextButton diagButton { fr ("Diagnostic du pilote") };
+    juce::TextButton exportProfileButton { fr ("Exporter le profil") };
     void exportActiveProfile();
-    juce::TextButton asioPanelButton2 { "Panneau du pilote" };
+    juce::TextButton asioPanelButton2 { fr ("Panneau du pilote") };
 
     // 10. Journal (logs)
-    juce::TextButton logRefreshButton { "Actualiser" };
+    juce::TextButton logRefreshButton { fr ("Actualiser") };
     juce::ToggleButton logPrevToggle { fr ("Afficher le journal précédent") };
-    juce::TextButton logCopyButton { "Copier le journal" };
-    juce::TextButton logRevealButton { "Ouvrir le fichier" };
+    juce::TextButton logCopyButton { fr ("Copier le journal") };
+    juce::TextButton logRevealButton { fr ("Ouvrir le fichier") };
+
+    // Modules : ce que l'interface affiche pour ce setup
+    juce::OwnedArray<juce::ToggleButton> moduleToggles;
+    juce::OwnedArray<juce::Label> moduleNotes;
+    juce::TextButton welcomeButton { fr ("Relancer l'assistant de premier lancement") };
+
+    // 11. À propos
+    juce::Label aboutVersion, aboutText;
+    juce::TextButton patreonButton { fr ("Soutenir sur Patreon") };
+    juce::TextButton guideButton { fr ("Guide de démarrage") };
+    juce::TextButton githubButton { fr ("Code source (GitHub)") };
+    juce::TextButton releasesButton { fr ("Toutes les versions") };
+    juce::TextButton licenseButton { fr ("Licence AGPLv3") };
     juce::Label logPathLabel;
     juce::TextEditor logViewer;
     void refreshLogs();
