@@ -1,0 +1,44 @@
+name: Tests Linux (sanitizers)
+
+# Compile et lance DiligenceTests sous Linux avec AddressSanitizer et UndefinedBehaviorSanitizer :
+# détecte les accès mémoire invalides et comportements indéfinis du moteur (DSP, routage, ponts d'horloge…).
+# L'application elle-même reste Windows uniquement (ASIO, WASAPI) : voir build-windows.yml.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests-sanitizers:
+    name: DiligenceTests (ASan + UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Dépendances de JUCE
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build libasound2-dev libx11-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxcomposite-dev libxext-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
+
+      - name: Configuration
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDILIGENCE_BUILD_TESTS=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+
+      - name: Compilation
+        run: cmake --build build --target DiligenceTests --parallel
+
+      - name: Tests
+        env:
+          ASAN_OPTIONS: detect_leaks=0:abort_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: ./build/DiligenceTests_artefacts/RelWithDebInfo/DiligenceTests
