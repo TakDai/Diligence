@@ -73,6 +73,8 @@ Source: "{#BuildDir}\Diligence.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AsioDriverDir}\diligence-asio.dll"; DestDir: "{app}"; Flags: ignoreversion regserver 64bit
 #endif
 Source: "..\README.md"; DestDir: "{app}"; DestName: "LISEZMOI.md"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENCE.txt"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\TASCAM-US16x08.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 #ifdef ObsPluginDir
 ; plugin OBS : dans le dossier d'OBS s'il est trouvé, sinon dans le dossier commun des plugins (OBS 28+) [HYPOTHÈSE]
