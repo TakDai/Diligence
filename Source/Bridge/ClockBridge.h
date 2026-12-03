@@ -35,7 +35,8 @@ public:
         storage.clear();
         scratch.setSize (2, maxBlock * 4 + 64);
         readerRateHz = readerRate;
-        nominalRatio.store (writerRate / readerRate);   // échantillons lus en entrée par échantillon produit
+        activeRatio = writerRate / readerRate;          // échantillons lus en entrée par échantillon produit
+        pendingRatio.store (activeRatio);
         target = juce::jmax (64, targetFrames);
         maxPull = maxBlock;
         correction = 0.0;
@@ -59,7 +60,8 @@ public:
     {
         if (writerRate > 0.0 && readerRateHz > 0.0)
         {
-            nominalRatio.store (writerRate / readerRateHz);
+            // Le lecteur ne prend le nouveau ratio qu'en vidant la FIFO : jamais d'ancien audio au nouveau ratio.
+            pendingRatio.store (writerRate / readerRateHz, std::memory_order_relaxed);
             flushPending.store (true, std::memory_order_release);
         }
     }
@@ -94,6 +96,7 @@ public:
 
         if (flushPending.exchange (false, std::memory_order_acquire))
         {
+            activeRatio = pendingRatio.load (std::memory_order_relaxed);
             // Tout ce qui est prêt maintenant a été écrit avant (ou juste après) le changement de fréquence.
             fifo.finishedRead (fifo.getNumReady());
             for (auto& i : interp) i.reset();
@@ -117,7 +120,7 @@ public:
         // Correction lente du ratio : ±0,5 % max, proportionnelle à l'écart au remplissage cible.
         const double error = (double) (available - target) / (double) target;
         correction += 0.002 * (juce::jlimit (-1.0, 1.0, error) * 0.005 - correction);
-        const double ratio = nominalRatio.load (std::memory_order_relaxed) * (1.0 + correction);
+        const double ratio = activeRatio * (1.0 + correction);
 
         const int needed = (int) std::ceil (n * ratio) + 4;
         if (available < needed)
@@ -156,7 +159,8 @@ private:
     juce::AbstractFifo fifo { 4096 };
     juce::AudioBuffer<float> storage, scratch;
     juce::LagrangeInterpolator interp[2];
-    std::atomic<double> nominalRatio { 1.0 };
+    std::atomic<double> pendingRatio { 1.0 };   // posé par l'écrivain (setWriterRate)
+    double activeRatio = 1.0;                    // lecteur seulement
     std::atomic<bool> flushPending { false };
     double readerRateHz = 48000.0, correction = 0.0;
     int target = 512, maxPull = 0;
