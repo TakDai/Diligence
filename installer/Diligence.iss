@@ -1,31 +1,31 @@
 ; ------------------------------------------------------------------------------
 ; Installateur Windows de Diligence (Inno Setup 6.1 ou plus récent)
 ;
-; Normalement on ne le lance pas à la main : installer\Construire-installateur.bat
+; Normalement on ne le lance pas à la main : installer\Construire-installateur.bat (ou la CI GitHub)
 ; compile Diligence puis ce script, et produit dist\Diligence-Setup-<version>.exe.
 ;
-; Ce que fait l'installateur, sans étape manuelle :
-;   1. installe Diligence (exe autonome, runtime C++ inclus) + raccourcis ;
-;   2. si VB-Cable est absent, le télécharge depuis vb-audio.com et l'installe
-;      en silencieux (option, décochée par défaut) ;
-;   3. installe le plugin OBS « Diligence » si OBS Studio est présent (une source audio par bus) ;
-;   4. aucune interface audio imposée : Diligence s'adapte à celle que vous choisissez.
+;   - Installation Standard (recommandée) ou Personnalisée (choix des composants) ;
+;   - français ou anglais selon la langue de Windows ;
+;   - composants : Diligence, pilote « Diligence ASIO » pour les DAW, plugin OBS, profils d'interfaces ;
+;   - options : raccourci Bureau, lancement au démarrage de Windows, VB-Cable (décoché) ;
+;   - la désinstallation demande s'il faut garder les sessions et réglages de l'utilisateur.
 ;
 ; VB-Cable : www.vb-cable.com — VB-CABLE est un donationware, toutes les participations sont bienvenues.
 ; ------------------------------------------------------------------------------
 
 #ifndef AppVersion
-  #define AppVersion "0.4.0"
+  #define AppVersion "0.0.0"
 #endif
 #ifndef BuildDir
   #define BuildDir "..\build\Diligence_artefacts\Release"
 #endif
 
+#define AppUrl      "https://github.com/TakDai/Diligence"
+
 ; [HYPOTHÈSE] lien direct du paquet VB-Cable : à mettre à jour si VB-Audio change de version
 #define VBCableUrl  "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip"
 #define VBCableUrlOld "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip"
 #define VBCablePage "https://vb-audio.com/Cable/"
-#define TascamPage  "https://tascam.com/int/product/us-16x08/download"
 
 [Setup]
 AppId={{6F1D2C4E-8B7A-4E39-9C1D-D11163CE0A42}
@@ -33,70 +33,139 @@ AppName=Diligence
 AppVersion={#AppVersion}
 AppVerName=Diligence {#AppVersion}
 AppPublisher=Diligence
+AppPublisherURL={#AppUrl}
+AppSupportURL={#AppUrl}/issues
+AppUpdatesURL={#AppUrl}/releases
+AppCopyright=Diligence, licence GNU AGPL v3.0
+VersionInfoVersion={#AppVersion}
+VersionInfoDescription=Installateur de Diligence
 DefaultDirName={autopf}\Diligence
 DefaultGroupName=Diligence
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
 OutputDir=..\dist
 OutputBaseFilename=Diligence-Setup-{#AppVersion}
 SetupIconFile=diligence.ico
 WizardImageFile=wizard.bmp
 WizardSmallImageFile=wizard-small.bmp
 UninstallDisplayIcon={app}\Diligence.exe
+UninstallDisplayName=Diligence
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+WizardSizePercent=110
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Windows 10 2004 minimum : nécessaire pour capter le son des applis
 MinVersion=10.0.19041
 PrivilegesRequired=admin
 CloseApplications=yes
+RestartApplications=no
+ShowLanguageDialog=auto
 
 [Languages]
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+fr.TypeStandard=Standard (recommandé)
+en.TypeStandard=Standard (recommended)
+fr.TypeCustom=Personnalisée
+en.TypeCustom=Custom
+fr.CompMain=Diligence (console, routage, effets)
+en.CompMain=Diligence (mixer, routing, effects)
+fr.CompAsio=Pilote « Diligence ASIO » pour Ableton Live, Reaper, FL Studio…
+en.CompAsio="Diligence ASIO" driver for Ableton Live, Reaper, FL Studio…
+fr.CompObs=Plugin OBS Studio (une source audio par groupe)
+en.CompObs=OBS Studio plugin (one audio source per group)
+fr.CompProfiles=Profils d'interfaces audio
+en.CompProfiles=Audio interface profiles
+fr.GroupShortcuts=Raccourcis et démarrage :
+en.GroupShortcuts=Shortcuts and startup:
+fr.TaskDesktop=Créer un raccourci sur le Bureau
+en.TaskDesktop=Create a desktop shortcut
+fr.TaskStartup=Lancer Diligence au démarrage de Windows (réduit dans la zone de notification)
+en.TaskStartup=Start Diligence with Windows (minimised to the notification area)
+fr.GroupDrivers=Pilote tiers optionnel :
+en.GroupDrivers=Optional third-party driver:
+fr.TaskVBCable=Installer VB-Cable (micro virtuel pour Discord ; donationware de www.vb-cable.com, téléchargé depuis vb-audio.com)
+en.TaskVBCable=Install VB-Cable (virtual microphone for Discord; donationware from www.vb-cable.com, downloaded from vb-audio.com)
+fr.RunApp=Lancer Diligence
+en.RunApp=Launch Diligence
+fr.OpenGuide=Ouvrir le guide de démarrage
+en.OpenGuide=Open the getting-started guide
+fr.Uninstall=Désinstaller Diligence
+en.Uninstall=Uninstall Diligence
+fr.VBDownloadTitle=Téléchargement de VB-Cable
+en.VBDownloadTitle=Downloading VB-Cable
+fr.VBDownloadText=Récupération du pilote depuis vb-audio.com…
+en.VBDownloadText=Fetching the driver from vb-audio.com…
+fr.VBDownloadFailed=VB-Cable n'a pas pu être téléchargé (%1).%nDiligence s'installe quand même ; installez VB-Cable plus tard depuis %2.
+en.VBDownloadFailed=VB-Cable could not be downloaded (%1).%nDiligence is still installed; install VB-Cable later from %2.
+fr.VBInstalling=Installation de VB-Cable…
+en.VBInstalling=Installing VB-Cable…
+fr.VBInstallFailed=L'installation automatique de VB-Cable n'a pas abouti.%nLancez « VBCABLE_Setup_x64.exe » en administrateur depuis %1.
+en.VBInstallFailed=The automatic VB-Cable installation did not complete.%nRun "VBCABLE_Setup_x64.exe" as administrator from %1.
+fr.KeepUserData=Garder vos sessions, configurations, profils et journaux ?%n%n%1%n%nOui : ils resteront si vous réinstallez Diligence.%nNon : ils sont supprimés.
+en.KeepUserData=Keep your sessions, configurations, profiles and logs?%n%n%1%n%nYes: they stay if you reinstall Diligence.%nNo: they are deleted.
+
+[Types]
+Name: "standard"; Description: "{cm:TypeStandard}"
+Name: "custom"; Description: "{cm:TypeCustom}"; Flags: iscustom
+
+[Components]
+Name: "main"; Description: "{cm:CompMain}"; Types: standard custom; Flags: fixed
+#ifdef AsioDriverDir
+Name: "asio"; Description: "{cm:CompAsio}"; Types: standard custom
+#endif
+#ifdef ObsPluginDir
+Name: "obs"; Description: "{cm:CompObs}"; Types: standard custom; Check: IsObsInstalled
+#endif
+#if DirExists(AddBackslash(SourcePath) + "..\profiles")
+  #define HasProfiles
+Name: "profiles"; Description: "{cm:CompProfiles}"; Types: standard custom
+#endif
 
 [Tasks]
-Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"
-Name: "vbcable"; Description: "Installer VB-Cable (micro virtuel pour Discord, donationware de www.vb-cable.com, téléchargé depuis vb-audio.com)"; GroupDescription: "Composants optionnels (décochés par défaut) :"; Flags: unchecked; Check: not IsVBCableInstalled
-Name: "coconut"; Description: "VB-Audio Matrix Coconut (routeur audio, ASIO virtuel pour Ableton / DAW) : ouvre la page de téléchargement officielle"; GroupDescription: "Autres logiciels VB-Audio (optionnels, ouvrent le site officiel) :"; Flags: unchecked
-Name: "voicemeeter"; Description: "Voicemeeter (Banana / Potato : mixeur virtuel) : ouvre la page de téléchargement officielle"; GroupDescription: "Autres logiciels VB-Audio (optionnels, ouvrent le site officiel) :"; Flags: unchecked
-Name: "vban"; Description: "VBAN / VB-Audio Apps (Cable A+B, HiFi Cable, Virtual Apps) : ouvre la page officielle"; GroupDescription: "Autres logiciels VB-Audio (optionnels, ouvrent le site officiel) :"; Flags: unchecked
-Name: "vstreaplugs"; Description: "ReaPlugs (EQ, compresseur, gate, de-esser… gratuits, VST) : ouvre la page officielle"; GroupDescription: "Plugins VST pratiques (optionnels, gratuits, ouvrent le site officiel) :"; Flags: unchecked
-Name: "vsttdr"; Description: "TDR Nova (EQ dynamique gratuit, VST3) : ouvre la page officielle"; GroupDescription: "Plugins VST pratiques (optionnels, gratuits, ouvrent le site officiel) :"; Flags: unchecked
-Name: "vstmeter"; Description: "Youlean Loudness Meter (mesure du volume, VST3 gratuit) : ouvre la page officielle"; GroupDescription: "Plugins VST pratiques (optionnels, gratuits, ouvrent le site officiel) :"; Flags: unchecked
-Name: "vstdenoise"; Description: "Réduction de bruit micro gratuite (RNNoise, VST3, projet « noise-suppression-for-voice ») : ouvre la page des versions"; GroupDescription: "Plugins VST pratiques (optionnels, gratuits, ouvrent le site officiel) :"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:TaskDesktop}"; GroupDescription: "{cm:GroupShortcuts}"
+Name: "startup"; Description: "{cm:TaskStartup}"; GroupDescription: "{cm:GroupShortcuts}"; Flags: unchecked
+Name: "vbcable"; Description: "{cm:TaskVBCable}"; GroupDescription: "{cm:GroupDrivers}"; Flags: unchecked; Check: not IsVBCableInstalled
 
 [Files]
-Source: "{#BuildDir}\Diligence.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\Diligence.exe"; DestDir: "{app}"; Components: main; Flags: ignoreversion
 #ifdef AsioDriverDir
 ; Pilote ASIO virtuel 64 bits « Diligence ASIO » : enregistré sous HKLM\SOFTWARE\ASIO pour Ableton Live, Reaper, FL Studio…
-Source: "{#AsioDriverDir}\diligence-asio.dll"; DestDir: "{app}"; Flags: ignoreversion regserver 64bit
+Source: "{#AsioDriverDir}\diligence-asio.dll"; DestDir: "{app}"; Components: asio; Flags: ignoreversion regserver 64bit
 #endif
-Source: "..\README.md"; DestDir: "{app}"; DestName: "LISEZMOI.md"; Flags: ignoreversion
-Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENCE.txt"; Flags: ignoreversion
-Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\docs\TASCAM-US16x08.md"; DestDir: "{app}\docs"; Flags: ignoreversion
-; Profils d'interfaces audio (JSON) lus au démarrage ; les profils personnels vont dans %APPDATA%\Diligence\profiles
-Source: "..\profiles\*"; DestDir: "{app}\profiles"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\README.md"; DestDir: "{app}"; DestName: "LISEZMOI.md"; Components: main; Flags: ignoreversion
+Source: "..\docs\TASCAM-US16x08.md"; DestDir: "{app}\docs"; Components: main; Flags: ignoreversion
 #ifdef ObsPluginDir
 ; plugin OBS : dans le dossier d'OBS s'il est trouvé, sinon dans le dossier commun des plugins (OBS 28+) [HYPOTHÈSE]
-Source: "{#ObsPluginDir}\diligence-obs.dll"; DestDir: "{code:ObsPluginDest}"; Flags: ignoreversion; Check: IsObsInstalled
+Source: "{#ObsPluginDir}\diligence-obs.dll"; DestDir: "{code:ObsPluginDest}"; Components: obs; Flags: ignoreversion
+#endif
+
+#ifdef HasProfiles
+; Profils d'interfaces audio (JSON) lus au démarrage ; les profils personnels vont dans %APPDATA%\Diligence\profiles
+Source: "..\profiles\*"; DestDir: "{app}\profiles"; Components: profiles; Flags: ignoreversion recursesubdirs createallsubdirs
+#endif
+#if FileExists(AddBackslash(SourcePath) + "..\LICENSE")
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENCE.txt"; Components: main; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Components: main; Flags: ignoreversion
 #endif
 
 [Icons]
 Name: "{group}\Diligence"; Filename: "{app}\Diligence.exe"
-Name: "{group}\Désinstaller Diligence"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:Uninstall}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Diligence"; Filename: "{app}\Diligence.exe"; Tasks: desktopicon
 
+[Registry]
+; Même clé que l'option « Lancer au démarrage » de Diligence (UI/Tray.cpp) : cochable/décochable ensuite dans l'application.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Diligence"; ValueData: """{app}\Diligence.exe"" --tray"; Tasks: startup; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "Diligence"; Flags: dontcreatekey uninsdeletevalue
+
 [Run]
-Filename: "https://vb-audio.com/Matrix/coconut.htm"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: coconut
-Filename: "https://vb-audio.com/Voicemeeter/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: voicemeeter
-Filename: "https://vb-audio.com/Cable/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vban
-Filename: "https://www.reaper.fm/reaplugs/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vstreaplugs
-Filename: "https://www.tokyodawn.net/tdr-nova/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vsttdr
-Filename: "https://youlean.co/youlean-loudness-meter/"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vstmeter
-Filename: "https://github.com/werman/noise-suppression-for-voice/releases"; Flags: shellexec runasoriginaluser nowait skipifsilent; Tasks: vstdenoise
-Filename: "{app}\Diligence.exe"; Description: "Lancer Diligence"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Diligence.exe"; Description: "{cm:RunApp}"; Flags: nowait postinstall skipifsilent
+Filename: "{#AppUrl}#readme"; Description: "{cm:OpenGuide}"; Flags: shellexec runasoriginaluser nowait postinstall skipifsilent unchecked
 
 [Code]
 var
@@ -109,19 +178,6 @@ begin
   Result := FileExists(ExpandConstant('{sys}\drivers\vbaudio_cable64_win10.sys'))
          or FileExists(ExpandConstant('{sys}\drivers\vbaudio_cable64_win7.sys'))
          or FileExists(ExpandConstant('{sys}\drivers\vbaudio_cable64.sys'));
-end;
-
-{ Pilote ASIO TASCAM présent ? Les pilotes ASIO s'enregistrent sous HKLM\SOFTWARE\ASIO. }
-function IsTascamAsioInstalled: Boolean;
-var
-  Names: TArrayOfString;
-  I: Integer;
-begin
-  Result := False;
-  if RegGetSubkeyNames(HKLM64, 'SOFTWARE\ASIO', Names) then
-    for I := 0 to GetArrayLength(Names) - 1 do
-      if (Pos('US-16x08', Names[I]) > 0) or (Pos('TASCAM', Uppercase(Names[I])) > 0) then
-        Result := True;
 end;
 
 { Dossier d'OBS Studio : celui trouvé à la compilation (même PC), sinon le registre, sinon Program Files. }
@@ -159,7 +215,7 @@ end;
 
 procedure InitializeWizard;
 begin
-  DownloadPage := CreateDownloadPage('Téléchargement de VB-Cable', 'Récupération du pilote depuis vb-audio.com…', nil);
+  DownloadPage := CreateDownloadPage(CustomMessage('VBDownloadTitle'), CustomMessage('VBDownloadText'), nil);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -179,8 +235,7 @@ begin
           DownloadPage.Add('{#VBCableUrlOld}', 'vbcable.zip', '');
           DownloadPage.Download;
         except
-        MsgBox('VB-Cable n''a pas pu être téléchargé (' + GetExceptionMessage + ').' + #13#10 +
-               'Diligence s''installe quand même ; installez VB-Cable plus tard depuis {#VBCablePage}.',
+        MsgBox(FmtMessage(CustomMessage('VBDownloadFailed'), [GetExceptionMessage, '{#VBCablePage}']),
                mbInformation, MB_OK);
         end;
       end;
@@ -199,7 +254,7 @@ begin
   Dir := ExpandConstant('{tmp}\vbcable');
   if not FileExists(Zip) then Exit;
 
-  WizardForm.StatusLabel.Caption := 'Installation de VB-Cable…';
+  WizardForm.StatusLabel.Caption := CustomMessage('VBInstalling');
   Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -Force -LiteralPath ''' + Zip + ''' -DestinationPath ''' + Dir + '''"',
        '', SW_HIDE, ewWaitUntilTerminated, Code);
 
@@ -207,8 +262,7 @@ begin
   if Exec(Dir + '\VBCABLE_Setup_x64.exe', '-i -h', Dir, SW_HIDE, ewWaitUntilTerminated, Code) and IsVBCableInstalled then
     VBCableDone := True
   else
-    MsgBox('L''installation automatique de VB-Cable n''a pas abouti.' + #13#10 +
-           'Lancez « VBCABLE_Setup_x64.exe » en administrateur depuis {#VBCablePage}.', mbInformation, MB_OK);
+    MsgBox(FmtMessage(CustomMessage('VBInstallFailed'), ['{#VBCablePage}']), mbInformation, MB_OK);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -222,3 +276,18 @@ begin
   { un nouveau pilote audio est pris en compte de façon fiable après un redémarrage }
   Result := VBCableDone;
 end;
+
+{ Désinstallation : on demande avant d'effacer les sessions, configurations, profils et journaux de l'utilisateur. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Data: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    Data := ExpandConstant('{userappdata}\Diligence');
+    if DirExists(Data) and not UninstallSilent then
+      if MsgBox(FmtMessage(CustomMessage('KeepUserData'), [Data]), mbConfirmation, MB_YESNO or MB_DEFBUTTON1) = IDNO then
+        DelTree(Data, True, True, True);
+  end;
+end;
+
