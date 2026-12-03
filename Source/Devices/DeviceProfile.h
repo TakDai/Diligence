@@ -47,6 +47,9 @@ struct DeviceProfile
     /** Notes / hypothèses affichées dans l'onglet "Interface". */
     juce::StringArray notes;
 
+    /** "verified" (testé par un mainteneur), "community" (testé par un utilisateur) ou "generic" (détection automatique). */
+    juce::String status { "verified" };
+
     int numInputs() const noexcept  { return inputs.size(); }
     int numOutputs() const noexcept { return outputs.size(); }
 

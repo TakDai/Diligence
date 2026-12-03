@@ -251,6 +251,8 @@ private:
     // 9. TASCAM / Diagnostic matériel
     juce::Label profileInfo, dspNote;
     juce::TextButton diagButton { "Diagnostic du pilote" };
+    juce::TextButton exportProfileButton { "Exporter le profil" };
+    void exportActiveProfile();
     juce::TextButton asioPanelButton2 { "Panneau du pilote" };
 
     // 10. Journal (logs)

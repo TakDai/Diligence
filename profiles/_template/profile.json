@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "marque-modele",
+  "name": "Marque Modèle",
+  "match": { "asio": ["Nom du pilote ASIO"] },
+  "inputs": [
+    { "name": "Micro 1", "connector": "XLR/TRS combo", "phantom": true },
+    { "name": "Micro 2", "connector": "XLR/TRS combo", "phantom": true }
+  ],
+  "outputs": [
+    { "name": "Moniteur G", "connector": "TRS" },
+    { "name": "Moniteur D", "connector": "TRS" }
+  ],
+  "masterOutput": 0,
+  "sampleRates": [44100, 48000, 96000],
+  "bufferSizes": [64, 128, 256],
+  "status": "community",
+  "notes": [
+    "Réglage à faire dans le logiciel du fabricant, s'il y en a un."
+  ]
+}

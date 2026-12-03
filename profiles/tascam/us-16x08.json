@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "tascam-us16x08",
+  "name": "TASCAM US-16x08",
+  "match": { "asio": ["US-16x08"] },
+  "inputs": [
+    { "name": "Mic 1", "connector": "XLR", "phantom": true },
+    { "name": "Mic 2", "connector": "XLR", "phantom": true },
+    { "name": "Mic 3", "connector": "XLR", "phantom": true },
+    { "name": "Mic 4", "connector": "XLR", "phantom": true },
+    { "name": "Mic 5", "connector": "XLR", "phantom": true },
+    { "name": "Mic 6", "connector": "XLR", "phantom": true },
+    { "name": "Mic 7", "connector": "XLR", "phantom": true },
+    { "name": "Mic 8", "connector": "XLR", "phantom": true },
+    { "name": "Line 9", "connector": "TRS / Hi-Z" },
+    { "name": "Line 10", "connector": "TRS / Hi-Z" },
+    { "name": "Line 11", "connector": "TRS" },
+    { "name": "Line 12", "connector": "TRS" },
+    { "name": "Line 13", "connector": "TRS" },
+    { "name": "Line 14", "connector": "TRS" },
+    { "name": "Line 15", "connector": "TRS" },
+    { "name": "Line 16", "connector": "TRS" }
+  ],
+  "outputs": [
+    { "name": "Out 1", "connector": "TRS" },
+    { "name": "Out 2", "connector": "TRS" },
+    { "name": "Out 3", "connector": "TRS" },
+    { "name": "Out 4", "connector": "TRS" },
+    { "name": "Out 5", "connector": "TRS" },
+    { "name": "Out 6", "connector": "TRS" },
+    { "name": "Out 7", "connector": "TRS" },
+    { "name": "Out 8", "connector": "TRS" }
+  ],
+  "masterOutput": 0,
+  "sampleRates": [44100, 48000, 88200, 96000],
+  "bufferSizes": [32, 64, 128, 256, 512],
+  "midiPort": "US-16x08",
+  "status": "verified",
+  "notes": [
+    "Gain des préamplis et fantôme 48 V : réglages physiques en façade (non pilotables).",
+    "EQ / compresseur / mixage : calculés par Diligence (DSP logiciel), pas par le DSP interne de la Tascam.",
+    "Le DSP Mixer interne doit rester neutre (EQ / comp coupés) pour éviter un double traitement.",
+    "Le pilote impose la taille du buffer : « Panneau du pilote » l'ouvre depuis Diligence."
+  ]
+}
