@@ -12,6 +12,7 @@
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=for-the-badge&logo=c%2B%2B)](CMakeLists.txt)
 [![JUCE 8](https://img.shields.io/badge/JUCE-8.0.4-8BC34A?style=for-the-badge)](https://juce.com/)
 [![Audio](https://img.shields.io/badge/Audio-ASIO%20%7C%20WASAPI%20%7C%20VST3-e91e63?style=for-the-badge)](docs/TASCAM-US16x08.md)
+[![Licence](https://img.shields.io/badge/Licence-AGPLv3-blue?style=for-the-badge)](LICENSE)
 
 [**📥 Télécharger l'installateur Windows (`Diligence-Setup-0.15.3.exe`)**](https://github.com/TakDai/Diligence/releases/latest) · [**📖 Tutoriel & Guide d'utilisation**](#-tutoriel--guide-dutilisation-pas-à-pas) · [**🎛️ Fonctionnalités**](#-fonctionnalités-principales) · [**🛠️ Compilation**](#-compilation--développement)
 
@@ -322,3 +323,11 @@ build\DiligenceTests_artefacts\Release\DiligenceTests.exe
   - Session active : `%APPDATA%\Diligence\session.json`
   - Configurations sauvegardées : `%APPDATA%\Diligence\Configurations\*.json`
   - Journaux d'exécution : `%APPDATA%\Diligence\diligence.log` et `diligence-precedent.log`
+
+---
+
+## ⚖️ Licence
+
+Diligence est un logiciel libre distribué sous licence **GNU Affero General Public License v3.0** ([`LICENSE`](LICENSE)) : vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer gratuitement, à condition de publier vos modifications sous la même licence.
+
+Diligence s'appuie sur des composants tiers (JUCE, SDK ASIO et VST3 de Steinberg, OBS Studio, pilotes VB-Audio) dont les licences et conditions sont détaillées dans [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
