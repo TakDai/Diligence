@@ -1,0 +1,20 @@
+name: Idée
+description: Proposer une amélioration ou une nouvelle fonction
+labels: ["idee"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Quel est le besoin ?
+      description: Ce que vous essayez de faire, et ce qui vous en empêche aujourd'hui.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Votre proposition
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Comment faites-vous aujourd'hui ?
+      description: Autre logiciel, contournement…

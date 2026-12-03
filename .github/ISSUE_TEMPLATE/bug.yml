@@ -1,0 +1,68 @@
+name: Bug
+description: Quelque chose ne marche pas comme prévu (pas de son, plantage, craquements…)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! Avant d'envoyer, vérifiez qu'un ticket identique n'existe pas déjà.
+        Astuce : le bouton **Bug** de Diligence (Paramètres → Journal) pré-remplit ce ticket.
+  - type: input
+    id: version
+    attributes:
+      label: Version de Diligence
+      description: Paramètres → À propos, ou le nom de l'installateur.
+      placeholder: "0.20.6"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Version de Windows
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: input
+    id: interface
+    attributes:
+      label: Interface audio et pilote
+      description: Modèle de la carte son, pilote utilisé (ASIO, WASAPI), fréquence et taille de buffer.
+      placeholder: "TASCAM US-16x08, ASIO US-16x08, 48 kHz, 128 échantillons"
+    validations:
+      required: true
+  - type: checkboxes
+    id: modules
+    attributes:
+      label: Fonctions utilisées au moment du problème
+      options:
+        - label: Capture d'applications Windows
+        - label: VB-Matrix / VB-Cable
+        - label: Plugin OBS
+        - label: Plugins VST3
+        - label: Contrôleur MIDI
+        - label: VBAN (réseau)
+        - label: Pilote Diligence ASIO (DAW)
+        - label: Plusieurs interfaces audio en même temps
+  - type: textarea
+    id: description
+    attributes:
+      label: Que se passe-t-il ?
+      description: Ce que vous attendiez, et ce qui s'est passé à la place.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Comment le reproduire
+      placeholder: |
+        1. Ouvrir Diligence
+        2. Aller dans Matrice → Groupes
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Journal
+      description: Collez la fin du fichier `%APPDATA%\Diligence\diligence.log` (ou joignez le fichier). Vérifiez qu'il ne contient rien de privé.
+      render: text

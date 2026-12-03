@@ -1,0 +1,9 @@
+# Les tickets vierges restent autorisés : le bouton « Bug » de Diligence ouvre un ticket pré-rempli par URL.
+blank_issues_enabled: true
+contact_links:
+  - name: Guide d'utilisation
+    url: https://github.com/TakDai/Diligence#readme
+    about: Installation, tutoriel pas à pas et emplacement des fichiers.
+  - name: Signaler une faille de sécurité
+    url: https://github.com/TakDai/Diligence/security/advisories/new
+    about: En privé, jamais dans un ticket public.
