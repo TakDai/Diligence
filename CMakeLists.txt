@@ -112,6 +112,7 @@ target_link_libraries(Diligence PRIVATE
     juce::juce_audio_devices
     juce::juce_gui_basics
     juce::juce_gui_extra
+    juce::juce_cryptography
     PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
@@ -129,6 +130,7 @@ if(DILIGENCE_BUILD_TESTS)
     target_link_libraries(DiligenceTests PRIVATE
         juce::juce_audio_devices
         juce::juce_events
+        juce::juce_cryptography
         PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
