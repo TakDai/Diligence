@@ -34,18 +34,37 @@ public:
         storage.setSize (2, capacity);
         storage.clear();
         scratch.setSize (2, maxBlock * 4 + 64);
-        nominalRatio = writerRate / readerRate;   // échantillons lus en entrée par échantillon produit
+        readerRateHz = readerRate;
+        activeRatio = writerRate / readerRate;          // échantillons lus en entrée par échantillon produit
+        pendingRatio.store (activeRatio);
         target = juce::jmax (64, targetFrames);
         maxPull = maxBlock;
         correction = 0.0;
         primed = false;
         for (auto& i : interp) i.reset();
+        flushPending.store (false);
         underruns = 0;
         overflows = 0;
         prepared = true;
     }
 
     bool isPrepared() const noexcept { return prepared; }
+
+    /**
+        Change la fréquence de l'écrivain pendant que le son tourne (flux VBAN qui passe de 48 à 96 kHz…).
+        Sans réallocation : utilisable depuis le thread écrivain alors que le lecteur tourne.
+        Les échantillons déjà en attente ont été écrits à l'ancienne fréquence : le lecteur les jette au prochain
+        pull puis se ré-amorce (court silence plutôt qu'un passage joué trop aigu ou trop grave).
+    */
+    void setWriterRate (double writerRate) noexcept
+    {
+        if (writerRate > 0.0 && readerRateHz > 0.0)
+        {
+            // Le lecteur ne prend le nouveau ratio qu'en vidant la FIFO : jamais d'ancien audio au nouveau ratio.
+            pendingRatio.store (writerRate / readerRateHz, std::memory_order_relaxed);
+            flushPending.store (true, std::memory_order_release);
+        }
+    }
 
     /** Côté écriture. Les échantillons qui ne rentrent pas sont perdus (compteur overflows). */
     void push (const float* left, const float* right, int n) noexcept
@@ -75,6 +94,16 @@ public:
             return;
         }
 
+        if (flushPending.exchange (false, std::memory_order_acquire))
+        {
+            activeRatio = pendingRatio.load (std::memory_order_relaxed);
+            // Tout ce qui est prêt maintenant a été écrit avant (ou juste après) le changement de fréquence.
+            fifo.finishedRead (fifo.getNumReady());
+            for (auto& i : interp) i.reset();
+            correction = 0.0;
+            primed = false;
+        }
+
         const int available = fifo.getNumReady();
 
         if (! primed)
@@ -91,7 +120,7 @@ public:
         // Correction lente du ratio : ±0,5 % max, proportionnelle à l'écart au remplissage cible.
         const double error = (double) (available - target) / (double) target;
         correction += 0.002 * (juce::jlimit (-1.0, 1.0, error) * 0.005 - correction);
-        const double ratio = nominalRatio * (1.0 + correction);
+        const double ratio = activeRatio * (1.0 + correction);
 
         const int needed = (int) std::ceil (n * ratio) + 4;
         if (available < needed)
@@ -130,7 +159,10 @@ private:
     juce::AbstractFifo fifo { 4096 };
     juce::AudioBuffer<float> storage, scratch;
     juce::LagrangeInterpolator interp[2];
-    double nominalRatio = 1.0, correction = 0.0;
+    std::atomic<double> pendingRatio { 1.0 };   // posé par l'écrivain (setWriterRate)
+    double activeRatio = 1.0;                    // lecteur seulement
+    std::atomic<bool> flushPending { false };
+    double readerRateHz = 48000.0, correction = 0.0;
     int target = 512, maxPull = 0;
     bool primed = false;
     std::atomic<bool> prepared { false };
