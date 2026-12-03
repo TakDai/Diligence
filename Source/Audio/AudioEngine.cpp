@@ -87,13 +87,32 @@ void AudioEngine::applyDefaultRouting()
     matrix.setGain (sourceForMaster (1), destForOutput (l + 1), 1.0f);
 }
 
-void AudioEngine::waitForAudioThread() const
+bool AudioEngine::waitForAudioThread (int timeoutMs) const
 {
-    if (! running.load())
-        return;
-    const auto start = callbackCounter.load();
-    for (int i = 0; i < 100 && callbackCounter.load() - start < 2; ++i)
-        juce::Thread::sleep (2);
+    // Le pointeur vient d'être remplacé : seul un callback DÉJÀ en cours peut encore lire l'ancien.
+    const auto seq = callbackSeq.load();
+    if ((seq & 1u) == 0)
+        return true;   // aucun callback en cours : le prochain lira la nouvelle valeur
+
+    const auto deadline = juce::Time::getMillisecondCounter() + (juce::uint32) timeoutMs;
+    while (callbackSeq.load() == seq)
+    {
+        if (juce::Time::getMillisecondCounter() >= deadline)
+        {
+            juce::Logger::writeToLog ("Moteur audio : un callback est bloqué depuis plus de " + juce::String (timeoutMs) + " ms");
+            return false;
+        }
+        juce::Thread::sleep (1);
+    }
+    return true;
+}
+
+void AudioEngine::releaseRetiredRacks()
+{
+    const auto seq = callbackSeq.load();
+    retiredRacks.erase (std::remove_if (retiredRacks.begin(), retiredRacks.end(),
+                                        [seq] (const auto& r) { return seq != r.first; }),
+                        retiredRacks.end());
 }
 
 void AudioEngine::setExtInBridge (int slot, ClockBridge* bridge, const juce::String& name)
@@ -161,9 +180,20 @@ void AudioEngine::setFxRack (int target, FxList units)
         for (auto& u : rack->units)
             rack->hasPlugin = rack->hasPlugin || u->getKind() == FxUnit::Kind::Plugin;
     }
-    racks[(size_t) target].store (rack.get(), std::memory_order_release);
-    waitForAudioThread();
-    rackOwners[(size_t) target] = std::move (rack);   // l'ancienne chaîne est libérée ici, hors du fil audio
+    racks[(size_t) target].store (rack.get());
+    auto old = std::move (rackOwners[(size_t) target]);
+    rackOwners[(size_t) target] = std::move (rack);
+
+    // L'ancienne chaîne est libérée hors du fil audio, et jamais pendant qu'un callback la lit (#4) :
+    // si le callback en cours est bloqué (plugin lent), elle attend dans retiredRacks.
+    if (old != nullptr)
+    {
+        if (waitForAudioThread (200))
+            old.reset();
+        else
+            retiredRacks.emplace_back (callbackSeq.load(), std::move (old));
+    }
+    releaseRetiredRacks();
 }
 
 float AudioEngine::takeDestinationPeak (int dst) noexcept
@@ -224,6 +254,8 @@ void AudioEngine::audioDeviceStopped()
 void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* in, int numIn, float* const* out, int numOut,
                                                     int numSamples, const juce::AudioIODeviceCallbackContext&)
 {
+    callbackSeq.fetch_add (1);   // impair : callback en cours (voir waitForAudioThread)
+
     for (int i = 0; i < numOut; ++i)
         if (out[i] != nullptr)
             juce::FloatVectorOperations::clear (out[i], numSamples);
@@ -232,7 +264,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* in, int 
     for (int offset = 0; offset < numSamples; offset += internalBlockSize)
         processChunk (in, numIn, out, numOut, offset, juce::jmin (internalBlockSize, numSamples - offset));
 
-    callbackCounter.fetch_add (1, std::memory_order_release);
+    callbackSeq.fetch_add (1);   // pair : plus aucun pointeur lu par ce callback
 }
 
 void AudioEngine::processChunk (const float* const* in, int numIn, float* const* out, int numOut, int offset, int n) noexcept
@@ -254,7 +286,7 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
     {
         float* l = extInBuffer.getWritePointer (a * 2);
         float* r = extInBuffer.getWritePointer (a * 2 + 1);
-        if (auto* bridge = extInBridges[(size_t) a].load (std::memory_order_acquire))
+        if (auto* bridge = extInBridges[(size_t) a].load())
         {
             bridge->pull (l, r, n);
             sources[(size_t) sourceForExtIn (a, 0)] = l;
@@ -291,7 +323,7 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
     {
         if (isFollower (ch))
             continue;
-        auto* rack = racks[(size_t) ch].load (std::memory_order_acquire);
+        auto* rack = racks[(size_t) ch].load();
         if (rack == nullptr)
             continue;
         const bool leader = isLeader (ch);
@@ -524,7 +556,7 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
                             juce::FloatVectorOperations::addWithMultiply (busBuffer.getWritePointer (b * 2 + sb), from, g, n);
                         }
 
-        const auto* busRack = racks[(size_t) fxTargetForBus (b)].load (std::memory_order_acquire);
+        const auto* busRack = racks[(size_t) fxTargetForBus (b)].load();
         if (busRack != nullptr)
         {
             for (int side = 0; side < 2; ++side)   // copie sans effets du groupe (pour les envois réglés ainsi)
@@ -572,7 +604,7 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
     }
 
     // 5 bis) Publication des bus pour le plugin OBS (mémoire partagée, sans verrou)
-    if (auto* h = busShare.load (std::memory_order_acquire))
+    if (auto* h = busShare.load())
     {
         for (int b = 0; b < numBuses && b < (int) busshare::maxBuses; ++b)
             busshare::write (h, (uint32_t) b, busBuffer.getReadPointer (b * 2), busBuffer.getReadPointer (b * 2 + 1), n);
@@ -602,7 +634,7 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
         const float* r = extOutBuffer.getReadPointer (v * 2 + 1);
         storePeak (destPeak[(size_t) destForExtOut (v, 0)], l, n);
         storePeak (destPeak[(size_t) destForExtOut (v, 1)], r, n);
-        if (auto* bridge = extOutBridges[(size_t) v].load (std::memory_order_acquire))
+        if (auto* bridge = extOutBridges[(size_t) v].load())
             bridge->push (l, r, n);
     }
 }
