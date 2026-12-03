@@ -1085,6 +1085,7 @@ struct AsioShareTests : public juce::UnitTest
 static AsioShareTests asioShareTests;
 
 #include "../Source/Core/AutoUpdater.h"
+#include <juce_cryptography/juce_cryptography.h>
 
 struct AutoUpdaterTests : public juce::UnitTest
 {
@@ -1109,8 +1110,9 @@ struct AutoUpdaterTests : public juce::UnitTest
             "html_url": "https://github.com/TakDai/Diligence/releases/tag/v0.21.0",
             "body": "## Nouveautes\n- Mise a jour auto",
             "assets": [
-                { "name": "checksums.txt", "browser_download_url": "https://example.com/checksums.txt", "size": 128 },
-                { "name": "Diligence-Setup-0.21.0.exe", "browser_download_url": "https://example.com/Diligence-Setup-0.21.0.exe", "size": 12345678 }
+                { "name": "Piege.exe", "browser_download_url": "https://example.com/Diligence-Setup-0.21.0.exe", "size": 1 },
+                { "name": "SHA256SUMS", "browser_download_url": "https://github.com/TakDai/Diligence/releases/download/v0.21.0/SHA256SUMS", "size": 128 },
+                { "name": "Diligence-Setup-0.21.0.exe", "browser_download_url": "https://github.com/TakDai/Diligence/releases/download/v0.21.0/Diligence-Setup-0.21.0.exe", "size": 12345678 }
             ]
         })json";
         AutoUpdater::ReleaseInfo info;
@@ -1118,8 +1120,25 @@ struct AutoUpdaterTests : public juce::UnitTest
         expectEquals (info.version, juce::String ("0.21.0"));
         expectEquals (info.tagName, juce::String ("v0.21.0"));
         expectEquals (info.installerName, juce::String ("Diligence-Setup-0.21.0.exe"));
-        expectEquals (info.installerUrl, juce::String ("https://example.com/Diligence-Setup-0.21.0.exe"));
+        expectEquals (info.installerUrl, juce::String ("https://github.com/TakDai/Diligence/releases/download/v0.21.0/Diligence-Setup-0.21.0.exe"));
         expectEquals (info.installerSize, (juce::int64) 12345678);
+        expectEquals (info.checksumsUrl, juce::String ("https://github.com/TakDai/Diligence/releases/download/v0.21.0/SHA256SUMS"));
+
+        beginTest (fr ("Origine des téléchargements (#6)"));
+        expect (AutoUpdater::isTrustedDownloadUrl ("https://github.com/TakDai/Diligence/releases/download/v1.0.0/Diligence-Setup-1.0.0.exe"));
+        expect (! AutoUpdater::isTrustedDownloadUrl ("http://github.com/TakDai/Diligence/releases/download/v1.0.0/x.exe"));
+        expect (! AutoUpdater::isTrustedDownloadUrl ("https://github.com/Autre/Diligence/releases/download/v1.0.0/x.exe"));
+        expect (! AutoUpdater::isTrustedDownloadUrl ("https://github.com/TakDai/Diligence/releases/download/../../x.exe"));
+        expect (! AutoUpdater::isTrustedDownloadUrl ("https://github.com/TakDai/Diligence/releases/download/@evil.com/x.exe"));
+
+        beginTest (fr ("Lecture du fichier SHA256SUMS"));
+        const juce::String hash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+        const juce::String sums = "0000  autre.exe\n" + hash.toUpperCase() + "  Diligence-Setup-0.21.0.exe\r\n" + hash + " *binaire.exe";
+        expectEquals (AutoUpdater::findChecksum (sums, "Diligence-Setup-0.21.0.exe"), hash);
+        expectEquals (AutoUpdater::findChecksum (sums, "binaire.exe"), hash);
+        expect (AutoUpdater::findChecksum (sums, "absent.exe").isEmpty());
+        expect (AutoUpdater::findChecksum (sums, "autre.exe").isEmpty());
+        expectEquals (juce::SHA256 (juce::String ("test").toRawUTF8(), 4).toHexString(), hash);
         expect (! AutoUpdater::parseReleaseJson ("not json", info));
     }
 };

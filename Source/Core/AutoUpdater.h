@@ -23,7 +23,14 @@ namespace AutoUpdater
         juce::String installerName;  // ex. "Diligence-Setup-0.20.3.exe"
         juce::String installerUrl;   // lien direct de téléchargement de l'installateur
         juce::int64  installerSize = 0;
+        juce::String checksumsUrl;   // fichier SHA256SUMS de la release (obligatoire pour installer)
     };
+
+    /** Vrai seulement pour un fichier publié dans les releases du dépôt officiel (HTTPS, github.com). */
+    bool isTrustedDownloadUrl (const juce::String& url);
+
+    /** Empreinte SHA-256 (hexadécimal minuscule) de `fileName` dans un fichier SHA256SUMS, ou vide. */
+    juce::String findChecksum (const juce::String& sha256sums, const juce::String& fileName);
 
     /** Compare deux versions sémantiques (accepte un préfixe 'v', ex. "v0.20.3" > "0.20.2"). */
     bool isNewerVersion (const juce::String& candidate, const juce::String& current);

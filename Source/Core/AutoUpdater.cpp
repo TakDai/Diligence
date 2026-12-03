@@ -1,6 +1,7 @@
 #include "AutoUpdater.h"
 #include "Text.h"
 #include <juce_events/juce_events.h>
+#include <juce_cryptography/juce_cryptography.h>
 #include <thread>
 
 #if JUCE_MODULE_AVAILABLE_juce_gui_basics
@@ -14,6 +15,7 @@ namespace
 {
     constexpr const char* latestReleaseApiUrl = "https://api.github.com/repos/TakDai/Diligence/releases/latest";
     constexpr const char* releasesFallbackUrl = "https://github.com/TakDai/Diligence/releases/latest";
+    constexpr const char* trustedDownloadPrefix = "https://github.com/TakDai/Diligence/releases/download/";
 
     juce::Array<int> parseVersionParts (juce::String v)
     {
@@ -69,6 +71,27 @@ bool isNewerVersion (const juce::String& candidate, const juce::String& current)
     return false;
 }
 
+bool isTrustedDownloadUrl (const juce::String& url)
+{
+    // Pas de « .. » ni d'autre hôte : seul un fichier attaché à une release du dépôt officiel est accepté (#6).
+    return url.startsWith (trustedDownloadPrefix) && ! url.contains ("..") && ! url.containsAnyOf ("\\@\r\n");
+}
+
+juce::String findChecksum (const juce::String& sha256sums, const juce::String& fileName)
+{
+    for (auto line : juce::StringArray::fromLines (sha256sums))
+    {
+        line = line.trim();
+        const auto hash = line.upToFirstOccurrenceOf (" ", false, false).toLowerCase();
+        auto name = line.fromFirstOccurrenceOf (" ", false, false).trim();
+        if (name.startsWithChar ('*'))
+            name = name.substring (1);   // format binaire de sha256sum
+        if (hash.length() == 64 && hash.containsOnly ("0123456789abcdef") && name == fileName)
+            return hash;
+    }
+    return {};
+}
+
 bool parseReleaseJson (const juce::String& jsonText, ReleaseInfo& out)
 {
     out = {};
@@ -92,7 +115,14 @@ bool parseReleaseJson (const juce::String& jsonText, ReleaseInfo& out)
         {
             const auto name = a["name"].toString();
             const auto url = a["browser_download_url"].toString();
-            if (! name.endsWithIgnoreCase (".exe") || url.isEmpty())
+            if (! isTrustedDownloadUrl (url))
+                continue;
+            if (name.equalsIgnoreCase ("SHA256SUMS") || name.equalsIgnoreCase ("SHA256SUMS.txt"))
+            {
+                out.checksumsUrl = url;
+                continue;
+            }
+            if (! name.endsWithIgnoreCase (".exe"))
                 continue;
 
             const bool isSetup = name.containsIgnoreCase ("Setup");
@@ -101,8 +131,6 @@ bool parseReleaseJson (const juce::String& jsonText, ReleaseInfo& out)
                 out.installerName = name;
                 out.installerUrl = url;
                 out.installerSize = (juce::int64) a["size"];
-                if (isSetup)
-                    break;
             }
         }
     }
@@ -250,6 +278,15 @@ namespace
                 return;
             }
 
+            // Vérification de l'empreinte publiée avec la release avant de lancer quoi que ce soit (#6).
+            setProgress (-1.0);
+            setStatusMessage (fr ("Vérification de l'installateur…"));
+            if (! verifyChecksum (partFile, fileName))
+            {
+                partFile.deleteFile();
+                return;
+            }
+
             targetFile.deleteFile();
             if (! partFile.moveFileTo (targetFile))
             {
@@ -259,6 +296,39 @@ namespace
             }
 
             succeeded = true;
+        }
+
+        bool verifyChecksum (const juce::File& file, const juce::String& fileName)
+        {
+            if (! isTrustedDownloadUrl (info.checksumsUrl))
+            {
+                errorMessage = fr ("Cette version ne publie pas d'empreinte SHA-256 : par sécurité, installez-la depuis la page GitHub.");
+                return false;
+            }
+
+            int statusCode = 0;
+            auto options = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
+                               .withExtraHeaders ("User-Agent: Diligence-Updater")
+                               .withConnectionTimeoutMs (10000)
+                               .withNumRedirectsToFollow (8)
+                               .withStatusCode (&statusCode);
+            auto in = juce::URL (info.checksumsUrl).createInputStream (options);
+            if (in == nullptr || (statusCode != 0 && (statusCode < 200 || statusCode >= 300)))
+            {
+                errorMessage = fr ("Impossible de télécharger l'empreinte SHA-256 de l'installateur.");
+                return false;
+            }
+
+            const auto expected = findChecksum (in->readEntireStreamAsString(), fileName);
+            const auto actual = juce::SHA256 (file).toHexString().toLowerCase();
+            if (expected.isEmpty() || expected != actual)
+            {
+                juce::Logger::writeToLog ("Mise à jour : empreinte refusée pour " + fileName
+                                          + " (attendue " + expected + ", obtenue " + actual + ")");
+                errorMessage = fr ("L'installateur téléchargé ne correspond pas à l'empreinte publiée : il a été supprimé.");
+                return false;
+            }
+            return true;
         }
 
         void threadComplete (bool userPressedCancel) override
