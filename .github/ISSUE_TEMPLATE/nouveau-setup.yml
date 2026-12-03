@@ -1,0 +1,36 @@
+name: Partager un setup
+description: Montrer votre configuration (stream, podcast, home-studio, live…) pour inspirer les autres
+labels: ["setup"]
+title: "[Setup] "
+body:
+  - type: dropdown
+    id: usage
+    attributes:
+      label: Usage principal
+      options:
+        - Streaming
+        - Podcast
+        - Home-studio
+        - Live / sonorisation
+        - Autre
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Matériel
+      description: Interface audio, micros, casque, contrôleur MIDI…
+    validations:
+      required: true
+  - type: textarea
+    id: routing
+    attributes:
+      label: Votre routage
+      description: Quels groupes, quelles applis captées, quelles sorties (OBS, Discord…). Ajoutez une capture de la page Matrice.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration exportée
+      description: Joignez le fichier exporté depuis la pastille CONFIG (vérifiez qu'il ne contient rien de privé).
