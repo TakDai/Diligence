@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_devices/juce_audio_devices.h>
+#include <vector>
 #include "../Core/Parameter.h"
 #include "../Devices/DeviceProfile.h"
 #include "../Dsp/ChannelStrip.h"
@@ -162,8 +163,16 @@ private:
     std::array<std::atomic<ClockBridge*>, numExtOuts> extOutBridges {};
     juce::StringArray extInNames, extOutNames;
     std::atomic<int> blockSize { 512 };
-    std::atomic<juce::uint32> callbackCounter { 0 };
-    void waitForAudioThread() const;
+    // Numéro de passage du callback : impair pendant un callback, pair entre deux (#4).
+    std::atomic<juce::uint64> callbackSeq { 0 };
+
+    /** Attend qu'aucun callback commencé avant l'appel ne soit encore en cours.
+        Renvoie faux (et le note dans le journal) si le thread audio est bloqué plus de timeoutMs. */
+    bool waitForAudioThread (int timeoutMs = 2000) const;
+
+    /** Chaînes d'effets retirées qu'un callback bloqué pourrait encore lire : libérées dès que c'est sûr. */
+    std::vector<std::pair<juce::uint64, std::unique_ptr<FxRack>>> retiredRacks;   // thread message
+    void releaseRetiredRacks();
 
     std::array<int, RoutingMatrix::maxSources> inputMap {};        // entrée physique → index dans le callback
     std::array<int, RoutingMatrix::maxDestinations> outputMap {};  // sortie physique (0..M-1) → index dans le callback

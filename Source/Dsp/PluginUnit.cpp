@@ -58,8 +58,10 @@ void PluginUnit::process (float* const* channels, int numChannels, int numSample
     juce::AudioBuffer<float> view (scratch.getArrayOfWritePointers(), numPluginChannels, numSamples);
     midi.clear();
     {
-        const juce::ScopedLock sl (instance->getCallbackLock());
-        if (instance->isSuspended())
+        // Jamais d'attente sur le thread audio (#5) : si l'interface tient le verrou du plugin
+        // (chargement d'un état, ouverture de l'éditeur…), ce bloc passe sans traitement.
+        const juce::ScopedTryLock sl (instance->getCallbackLock());
+        if (! sl.isLocked() || instance->isSuspended())
             return;
         instance->processBlock (view, midi);
     }

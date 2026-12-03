@@ -584,11 +584,14 @@ public:
 
     /** Simule un écrivain et un lecteur à des horloges légèrement différentes pendant `seconds`. */
     void simulate (double writerRate, double readerRate, int writerBlock, int readerBlock, double seconds,
-                   int& underrunsAfterStart, double& maxFreqError, int& minFill, int& maxFill)
+                   int& underrunsAfterStart, double& maxFreqError, int& minFill, int& maxFill,
+                   double announcedWriterRate = 0.0)
     {
         ClockBridge bridge;
         const int target = writerBlock * 2 + readerBlock * 2 + 128;
         bridge.prepare (48000.0, 48000.0, juce::jmax (writerBlock, readerBlock, 2048), target);
+        if (announcedWriterRate > 0.0)
+            bridge.setWriterRate (announcedWriterRate);   // comme un flux VBAN qui annonce sa fréquence après coup
 
         std::vector<float> wl ((size_t) writerBlock), rl ((size_t) readerBlock), rr ((size_t) readerBlock);
         double tw = 0.0, tr = 0.0, phase = 0.0;
@@ -667,6 +670,11 @@ public:
         beginTest (fr ("Blocs ASIO 64 vers WASAPI 441 (VB-Cable)"));
         simulate (48000.0, 48003.0, 64, 441, 30.0, under, err, minFill, maxFill);
         expectEquals (under, 0);
+
+        beginTest (fr ("Flux à 96 kHz annoncé après coup (VBAN) : ratio changé sans réallouer"));
+        simulate (96000.0, 48000.0, 256, 128, 20.0, under, err, minFill, maxFill, 96000.0);
+        expectEquals (under, 0);
+        expectLessThan (err, 0.001);
     }
 };
 

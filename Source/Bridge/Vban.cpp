@@ -309,8 +309,6 @@ void Session::runReceive()
 {
     std::vector<uint8_t> buf (2048);
     std::array<float, 512> l {}, r {};
-    const int maxBlock = juce::jmax (2048, engineBlock);
-    const int target = engineBlock * 2 + 1024;
     int currentRate = 0;
     while (! threadShouldExit())
     {
@@ -324,9 +322,10 @@ void Session::runReceive()
             continue;
         if (p.sampleRate != currentRate)
         {
+            // Le moteur audio lit le pont en ce moment : on change seulement le ratio, sans réallouer (#3).
             currentRate = p.sampleRate;
             streamRate = currentRate;
-            bridge.prepare (currentRate, engineRate, maxBlock, target);
+            bridge.setWriterRate (currentRate);
         }
         const int got = decodeStereo (p, l.data(), r.data(), (int) l.size());
         bridge.push (l.data(), r.data(), got);
