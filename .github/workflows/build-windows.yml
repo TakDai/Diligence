@@ -147,20 +147,29 @@ jobs:
             $argsList += "/DAsioDriverDir=${{ steps.asio_drv.outputs.driver_dir }}"
           }
           & $iscc @argsList "installer\Diligence.iss"
-          Get-FileHash "dist\Diligence-Setup-${{ steps.version.outputs.version }}.exe" -Algorithm SHA256 | Format-List
+          # Empreinte vérifiée par la mise à jour automatique avant de lancer l'installateur (#6)
+          $setup = "Diligence-Setup-${{ steps.version.outputs.version }}.exe"
+          $hash = (Get-FileHash (Join-Path "dist" $setup) -Algorithm SHA256).Hash.ToLower()
+          "$hash  $setup" | Set-Content -Encoding ascii -NoNewline "dist\SHA256SUMS"
+          Get-Content "dist\SHA256SUMS"
 
       - name: Upload Installer Artifact
         uses: actions/upload-artifact@v7
         with:
           name: Diligence-Setup-${{ steps.version.outputs.version }}
-          path: dist/Diligence-Setup-${{ steps.version.outputs.version }}.exe
+          path: |
+            dist/Diligence-Setup-${{ steps.version.outputs.version }}.exe
+            dist/SHA256SUMS
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
           name: "Diligence v${{ steps.version.outputs.version }} — Console de mixage ASIO, Matrice de routage & Hôte VST3"
-          files: dist/Diligence-Setup-${{ steps.version.outputs.version }}.exe
+          files: |
+            dist/Diligence-Setup-${{ steps.version.outputs.version }}.exe
+            dist/SHA256SUMS
           body_path: .github/RELEASE_NOTES.md
           draft: false
-          prerelease: false
+          # Tag avec un tiret (v0.21.0-beta.1) = pré-version : la mise à jour automatique (canal stable) l'ignore (#14)
+          prerelease: ${{ contains(github.ref_name, '-') }}
