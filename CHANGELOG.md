@@ -7,6 +7,14 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le 
 
 - Licence AGPLv3 et mentions des composants tiers.
 - Fichiers pour les contributeurs : guide de contribution, code de conduite, politique de sécurité, modèles de tickets et de pull requests.
+- Correctifs temps réel : changement de fréquence VBAN sans réallocation, libération des effets sans bloquer, verrou des plugins VST3.
+- Mises à jour vérifiées (origine GitHub et empreinte SHA-256) et canal Bêta au choix dans Paramètres → Session.
+- Profils d'interfaces audio en JSON (dossier `profiles/`), export du profil actif.
+- Console jusqu'à 32 voies selon l'interface détectée.
+- Interface en anglais, choix de la langue dans Paramètres → Affichage.
+- Page Modules : chaque setup n'affiche que ce dont il a besoin ; assistant de premier lancement.
+- Page À propos et bouton Soutenir (Patreon, dès que la page existe).
+- Installateur bilingue à composants, version portable (.zip) et préparation de winget.
 
 ## [0.20.6] - 2026-12-02
 
