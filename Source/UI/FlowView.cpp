@@ -1,5 +1,6 @@
 #include "../Bridge/DawBridge.h"
 #include "FlowView.h"
+#include "Modules.h"
 #include "../Bridge/AppCapture.h"
 
 namespace diligence
@@ -107,7 +108,8 @@ juce::Colour GroupCard::accent() const { return bus < 0 ? Colours::master : Colo
 
 bool GroupCard::isUsed() const
 {
-    return bus < 0 || ! sources.empty() || dests.size() > 1
+    const size_t fixedDests = Modules::isEnabled (Modules::obs) ? 1 : 0;
+    return bus < 0 || ! sources.empty() || dests.size() > fixedDests
         || core.engine.getBusName (bus) != "Bus " + juce::String (bus + 1);
 }
 
@@ -254,7 +256,7 @@ bool GroupCard::refresh()
         newDests.push_back (row);
     }
 
-    if (bus >= 0)
+    if (bus >= 0 && Modules::isEnabled (Modules::obs))
     {
         Row row;
         row.fixed = true;
@@ -671,69 +673,75 @@ void GroupCard::addSourceMenu()
     auto& e = core.engine;
     juce::PopupMenu m;
 
-    // 1. APPLIS WINDOWS
+    // 1. APPLIS WINDOWS (masqué si le module Applis Windows est désactivé)
     juce::StringArray appNames;
-    for (auto& ses : AppRouting::listSessions())
-        if (! ses.isSystemSounds) appNames.addIfNotAlreadyThere (ses.name, true);
-    for (auto& app : AppCapture::listAudioApps())
-        appNames.addIfNotAlreadyThere (app.name, true);
-    appNames.sortNatural();
-    juce::StringArray openApps;
-    for (auto& w : AppRouting::listWindowApps())
-        if (! appNames.contains (w.name, true))
-            openApps.addIfNotAlreadyThere (w.name, true);
-    openApps.sortNatural();
-    const int numPlaying = appNames.size();
-    appNames.addArray (openApps);
-
-    m.addSectionHeader (fr ("APPLIS WINDOWS"));
-    if (numPlaying == 0)
-        m.addItem (-1, fr ("Aucune appli ne joue de son actuellement"), false);
-    else if (numPlaying <= 6)
-        for (int i = 0; i < numPlaying; ++i)
-            m.addItem (4000 + i, appNames[i]);
-    else
-    {
-        juce::PopupMenu playingMenu;
-        for (int i = 0; i < numPlaying; ++i)
-            playingMenu.addItem (4000 + i, appNames[i]);
-        m.addSubMenu (fr ("Applis actives (") + juce::String (numPlaying) + ")", playingMenu);
-    }
-
-    if (! openApps.isEmpty())
-    {
-        juce::PopupMenu others;
-        for (int i = numPlaying; i < appNames.size(); ++i)
-            others.addItem (4000 + i, appNames[i]);
-        m.addSubMenu (fr ("Autres applis ouvertes (") + juce::String (openApps.size()) + ")", others);
-    }
-    m.addItem (7600, fr ("Sons système de Windows (notifications, alertes)"));
-    m.addItem (7500, fr ("Tout le son du PC (sauf Diligence)"), AppCapture::isSupported());
-
     const auto outDevices = core.listOutputDevices();
+    if (Modules::isEnabled (Modules::windowsApps))
     {
-        juce::PopupMenu defMenu;
-        const int cur = core.defaultAppsVb();
-        for (int v = 0; v < AppCore::numVb && core.isVbFixed(); ++v)
-            defMenu.addItem (7800 + v, fr ("par ") + core.vbInLabel (v), core.getExtOutDevice (v).isNotEmpty(), v == cur);
-        defMenu.addSeparator();
-        for (int i = 0; i < outDevices.size() && i < 50; ++i)
+        for (auto& ses : AppRouting::listSessions())
+            if (! ses.isSystemSounds) appNames.addIfNotAlreadyThere (ses.name, true);
+        for (auto& app : AppCapture::listAudioApps())
+            appNames.addIfNotAlreadyThere (app.name, true);
+        appNames.sortNatural();
+        juce::StringArray openApps;
+        for (auto& w : AppRouting::listWindowApps())
+            if (! appNames.contains (w.name, true))
+                openApps.addIfNotAlreadyThere (w.name, true);
+        openApps.sortNatural();
+        const int numPlaying = appNames.size();
+        appNames.addArray (openApps);
+
+        m.addSectionHeader (fr ("APPLIS WINDOWS"));
+        if (numPlaying == 0)
+            m.addItem (-1, fr ("Aucune appli ne joue de son actuellement"), false);
+        else if (numPlaying <= 6)
+            for (int i = 0; i < numPlaying; ++i)
+                m.addItem (4000 + i, appNames[i]);
+        else
         {
-            const auto& d = outDevices[i];
-            if (d.containsIgnoreCase ("VBMatrix"))
-                continue;
-            const bool virt = AppCore::isVirtualDevice (d);
-            defMenu.addItem (7850 + i, fr ("par ") + AppCore::shortName (d)
-                                       + (virt ? fr ("   (sans VB-Matrix)") : fr ("   (s'entend aussi directement sur cette sortie)")),
-                             true, d == core.getDefaultAppsDevice());
+            juce::PopupMenu playingMenu;
+            for (int i = 0; i < numPlaying; ++i)
+                playingMenu.addItem (4000 + i, appNames[i]);
+            m.addSubMenu (fr ("Applis actives (") + juce::String (numPlaying) + ")", playingMenu);
         }
-        m.addSubMenu (AppCore::defaultAppsLabel() + fr (" (sortie par défaut)"), defMenu, AppCapture::isSupported());
-    }
-    {
-        juce::PopupMenu listenMenu;
-        for (int i = 0; i < outDevices.size(); ++i)
-            listenMenu.addItem (7900 + i, AppCore::shortName (outDevices[i]));
-        m.addSubMenu (fr ("Écouter une sortie Windows (loopback)"), listenMenu, AppCapture::isSupported() && ! outDevices.isEmpty());
+
+        if (! openApps.isEmpty())
+        {
+            juce::PopupMenu others;
+            for (int i = numPlaying; i < appNames.size(); ++i)
+                others.addItem (4000 + i, appNames[i]);
+            m.addSubMenu (fr ("Autres applis ouvertes (") + juce::String (openApps.size()) + ")", others);
+        }
+        m.addItem (7600, fr ("Sons système de Windows (notifications, alertes)"));
+        m.addItem (7500, fr ("Tout le son du PC (sauf Diligence)"), AppCapture::isSupported());
+
+        {
+            juce::PopupMenu defMenu;
+            const int cur = core.defaultAppsVb();
+            if (Modules::isEnabled (Modules::vbMatrix))
+            {
+                for (int v = 0; v < AppCore::numVb && core.isVbFixed(); ++v)
+                    defMenu.addItem (7800 + v, fr ("par ") + core.vbInLabel (v), core.getExtOutDevice (v).isNotEmpty(), v == cur);
+                defMenu.addSeparator();
+            }
+            for (int i = 0; i < outDevices.size() && i < 50; ++i)
+            {
+                const auto& d = outDevices[i];
+                if (d.containsIgnoreCase ("VBMatrix"))
+                    continue;
+                const bool virt = AppCore::isVirtualDevice (d);
+                defMenu.addItem (7850 + i, fr ("par ") + AppCore::shortName (d)
+                                           + (virt ? fr ("   (sans VB-Matrix)") : fr ("   (s'entend aussi directement sur cette sortie)")),
+                                 true, d == core.getDefaultAppsDevice());
+            }
+            m.addSubMenu (AppCore::defaultAppsLabel() + fr (" (sortie par défaut)"), defMenu, AppCapture::isSupported());
+        }
+        {
+            juce::PopupMenu listenMenu;
+            for (int i = 0; i < outDevices.size(); ++i)
+                listenMenu.addItem (7900 + i, AppCore::shortName (outDevices[i]));
+            m.addSubMenu (fr ("Écouter une sortie Windows (loopback)"), listenMenu, AppCapture::isSupported() && ! outDevices.isEmpty());
+        }
     }
 
     // 2. CONSOLE & INTERFACE AUDIO
@@ -774,35 +782,39 @@ void GroupCard::addSourceMenu()
     for (int i = 0; i < virtualIns.size(); ++i)
         virtMenu.addItem (5000 + i, AppCore::shortName (virtualIns[i]));
     m.addSubMenu (fr ("Micros & entrées matérielles (") + juce::String (otherIns.size()) + ")", devMenu, ! otherIns.isEmpty());
-    m.addSubMenu (fr ("Micros virtuels : VB-Matrix Out, VB-Cable… (") + juce::String (virtualIns.size()) + ")", virtMenu, ! virtualIns.isEmpty());
+    if (Modules::isEnabled (Modules::vbMatrix) || ! virtualIns.isEmpty())
+        m.addSubMenu (fr ("Micros virtuels : VB-Matrix Out, VB-Cable… (") + juce::String (virtualIns.size()) + ")", virtMenu, ! virtualIns.isEmpty());
 
-    // 4. ABLETON / DAW
-    m.addSectionHeader (fr ("ABLETON / DAW"));
+    // 4. ABLETON / DAW (masqué si le module DAW est désactivé)
+    if (Modules::isEnabled (Modules::daw))
     {
-        juce::PopupMenu dawMenu;
-        const auto dawIns = DawBridge::listDevices (true);
-        for (int i = 0; i < dawIns.size(); ++i)
-            dawMenu.addItem (8200 + i, dawIns[i] + fr ("   (sortie Ableton Out ") + juce::String (i * 2 + 1) + "-" + juce::String (i * 2 + 2) + ")");
-        m.addSubMenu (fr ("Direct (« Diligence ASIO »)"), dawMenu);
-    }
-    if (core.isVbFixed())
-    {
-        juce::PopupMenu vasio;
-        static const char* const vasioList[] = { "VASIO8", "VASIO32", "VASIO64A", "VASIO128" };
-        for (int k = 0; k < 4; ++k)
+        m.addSectionHeader (fr ("ABLETON / DAW"));
         {
-            const auto* sl = core.getMatrixModel().findSlot (vasioList[k]);
-            if (sl != nullptr && ! sl->online)
-                continue;
-            juce::PopupMenu perOut;
-            for (int v = 0; v < AppCore::numVb; ++v)
-                if (const auto* vs = core.getMatrixModel().findSlot ("VAIO" + juce::String (v + 1)); vs == nullptr || vs->online)
-                    perOut.addItem (8100 + k * 16 + v, core.vbOutLabel (v));
-            if (perOut.getNumItems() > 0)
-                vasio.addSubMenu (juce::String (vasioList[k]) + fr (" → via…"), perOut);
+            juce::PopupMenu dawMenu;
+            const auto dawIns = DawBridge::listDevices (true);
+            for (int i = 0; i < dawIns.size(); ++i)
+                dawMenu.addItem (8200 + i, dawIns[i] + fr ("   (sortie Ableton Out ") + juce::String (i * 2 + 1) + "-" + juce::String (i * 2 + 2) + ")");
+            m.addSubMenu (fr ("Direct (« Diligence ASIO »)"), dawMenu);
         }
-        if (vasio.getNumItems() > 0)
-            m.addSubMenu (fr ("Via VB-Matrix VASIO"), vasio);
+        if (core.isVbFixed() && Modules::isEnabled (Modules::vbMatrix))
+        {
+            juce::PopupMenu vasio;
+            static const char* const vasioList[] = { "VASIO8", "VASIO32", "VASIO64A", "VASIO128" };
+            for (int k = 0; k < 4; ++k)
+            {
+                const auto* sl = core.getMatrixModel().findSlot (vasioList[k]);
+                if (sl != nullptr && ! sl->online)
+                    continue;
+                juce::PopupMenu perOut;
+                for (int v = 0; v < AppCore::numVb; ++v)
+                    if (const auto* vs = core.getMatrixModel().findSlot ("VAIO" + juce::String (v + 1)); vs == nullptr || vs->online)
+                        perOut.addItem (8100 + k * 16 + v, core.vbOutLabel (v));
+                if (perOut.getNumItems() > 0)
+                    vasio.addSubMenu (juce::String (vasioList[k]) + fr (" → via…"), perOut);
+            }
+            if (vasio.getNumItems() > 0)
+                m.addSubMenu (fr ("Via VB-Matrix VASIO"), vasio);
+        }
     }
 
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&addSource),
@@ -1125,8 +1137,10 @@ void GroupCard::addDestinationMenu()
         m.addSubMenu (fr ("Périphériques de sortie Windows (") + juce::String (others.size()) + ")", winOutMenu);
     }
 
-    m.addSectionHeader (fr ("MICROS & SORTIES VIRTUELLES (Discord, OBS, jeux…)"));
-    if (fixed)
+    const bool showVb = fixed && Modules::isEnabled (Modules::vbMatrix);
+    if (showVb || ! virtuals.isEmpty())
+        m.addSectionHeader (fr ("MICROS & SORTIES VIRTUELLES (Discord, OBS, jeux…)"));
+    if (showVb)
     {
         auto listensToVbOut = [&] (int o)
         {
@@ -1528,7 +1542,7 @@ void FlowView::paintCableDiagram (juce::Graphics& g, juce::Rectangle<int> area)
                 const int di = findOrAdd (dstNodes, 100 + v, e.getExtOutName (v), Colours::ext);
                 busToDst.push_back ({ bi, di });
             }
-        if (b >= 0 && core.isObsShareActive())
+        if (b >= 0 && core.isObsShareActive() && Modules::isEnabled (Modules::obs))
         {
             const int di = findOrAdd (dstNodes, 999, "OBS Studio (MegaDock)", Colours::accent);
             busToDst.push_back ({ bi, di });
@@ -1538,9 +1552,9 @@ void FlowView::paintCableDiagram (juce::Graphics& g, juce::Rectangle<int> area)
     auto layoutColumn = [&] (std::vector<Node>& nodes, int xPos)
     {
         if (nodes.empty()) return;
-        const int maxShow = juce::jmin ((int) nodes.size(), 6);
+        const int maxShow = juce::jmin ((int) nodes.size(), 10);
         const float slotH = (float) inner.getHeight() / (float) maxShow;
-        const float boxH = juce::jmin (20.0f, slotH - 3.0f);
+        const float boxH = juce::jmin (20.0f, juce::jmax (13.0f, slotH - 2.0f));
         for (int i = 0; i < maxShow; ++i)
         {
             const float cy = (float) inner.getY() + ((float) i + 0.5f) * slotH;

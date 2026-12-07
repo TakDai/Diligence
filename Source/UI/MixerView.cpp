@@ -1,4 +1,5 @@
 #include "MixerView.h"
+#include "Modules.h"
 
 namespace diligence
 {
@@ -218,9 +219,11 @@ void BusStripComponent::refreshSendButton()
     const auto first = sends.upToFirstOccurrenceOf (",", false, false);
     sendButton.setButtonText (sends.isEmpty() ? fr ("ENVOI ▾") : fr ("→ ") + first + (sends.contains (",") ? "+" : ""));
     sendButton.setTooltip (fr ("Bus ") + juce::String (bus + 1) + fr (" : où envoyer ce groupe de pistes.\n")
-                           + (sends.isEmpty() ? fr ("Pour l'instant, il ne va nulle part (sauf OBS, via la source « Diligence »).")
+                           + (sends.isEmpty() ? (Modules::isEnabled (Modules::obs)
+                                                    ? fr ("Pour l'instant, il ne va nulle part (sauf OBS, via la source « Diligence »).")
+                                                    : fr ("Pour l'instant, il ne va nulle part."))
                                               : fr ("Envoyé vers : ") + sends)
-                           + fr ("\nClic : sorties de l'interface, DAW / VBAN, autres sorties Windows."));
+                           + fr ("\nClic : sorties de l'interface et autres sorties Windows."));
 }
 
 void BusStripComponent::showSendMenu()
@@ -238,14 +241,17 @@ void BusStripComponent::showSendMenu()
     for (auto& d : devices)
         (AppCore::isVirtualDevice (d) ? virtuals : others).add (d);
 
-    m.addSectionHeader (fr ("MICROS VIRTUELS (Discord, jeux, appels…)"));
-    if (virtuals.isEmpty())
-        m.addItem (-1, fr ("Aucun périphérique virtuel installé (VB-Cable, VB-Matrix…)"), false);
-    for (int i = 0; i < virtuals.size(); ++i)
+    if (Modules::isEnabled (Modules::vbMatrix) || ! virtuals.isEmpty())
     {
-        const auto mic = AppCore::micForVirtualOutput (virtuals[i]);
-        m.addItem (100 + i, AppCore::shortName (virtuals[i]) + (mic.isNotEmpty() ? fr ("   → micro « ") + mic + fr (" »") : juce::String()),
-                   true, core.isBusSentToDevice (bus, virtuals[i]));
+        m.addSectionHeader (fr ("MICROS VIRTUELS (Discord, jeux, appels…)"));
+        if (virtuals.isEmpty())
+            m.addItem (-1, fr ("Aucun périphérique virtuel installé (VB-Cable, VB-Matrix…)"), false);
+        for (int i = 0; i < virtuals.size(); ++i)
+        {
+            const auto mic = AppCore::micForVirtualOutput (virtuals[i]);
+            m.addItem (100 + i, AppCore::shortName (virtuals[i]) + (mic.isNotEmpty() ? fr ("   → micro « ") + mic + fr (" »") : juce::String()),
+                       true, core.isBusSentToDevice (bus, virtuals[i]));
+        }
     }
 
     juce::PopupMenu otherMenu;
@@ -253,9 +259,12 @@ void BusStripComponent::showSendMenu()
         otherMenu.addItem (300 + i, AppCore::shortName (others[i]), true, core.isBusSentToDevice (bus, others[i]));
     m.addSubMenu (fr ("Autres sorties Windows (haut-parleurs, HDMI…)"), otherMenu, ! others.isEmpty());
 
-    m.addSectionHeader (fr ("OBS"));
-    m.addItem (-2, fr ("Source « Diligence (bus audio) » → bus ") + juce::String (bus + 1)
-                   + (core.isObsShareActive() ? fr (" : disponible") : fr (" : indisponible")), false, core.isObsShareActive());
+    if (Modules::isEnabled (Modules::obs))
+    {
+        m.addSectionHeader (fr ("OBS"));
+        m.addItem (-2, fr ("Source « Diligence (bus audio) » → bus ") + juce::String (bus + 1)
+                       + (core.isObsShareActive() ? fr (" : disponible") : fr (" : indisponible")), false, core.isObsShareActive());
+    }
 
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&sendButton),
                      [this, virtuals, others] (int r)

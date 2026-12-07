@@ -43,7 +43,8 @@ bool RoutingGrid::needsRebuild() const
         || layoutDests != core.engine.getNumDestinations()
         || layoutVbSlots != (int) core.getMatrixModel().getSlots().size()
         || layoutVbFixed != core.isVbFixed()
-        || layoutSerial != core.getLayoutSerial();
+        || layoutSerial != core.getLayoutSerial()
+        || layoutModuleMask != Modules::mask();
 }
 
 void RoutingGrid::setAllCollapsed (bool collapsed)
@@ -128,6 +129,8 @@ void RoutingGrid::rebuildLayout()
     {
         auto& grp = srcGroups[(size_t) gi];
         if (srcHiddenGroups.contains (grp.id))
+            continue;
+        if ((grp.vb || grp.vbExtra) && ! Modules::isEnabled (Modules::vbMatrix))
             continue;
 
         std::vector<Slot> groupRows;
@@ -241,6 +244,8 @@ void RoutingGrid::rebuildLayout()
         auto& grp = dstGroups[(size_t) gi];
         if (dstHiddenGroups.contains (grp.id))
             continue;
+        if ((grp.vb || grp.vbExtra) && ! Modules::isEnabled (Modules::vbMatrix))
+            continue;
 
         std::vector<Slot> groupCols;
         if (grp.vb || grp.vbExtra)
@@ -345,6 +350,7 @@ void RoutingGrid::rebuildLayout()
     layoutVbSlots = (int) vbModel.getSlots().size();
     layoutVbFixed = core.isVbFixed();
     layoutSerial = core.getLayoutSerial();
+    layoutModuleMask = Modules::mask();
     setSize (x + 1, y + 1);
     repaint();
 }

@@ -106,7 +106,7 @@ private:
     juce::StringArray srcHiddenGroups, dstHiddenGroups;
     juce::StringArray hiddenVbInSlots, hiddenVbOutSlots;
     juce::StringArray vbExpandedIn, vbExpandedOut;
-    int layoutSources = -1, layoutDests = -1, layoutVbSlots = -1, layoutSerial = -1;
+    int layoutSources = -1, layoutDests = -1, layoutVbSlots = -1, layoutSerial = -1, layoutModuleMask = -1;
     bool layoutVbFixed = false;
 
     enum class DragMode { None, Paint, Gain, ResizeRowHeader, ResizeColHeader };

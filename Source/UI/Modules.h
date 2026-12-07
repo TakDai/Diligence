@@ -13,11 +13,11 @@ namespace diligence
 */
 namespace Modules
 {
-    enum Id { vbMatrix = 0, vban, windowsApps, midi, hardwareDiag, numModules };
+    enum Id { vbMatrix = 0, vban, windowsApps, obs, daw, midi, hardwareDiag, numModules };
 
     inline const char* key (Id m)
     {
-        static const char* const keys[] = { "vbmatrix", "vban", "applis", "midi", "diagnostic" };
+        static const char* const keys[] = { "vbmatrix", "vban", "applis", "obs", "daw", "midi", "diagnostic" };
         return keys[m];
     }
 
@@ -28,6 +28,8 @@ namespace Modules
             case vbMatrix:     return fr ("VB-Matrix (VAIO, VASIO)");
             case vban:         return fr ("VBAN réseau");
             case windowsApps:  return fr ("Applis Windows (sortie de chaque appli)");
+            case obs:          return fr ("OBS Studio (bus audio + MegaDock)");
+            case daw:          return fr ("Ableton / DAW (Diligence ASIO, VASIO)");
             case midi:         return fr ("Contrôleurs MIDI");
             case hardwareDiag: return fr ("Diagnostic matériel");
             default:           return {};
@@ -41,6 +43,8 @@ namespace Modules
             case vbMatrix:     return fr ("Haut-parleurs et micros virtuels de VB-Audio Matrix, lancés et patchés par Diligence.");
             case vban:         return fr ("Recevoir et envoyer de l'audio sur le réseau local (autre PC, téléphone, Voicemeeter).");
             case windowsApps:  return fr ("Choisir sur quelle sortie joue chaque appli, comme le mélangeur de volume de Windows.");
+            case obs:          return fr ("Envoi direct des groupes vers OBS Studio et panneau de contrôle OBS MegaDock.");
+            case daw:          return fr ("Entrées / sorties vers Ableton Live, Reaper, FL Studio via Diligence ASIO ou VASIO.");
             case midi:         return fr ("Piloter Diligence avec un clavier ou un contrôleur MIDI (MIDI Learn).");
             case hardwareDiag: return fr ("Profil de l'interface, export du profil et diagnostic du pilote ASIO.");
             default:           return {};
@@ -91,11 +95,11 @@ namespace Modules
     {
         static const std::array<Preset, 4> p {{
             { TRN ("Streaming et jeu"),
-              TRN ("Discord, OBS, son du jeu et des applis séparés. Applis Windows, VB-Matrix et MIDI affichés."),
-              (1 << windowsApps) | (1 << vbMatrix) | (1 << midi) },
+              TRN ("Discord, OBS, son du jeu et des applis séparés. Applis Windows, OBS, VB-Matrix et MIDI affichés."),
+              (1 << windowsApps) | (1 << vbMatrix) | (1 << obs) | (1 << midi) },
             { TRN ("Home studio"),
-              TRN ("Micros et instruments, effets VST3, Ableton ou autre DAW. MIDI et diagnostic de l'interface affichés."),
-              (1 << midi) | (1 << hardwareDiag) },
+              TRN ("Micros et instruments, effets VST3, Ableton ou autre DAW. DAW, MIDI et diagnostic de l'interface affichés."),
+              (1 << daw) | (1 << midi) | (1 << hardwareDiag) },
             { TRN ("Console simple"),
               TRN ("Juste la console, les effets et les groupes. Tout le reste est masqué (réactivable à tout moment)."),
               0 },

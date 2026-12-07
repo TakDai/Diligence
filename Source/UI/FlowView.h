@@ -47,7 +47,7 @@ public:
     std::function<void (int)> onDeleteRequested;
 
     static constexpr int width = 296;
-    static constexpr int collapsedWidth = 96;
+    static constexpr int collapsedWidth = 112;
 
 private:
     struct Row

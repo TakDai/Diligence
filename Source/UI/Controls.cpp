@@ -1,4 +1,5 @@
 #include "Controls.h"
+#include "Modules.h"
 #include "../Core/AppInfo.h"
 
 namespace diligence
@@ -230,18 +231,20 @@ void DiligenceLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button
         return;
     }
 
-    // bouton plat aux coins arrondis ; éteint = gris anthracite, allumé = couleur de l'état
+    // bouton plat aux coins arrondis ; respecte la couleur personnalisée (accent, rouge supprimer, lcdBack…)
     const auto onColour = b.findColour (juce::TextButton::buttonOnColourId);
-    auto base = on ? onColour : Colours::raised;
+    const auto offColour = b.isColourSpecified (juce::TextButton::buttonColourId)
+                         ? b.findColour (juce::TextButton::buttonColourId) : Colours::raised;
+    auto base = on ? onColour : offColour;
     if (! b.isEnabled()) base = base.withMultipliedBrightness (0.6f).withMultipliedSaturation (0.5f);
     if (down)            base = base.darker (0.2f);
-    else if (over)       base = base.brighter (on ? 0.1f : 0.25f);
+    else if (over)       base = base.brighter (on ? 0.1f : 0.2f);
 
     const auto rr = r.reduced (0.5f);
     const float radius = juce::jmin (4.0f, rr.getHeight() * 0.3f);
     g.setColour (base);
     g.fillRoundedRectangle (rr, radius);
-    g.setColour (on ? base.darker (0.35f) : juce::Colours::white.withAlpha (over ? 0.14f : 0.07f));
+    g.setColour (on ? base.darker (0.35f) : juce::Colours::white.withAlpha (over ? 0.16f : 0.08f));
     g.drawRoundedRectangle (rr, radius, 1.0f);
 }
 
@@ -269,9 +272,12 @@ void DiligenceLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& 
         return;
     }
     g.setFont (getTextButtonFont (b, b.getHeight()));
-    // texte foncé sur une couleur vive (MUTE rouge, SOLO jaune…), clair sur le gris
-    const auto bg = b.getToggleState() ? b.findColour (juce::TextButton::buttonOnColourId) : Colours::raised;
-    auto tc = bg.getPerceivedBrightness() > 0.55f ? juce::Colour (0xff101214) : Colours::text;
+    const bool on = b.getToggleState();
+    const auto bg = on ? b.findColour (juce::TextButton::buttonOnColourId)
+                       : (b.isColourSpecified (juce::TextButton::buttonColourId) ? b.findColour (juce::TextButton::buttonColourId) : Colours::raised);
+    auto tc = (! on && b.isColourSpecified (juce::TextButton::textColourOffId))
+            ? b.findColour (juce::TextButton::textColourOffId)
+            : (bg.getPerceivedBrightness() > 0.55f ? juce::Colour (0xff101214) : Colours::text);
     if (! b.isEnabled()) tc = tc.withAlpha (0.4f);
     g.setColour (tc);
     g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
@@ -392,13 +398,16 @@ void showParameterMenu (juce::Component& target, Parameter& p, MidiMapper& midi)
     juce::PopupMenu menu;
     menu.addSectionHeader (p.name);
 
-    const auto existing = midi.describeMappingFor (p.id);
-    menu.addItem (1, fr ("Assigner à un contrôle MIDI… (puis bouge un bouton de ton contrôleur)"));
-    menu.addItem (2, fr ("Retirer l'assignation") + (existing.isNotEmpty() ? "   [" + existing + "]" : juce::String()),
-                  existing.isNotEmpty());
-    if (midi.isLearning())
-        menu.addItem (4, fr ("Annuler l'attente du contrôleur"));
-    menu.addSeparator();
+    if (Modules::isEnabled (Modules::midi))
+    {
+        const auto existing = midi.describeMappingFor (p.id);
+        menu.addItem (1, fr ("Assigner à un contrôle MIDI… (puis bouge un bouton de ton contrôleur)"));
+        menu.addItem (2, fr ("Retirer l'assignation") + (existing.isNotEmpty() ? "   [" + existing + "]" : juce::String()),
+                      existing.isNotEmpty());
+        if (midi.isLearning())
+            menu.addItem (4, fr ("Annuler l'attente du contrôleur"));
+        menu.addSeparator();
+    }
     menu.addItem (3, fr ("Valeur par défaut"));
 
     juce::Component::SafePointer<juce::Component> safe (&target);

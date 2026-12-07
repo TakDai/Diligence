@@ -800,6 +800,7 @@ bool SettingsView::isSectionAvailable (int section) const
 {
     switch (section)
     {
+        case external:    return Modules::isEnabled (Modules::windowsApps) || Modules::isEnabled (Modules::vbMatrix);
         case midiSection: return Modules::isEnabled (Modules::midi);
         case vbmatrix:    return Modules::isEnabled (Modules::vbMatrix);
         case vban:        return Modules::isEnabled (Modules::vban);
@@ -821,6 +822,8 @@ void SettingsView::showSection (int index)
     for (int s = 0; s < numSections; ++s)
         for (auto* comp : sectionComps[(size_t) s])
             comp->setVisible (s == current && (comp->getComponentID() != "help" || core.isInfoViewEnabled()));
+    obsMegaDockBtn.setVisible (current == session && Modules::isEnabled (Modules::obs));
+    vaioRenameButton.setVisible (current == session && Modules::isEnabled (Modules::vbMatrix) && core.isVbFixed());
     for (auto* t : midiInputToggles)
         t->setVisible (current == midiSection);
     if (current == external)
@@ -1108,7 +1111,7 @@ void SettingsView::resized()
     {
         auto s = body;
         configCaption.setBounds (s.removeFromTop (20));
-        auto block = s.removeFromTop (220);
+        auto block = s.removeFromTop (190);
         const int buttonW = juce::jmin (180, block.getWidth() / 3);
         configList.setBounds (block.withWidth (juce::jmin (block.getWidth() - buttonW - 10, 560)));
         auto buttons = configList.getBounds().withX (configList.getRight() + 10).withWidth (buttonW);
@@ -1124,8 +1127,11 @@ void SettingsView::resized()
         loadButton.setBounds (line.removeFromLeft (150));
         line.removeFromLeft (8);
         revealButton.setBounds (line.removeFromLeft (170));
-        line.removeFromLeft (10);
-        obsMegaDockBtn.setBounds (line.removeFromLeft (230));
+        if (Modules::isEnabled (Modules::obs))
+        {
+            line.removeFromLeft (10);
+            obsMegaDockBtn.setBounds (line.removeFromLeft (230));
+        }
         s.removeFromTop (6);
         sessionInfo.setBounds (s.removeFromTop (22).withWidth (juce::jmin (s.getWidth(), 900)));
         s.removeFromTop (14);

@@ -115,7 +115,7 @@ void HeaderBar::paint (juce::Graphics& g)
 
     // Pastilles d'état (à droite)
     auto right = getLocalBounds().withTrimmedBottom (3).reduced (8, 6);
-    right.removeFromRight (3 * 40 + 58);   // boutons de la fenêtre + bouton Bug
+    right.removeFromRight (3 * 40 + 58 + (supportButton.isVisible() ? 84 : 0));   // boutons de la fenêtre + Bug + Soutenir
     auto pill = [&] (const juce::String& label, const juce::String& value, int w, juce::Colour dot) -> juce::Rectangle<int>
     {
         const auto area = right.removeFromRight (w);
@@ -141,11 +141,12 @@ void HeaderBar::paint (juce::Graphics& g)
         return area;
     };
 
-    // Fenêtre étroite : les pastilles ne passent jamais sous les onglets. On garde d'abord MIDI, FRÉQUENCE et
-    // BUFFER (cliquables), puis CPU, LATENCE, et l'INTERFACE prend la place qui reste.
+    // Fenêtre étroite : les pastilles ne passent jamais sous les onglets. On garde d'abord MIDI (si actif),
+    // FRÉQUENCE et BUFFER (cliquables), puis CPU, LATENCE, et l'INTERFACE prend la place qui reste.
     right.setLeft (juce::jmax (right.getX(), pagesRight + 10));
     const int gap = 6;
-    int budget = right.getWidth() - (74 + 86 + 82 + 3 * gap);
+    const bool showMidi = Modules::isEnabled (Modules::midi);
+    int budget = right.getWidth() - ((showMidi ? 74 + gap : 0) + 86 + 82 + 2 * gap);
     const bool showConfig = budget >= 140 + gap;
     if (showConfig) budget -= 140 + gap;
     const bool showCpu = budget >= 110 + gap;
@@ -157,7 +158,7 @@ void HeaderBar::paint (juce::Graphics& g)
 
     bool midiOk = false;
     const auto midiText = core.getMidiSummary (midiOk);
-    if (right.getWidth() >= 74 && Modules::isEnabled (Modules::midi))
+    if (showMidi && right.getWidth() >= 74)
         pill ("MIDI", midiFlash > 0 ? fr ("reçu") : midiText, 74, midiFlash > 0 ? Colours::learn : midiOk ? Colours::on : Colours::raised);
 
     // CPU avec barre
@@ -429,6 +430,17 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
     {
         resized();
         if (onScaleChanged) onScaleChanged();   // la fenêtre adapte sa taille minimale
+    }
+    header.repaint();
+    if (auto* rv = dynamic_cast<RoutingView*> (tabs.getTabContentComponent (1)))
+    {
+        rv->resized();
+        rv->repaint();
+    }
+    if (auto* sv = dynamic_cast<SettingsView*> (tabs.getTabContentComponent (2)))
+    {
+        sv->resized();
+        sv->repaint();
     }
 }
 
