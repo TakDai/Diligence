@@ -39,8 +39,8 @@ namespace diligence::busshare
 {
 
 constexpr uint32_t magic = 0x42474C44;     // "DLGB"
-constexpr uint32_t version = 2;
-constexpr uint32_t maxBuses = 16;
+constexpr uint32_t version = 3;
+constexpr uint32_t maxBuses = 32;
 constexpr uint32_t capacity = 16384;       // trames par bus (~340 ms à 48 kHz), puissance de 2
 constexpr uint32_t nameBytes = 64;
 

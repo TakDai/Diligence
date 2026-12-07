@@ -101,7 +101,7 @@ void AppCore::saveSession (const juce::File& file) const
 {
     auto* root = new juce::DynamicObject();
     root->setProperty ("format", "diligence-session");
-    root->setProperty ("version", 7);   // v7 : 16 bus, 16 entrées / sorties externes
+    root->setProperty ("version", 8);   // v8 : 64 bus, 16 entrées / sorties externes
     root->setProperty ("profile", profile.id);
     root->setProperty ("numStrips", engine.getNumChannels());
     root->setProperty ("consoleStrips", juce::jlimit (16, AudioEngine::maxChannels, detectedInputs > 0 ? detectedInputs : engine.getNumChannels()));
@@ -213,13 +213,13 @@ bool AppCore::loadSession (const juce::File& file)
     if (matrixCompatible)
     {
         auto m = v["matrix"];
-        if (ver < 7 && m.isArray())
+        if (ver < 8 && m.isArray())
         {
-            // v4-v5 : 8 bus, 8 extIn/extOut ; v6 : 8 bus, 16 extIn/extOut ; v7 : 16 bus, 16 extIn/extOut
-            constexpr int oldBuses = 8;
+            // v4-v5 : 8 bus, 8 ext ; v6 : 8 bus, 16 ext ; v7 : 16 bus, 16 ext ; v8 : 64 bus, 16 ext
+            const int oldBuses = ver < 7 ? 8 : 16;
             const int oldIns = ver < 6 ? 8 : AudioEngine::numExtIns;
             const int oldOuts = ver < 6 ? 8 : AudioEngine::numExtOuts;
-            constexpr int addedBusCh = 2 * (AudioEngine::numBuses - oldBuses);
+            const int addedBusCh = 2 * (AudioEngine::numBuses - oldBuses);
             const int addedInCh = 2 * (AudioEngine::numExtIns - oldIns);
             const int addedOutCh = 2 * (AudioEngine::numExtOuts - oldOuts);
 
@@ -319,6 +319,12 @@ bool AppCore::loadSession (const juce::File& file)
     currentConfig = v.getProperty ("currentConfig", {}).toString();
     hiddenStrips.fill (false);
     hiddenBuses.fill (false);
+    if (ver < 8)
+    {
+        const int oldBuses = ver < 7 ? 8 : 16;
+        for (int b = oldBuses; b < AudioEngine::numBuses; ++b)
+            hiddenBuses[(size_t) b] = true;
+    }
     if (auto* hs = v["hiddenStrips"].getArray())
         for (auto& ch : *hs)
             setStripHidden ((int) ch, true);

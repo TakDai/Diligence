@@ -216,14 +216,14 @@ public:
                 engine.audioDeviceIOCallbackWithContext (in.getArrayOfReadPointers(), 16, out.getArrayOfWritePointers(), 8, n, {});
         };
 
-        beginTest (fr ("Profil : 16 tranches, 16 bus, 16 entrées et 16 sorties externes, 98 sources, 72 destinations"));
+        beginTest (fr ("Profil : 16 tranches, 64 bus, 16 entrées et 16 sorties externes, 194 sources, 168 destinations"));
         expectEquals (engine.getNumChannels(), 16);
-        expectEquals (engine.getNumSources(), 98);
-        expectEquals (engine.sourceForStrip (15), 97);
+        expectEquals (engine.getNumSources(), 194);
+        expectEquals (engine.sourceForStrip (15), 193);
         expectEquals (engine.getNumOutputs(), 8);
-        expectEquals (engine.getNumDestinations(), 72);
-        expectEquals (engine.destForOutput (7), 71);
-        expect (! engine.isRoutable (engine.sourceForBus (15, 1), engine.destForBus (0, 0)));
+        expectEquals (engine.getNumDestinations(), 168);
+        expectEquals (engine.destForOutput (7), 167);
+        expect (! engine.isRoutable (engine.sourceForBus (63, 1), engine.destForBus (0, 0)));
         expect (engine.isRoutable (engine.sourceForExtIn (7, 1), engine.destForExtOut (7, 1)));
 
         beginTest (fr ("Canal 1 au centre → Master → Out 1-2 à -3 dB"));

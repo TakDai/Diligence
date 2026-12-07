@@ -515,20 +515,54 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
     variants.monoFx = fxMono.data();
     matrix.process (sources.data(), numSrc, dests.data(), numBuses * 2, n, variants);
 
-    // 5) Groupe → groupe : chaque bus est traité après ceux qui l'alimentent (ordre topologique ;
-    //    une boucle, que l'interface interdit, est simplement coupée). Puis FX, fader / mute, et le bus devient une source.
+    // 5) Groupe → groupe : seuls les bus utilisés (signal entrant, lien bus→bus ou chaîne FX) sont traités,
+    //    dans l'ordre topologique ; une boucle est simplement coupée. Coût CPU = O(bus actifs), quasi nul pour les bus libres.
+    std::array<bool, (size_t) numBuses> busActive {};
+    auto feeds = [this] (int a, int b)
+    {
+        for (int sa = 0; sa < 2; ++sa)
+            for (int sb = 0; sb < 2; ++sb)
+                if (matrix.getGain (sourceForBus (a, sa), destForBus (b, sb)) > 0.0f)
+                    return true;
+        return false;
+    };
+    int activeCount = 0;
+    for (int b = 0; b < numBuses; ++b)
+    {
+        bool used = racks[(size_t) fxTargetForBus (b)].load() != nullptr;
+        if (! used)
+        {
+            const auto rL = juce::FloatVectorOperations::findMinAndMax (busBuffer.getReadPointer (b * 2), n);
+            const auto rR = juce::FloatVectorOperations::findMinAndMax (busBuffer.getReadPointer (b * 2 + 1), n);
+            used = rL.getStart() != 0.0f || rL.getEnd() != 0.0f || rR.getStart() != 0.0f || rR.getEnd() != 0.0f;
+        }
+        busActive[(size_t) b] = used;
+    }
+    // Propager busActive le long des liens bus -> bus actifs
+    bool propagated = true;
+    while (propagated)
+    {
+        propagated = false;
+        for (int a = 0; a < numBuses; ++a)
+            if (busActive[(size_t) a])
+                for (int b = 0; b < numBuses; ++b)
+                    if (! busActive[(size_t) b] && a != b && feeds (a, b))
+                    {
+                        busActive[(size_t) b] = true;
+                        propagated = true;
+                    }
+    }
+
     std::array<int, (size_t) numBuses> order {};
     {
         std::array<bool, (size_t) numBuses> done {};
-        auto feeds = [this] (int a, int b)
-        {
-            for (int sa = 0; sa < 2; ++sa)
-                for (int sb = 0; sb < 2; ++sb)
-                    if (matrix.getGain (sourceForBus (a, sa), destForBus (b, sb)) > 0.0f)
-                        return true;
-            return false;
-        };
-        for (int k = 0; k < numBuses; ++k)
+        for (int b = 0; b < numBuses; ++b)
+            if (! busActive[(size_t) b])
+                done[(size_t) b] = true;
+            else
+                ++activeCount;
+
+        for (int k = 0; k < activeCount; ++k)
         {
             int pick = -1;
             for (int b = 0; b < numBuses && pick < 0; ++b)
@@ -548,8 +582,9 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
     }
 
     std::array<bool, (size_t) numBuses> busReady {};
-    for (const int b : order)
+    for (int oi = 0; oi < activeCount; ++oi)
     {
+        const int b = order[(size_t) oi];
         // ce qui vient des groupes déjà traités
         for (int a = 0; a < numBuses; ++a)
             if (busReady[(size_t) a])

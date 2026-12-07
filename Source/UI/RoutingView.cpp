@@ -180,6 +180,12 @@ void RoutingGrid::rebuildLayout()
             for (int i = 0; i + step <= grp.count; i += step)
             {
                 const int idx = grp.first + i;
+                if (grp.id == "bus")
+                {
+                    const int b = (idx - e.sourceForBus (0, 0)) / 2;
+                    if (core.isBusHidden (b) && ! core.isBusUsed (b))
+                        continue;
+                }
                 if (hideUnused)
                 {
                     bool used = srcHasConnection (idx) || (step == 2 && srcHasConnection (idx + 1));
@@ -286,6 +292,12 @@ void RoutingGrid::rebuildLayout()
             for (int i = 0; i + step <= grp.count; i += step)
             {
                 const int idx = grp.first + i;
+                if (grp.id == "bus")
+                {
+                    const int b = (idx - e.destForBus (0, 0)) / 2;
+                    if (core.isBusHidden (b) && ! core.isBusUsed (b))
+                        continue;
+                }
                 if (hideUnused)
                 {
                     bool used = dstHasConnection (idx) || (step == 2 && dstHasConnection (idx + 1));

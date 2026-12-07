@@ -17,8 +17,8 @@ namespace diligence
 class RoutingMatrix
 {
 public:
-    static constexpr int maxSources = 160;
-    static constexpr int maxDestinations = 160;
+    static constexpr int maxSources = 256;
+    static constexpr int maxDestinations = 256;
 
     RoutingMatrix() { clear(); }
 

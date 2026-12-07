@@ -44,6 +44,7 @@ public:
     int getSourceCount() const noexcept { return (int) sources.size(); }
     int getDestCount() const noexcept   { return (int) dests.size(); }
     std::function<void()> onLayoutChanged;
+    std::function<void (int)> onDeleteRequested;
 
     static constexpr int width = 296;
     static constexpr int collapsedWidth = 96;
@@ -86,6 +87,7 @@ private:
     float livePeak = 0.0f;
     juce::Label nameLabel;
     juce::TextButton collapseBtn { juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) };   // − / +
+    juce::TextButton deleteBtn { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };         // × supprimer
     juce::TextButton addSource { fr ("+  Ajouter une source") }, addDest { fr ("+  Ajouter une destination") };
     ParamSlider fader;
     ParamButton mute;

@@ -59,6 +59,9 @@ juce::String ObsMegaDockServer::buildStateJson() const
         for (int d = 0; d < engine.getNumDestinations() && ! used; ++d)
             used = matrix.isConnected (engine.sourceForBus (b, 0), d) || matrix.isConnected (engine.sourceForBus (b, 1), d);
 
+        if (! used && b >= 4)
+            continue;
+
         auto* o = new juce::DynamicObject();
         o->setProperty ("id", b);
         o->setProperty ("name", engine.getBusName (b));

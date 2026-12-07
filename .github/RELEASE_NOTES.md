@@ -1,21 +1,10 @@
-## Nouveautés de Diligence v1.0.1-beta.1
+## Nouveautés de Diligence v1.0.1-beta.2
 
-- **16 groupes (bus) + bouton « + Nouveau groupe » réparé** :
-  - Le moteur passe de 8 à **16 groupes/bus** simultanés (avec migration automatique des anciennes sessions v4–v6).
-  - Nouvelle barre d'outils en haut de **Groupes** : bouton **+ Nouveau groupe (X/16)** qui crée et affiche immédiatement le groupe, bouton **Tout réduire / Tout déplier**, et bouton **Schéma câblage**.
-- **Réduire / Agrandir chaque groupe (Minimiser / Maximiser)** :
-  - Chaque carte de groupe dispose d'un bouton **− / +** pour la replier en bandeau compact (`96 px` avec nom, vumètre, fader, Mute et compteur d'entrées/sorties) ou la déplier en grand.
-- **Schéma de câblage visuel en direct** :
-  - Nouveau panneau **Schéma câblage** dans **Groupes** affichant clairement par des câbles courbes colorés le chemin complet du signal : **Sources actives → Groupes / Bus (+ liens Bus→Bus) → Sorties / OBS / Windows**.
-- **Vumètres & voyants fiables et synchronisés** :
-  - Tous les vumètres partagent désormais un instantané unifié à 30 Hz (plus de « vol » de crêtes entre Console, Groupes et Grille).
-  - Les vumètres horizontaux des groupes affichent de vrais segments LED lisibles (et deviennent grisés lorsque le groupe est muté), le Master affiche bien son propre niveau, et chaque carte dispose d'un voyant d'activité signal en temps réel.
-- **VBAN Whitelist & Blacklist** :
-  - Dans **Paramètres → VBAN réseau**, ajout des listes **Whitelist** (IP / plage `192.168.1.*` / nom de flux autorisés) et **Blacklist** (prioritaire, toujours bloquée), sauvegardées dans `vban.txt` avec compteur de paquets bloqués.
-- **Intégration OBS Studio optionnelle + OBS MegaDock** :
-  - Le plugin OBS Studio (`diligence-obs.dll`, désormais compatible **16 bus**) est proposé en **composant optionnel à l'installation**.
-  - Nouveau serveur **OBS MegaDock** intégré (`http://127.0.0.1:17420/megadock`), ouvrable en 1 clic depuis **Paramètres → Session → OBS MegaDock** ou directement comme **Dock de navigateur personnalisé** dans OBS Studio (faders, mute et vumètres temps réel de tous les groupes).
-- **Démarrage avec Windows fiable d'une version à l'autre** :
-  - L'installateur et Diligence mettent automatiquement à jour la clé `Run\Diligence` vers le nouvel exécutable et nettoient toute entrée `StartupApproved` obsolète après une mise à jour.
-- **Menus déroulants réorganisés et entièrement lisibles** :
-  - Menus et listes déroulantes élargis avec calcul automatique de la largeur idéale (plus de troncature en `...`) et séparation claire **Applis / Périphériques virtuels / Périphériques matériels**.
+- **Suppression de groupes & capacité étendue (jusqu'à 64 groupes, sans limite visible)** :
+  - Chaque carte de groupe dispose d'un bouton **×** en haut à droite (et d'une option **Supprimer ce groupe** au clic droit dans la Console) : débranche proprement toutes les entrées/sorties, retire les effets et réinitialise le groupe (avec confirmation s'il contient des branchements ou des effets).
+  - La capacité du moteur passe à **64 groupes stéréo** simultanés (avec traitement temps réel uniquement sur les groupes actifs : coût CPU nul pour les emplacements libres), et le bouton **+ Nouveau groupe** n'affiche plus de plafond bloquant.
+  - Migration automatique des anciennes sessions v4–v7 vers v8.
+- **Rangement clarifié des menus « Reçoit » et « Envoie vers »** :
+  - **Reçoit (sources)** organisé en 4 sections claires : **Applis Windows**, **Console & Interface audio**, **Périphériques & Micros Windows**, **Ableton / DAW** (avec sous-menus automatiques dès qu'une liste dépasse 6 éléments).
+  - **Envoie vers (destinations)** organisé par priorité : **Sorties de l'interface** et **Casques & Sorties Windows** en accès direct en 1 clic, **Autres groupes** filtrés aux groupes actifs, et **VBMatrix Out / In** rangés dans des sous-menus dédiés.
+- **Inclut toutes les nouveautés de `v1.0.1-beta.1`** (groupes réduits/agrandis, schéma visuel de câblage, VBAN Whitelist/Blacklist, OBS MegaDock + plugin OBS 32 bus optionnel à l'installation, vumètres synchronisés, démarrage Windows persistant).

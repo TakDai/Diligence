@@ -183,6 +183,10 @@ public:
     void setStripHidden (int ch, bool h)               { if (juce::isPositiveAndBelow (ch, AudioEngine::maxChannels)) { hiddenStrips[(size_t) ch] = h; ++layoutSerial; } }
     bool isBusHidden (int b) const noexcept            { return juce::isPositiveAndBelow (b, AudioEngine::numBuses) && hiddenBuses[(size_t) b]; }
     void setBusHidden (int b, bool h)                  { if (juce::isPositiveAndBelow (b, AudioEngine::numBuses)) { hiddenBuses[(size_t) b] = h; ++layoutSerial; } }
+    /** Vrai si le groupe a des branchements, des effets ou un nom personnalisé. */
+    bool isBusUsed (int b) const;
+    /** Supprime un groupe : débranche toutes ses entrées/sorties, retire ses effets, réinitialise fader/mute/nom et le masque. */
+    void deleteBus (int b);
     int getLayoutSerial() const noexcept               { return layoutSerial; }
 
     /** Aide au survol (barre d'infos en bas de la fenêtre, comme l'Info View d'Ableton). Désactivée par défaut. */

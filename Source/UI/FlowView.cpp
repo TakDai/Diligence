@@ -64,10 +64,17 @@ GroupCard::GroupCard (AppCore& c, int b)
     collapseBtn.setTooltip (fr ("Réduire / agrandir ce groupe"));
     collapseBtn.onClick = [this] { setCollapsed (! collapsed); };
 
+    deleteBtn.setTooltip (fr ("Supprimer ce groupe (retire ses branchements et effets)"));
+    deleteBtn.setColour (juce::TextButton::buttonColourId, Colours::mute.withAlpha (0.35f));
+    deleteBtn.onClick = [this] { if (onDeleteRequested && bus >= 0) onDeleteRequested (bus); };
+
     for (auto* comp : std::initializer_list<juce::Component*> { &nameLabel, &collapseBtn, &fader, &mute, &meterL, &meterR, &addDest })
         addAndMakeVisible (comp);
     if (bus >= 0)
+    {
         addAndMakeVisible (addSource);
+        addAndMakeVisible (deleteBtn);
+    }
 
     refresh();
 }
@@ -315,7 +322,12 @@ void GroupCard::resized()
     if (collapsed)
     {
         auto head = r.removeFromTop (headerH).reduced (2, 6);
-        collapseBtn.setBounds (head.removeFromRight (22).withSizeKeepingCentre (22, 22));
+        if (bus >= 0)
+        {
+            deleteBtn.setBounds (head.removeFromRight (20).withSizeKeepingCentre (20, 22));
+            head.removeFromRight (2);
+        }
+        collapseBtn.setBounds (head.removeFromRight (20).withSizeKeepingCentre (20, 22));
         nameLabel.setBounds (head);
         r.removeFromTop (24);   // place pour badge "X in → Y out"
         mute.setBounds (r.removeFromTop (24).reduced (10, 0));
@@ -331,8 +343,13 @@ void GroupCard::resized()
 
     r = getLocalBounds().reduced (8, 0);
     auto head = r.removeFromTop (headerH).reduced (4, 4);
+    if (bus >= 0)
+    {
+        deleteBtn.setBounds (head.removeFromRight (24).withSizeKeepingCentre (24, 22));
+        head.removeFromRight (4);
+    }
     collapseBtn.setBounds (head.removeFromRight (24).withSizeKeepingCentre (24, 22));
-    head.removeFromRight (76);   // place pour "GROUPE N" + LED signal
+    head.removeFromRight (72);   // place pour "GROUPE N"
     nameLabel.setBounds (head.withTrimmedLeft (14));   // LED signal à gauche
     r.removeFromTop (gap);
 
@@ -412,7 +429,7 @@ void GroupCard::paint (juce::Graphics& g)
     g.setColour (accent().withAlpha (0.9f));
     g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
     g.drawText (bus < 0 ? fr ("MIX") : "GROUPE " + juce::String (bus + 1),
-                head.withTrimmedRight (28).removeFromRight (72).reduced (4, 0),
+                head.withTrimmedRight (bus >= 0 ? 54 : 28).removeFromRight (68).reduced (4, 0),
                 juce::Justification::centredRight);
 
     auto section = [&] (juce::Rectangle<int> t, const juce::String& text, const juce::String& hint)
@@ -654,31 +671,13 @@ void GroupCard::addSourceMenu()
     auto& e = core.engine;
     juce::PopupMenu m;
 
-    juce::PopupMenu voices, raw;
-    for (int ch = 0; ch < e.getNumChannels(); ++ch)
-    {
-        const int s = e.sourceForStrip (ch);
-        voices.addItem (1000 + ch, e.getChannelName (ch), true, core.matrix.isConnected (s, destL()));
-        raw.addItem (2000 + ch, "IN " + juce::String (ch + 1) + "  (" + e.getChannelName (ch) + ")", true,
-                     core.matrix.isConnected (e.sourceForInput (ch), destL()));
-    }
-    m.addSectionHeader (fr ("CONSOLE"));
-    m.addSubMenu (fr ("Voies de la console (avec EQ, comp, fader)"), voices);
-
-    // micros virtuels et périphériques d'entrée : déjà branchés, puis à brancher
-    const auto inputs = core.listInputDevices();
-    juce::StringArray virtualIns, otherIns;
-    for (auto& d : inputs)
-        (AppCore::isVirtualDevice (d) ? virtualIns : otherIns).add (d);
-
-    // les applis directement : leur son arrive dans ce groupe (Diligence s'occupe de VB-Matrix en coulisse)
+    // 1. APPLIS WINDOWS
     juce::StringArray appNames;
     for (auto& ses : AppRouting::listSessions())
         if (! ses.isSystemSounds) appNames.addIfNotAlreadyThere (ses.name, true);
     for (auto& app : AppCapture::listAudioApps())
         appNames.addIfNotAlreadyThere (app.name, true);
     appNames.sortNatural();
-    // applis ouvertes qui n'ont pas encore joué de son
     juce::StringArray openApps;
     for (auto& w : AppRouting::listWindowApps())
         if (! appNames.contains (w.name, true))
@@ -687,30 +686,36 @@ void GroupCard::addSourceMenu()
     const int numPlaying = appNames.size();
     appNames.addArray (openApps);
 
-    m.addSectionHeader (fr ("APPLIS (leur son arrive dans ce groupe)"));
-    m.addItem (7600, fr ("Sons système de Windows (notifications, alertes)"));
-    for (int i = 0; i < numPlaying; ++i)
-        m.addItem (4000 + i, appNames[i]);
+    m.addSectionHeader (fr ("APPLIS WINDOWS"));
+    if (numPlaying == 0)
+        m.addItem (-1, fr ("Aucune appli ne joue de son actuellement"), false);
+    else if (numPlaying <= 6)
+        for (int i = 0; i < numPlaying; ++i)
+            m.addItem (4000 + i, appNames[i]);
+    else
+    {
+        juce::PopupMenu playingMenu;
+        for (int i = 0; i < numPlaying; ++i)
+            playingMenu.addItem (4000 + i, appNames[i]);
+        m.addSubMenu (fr ("Applis actives (") + juce::String (numPlaying) + ")", playingMenu);
+    }
+
     if (! openApps.isEmpty())
     {
         juce::PopupMenu others;
         for (int i = numPlaying; i < appNames.size(); ++i)
             others.addItem (4000 + i, appNames[i]);
-        m.addSubMenu (fr ("Autres applis ouvertes (pas encore de son)"), others);
+        m.addSubMenu (fr ("Autres applis ouvertes (") + juce::String (openApps.size()) + ")", others);
     }
-    if (appNames.isEmpty())
-        m.addItem (-1, fr ("Aucune appli trouvée : ouvre l'appli, puis rouvre ce menu"), false);
+    m.addItem (7600, fr ("Sons système de Windows (notifications, alertes)"));
     m.addItem (7500, fr ("Tout le son du PC (sauf Diligence)"), AppCapture::isSupported());
 
-    // Applis non réglées : elles jouent sur la sortie par défaut de Windows ; Diligence la place sur un VBMatrix In
-    // et l'écoute directement (sans passer par le moteur VB-Matrix).
     const auto outDevices = core.listOutputDevices();
     {
         juce::PopupMenu defMenu;
         const int cur = core.defaultAppsVb();
         for (int v = 0; v < AppCore::numVb && core.isVbFixed(); ++v)
             defMenu.addItem (7800 + v, fr ("par ") + core.vbInLabel (v), core.getExtOutDevice (v).isNotEmpty(), v == cur);
-        // repli sans VB-Matrix : VB-Cable (que personne n'entend) ou une vraie sortie (qu'on entend aussi en direct)
         defMenu.addSeparator();
         for (int i = 0; i < outDevices.size() && i < 50; ++i)
         {
@@ -722,37 +727,64 @@ void GroupCard::addSourceMenu()
                                        + (virt ? fr ("   (sans VB-Matrix)") : fr ("   (s'entend aussi directement sur cette sortie)")),
                              true, d == core.getDefaultAppsDevice());
         }
-        m.addSubMenu (AppCore::defaultAppsLabel() + fr ("  (toutes les applis non mises dans un groupe)"), defMenu, AppCapture::isSupported());
+        m.addSubMenu (AppCore::defaultAppsLabel() + fr (" (sortie par défaut)"), defMenu, AppCapture::isSupported());
     }
     {
         juce::PopupMenu listenMenu;
         for (int i = 0; i < outDevices.size(); ++i)
             listenMenu.addItem (7900 + i, AppCore::shortName (outDevices[i]));
-        m.addSubMenu (fr ("Écouter une sortie Windows (tout ce qui y joue)"), listenMenu, AppCapture::isSupported() && ! outDevices.isEmpty());
+        m.addSubMenu (fr ("Écouter une sortie Windows (loopback)"), listenMenu, AppCapture::isSupported() && ! outDevices.isEmpty());
     }
 
-    m.addSectionHeader (fr ("ENTRÉES WINDOWS (micros, VBMatrix Out)"));
+    // 2. CONSOLE & INTERFACE AUDIO
+    juce::PopupMenu voices, raw;
+    for (int ch = 0; ch < e.getNumChannels(); ++ch)
+    {
+        const int s = e.sourceForStrip (ch);
+        voices.addItem (1000 + ch, e.getChannelName (ch), true, core.matrix.isConnected (s, destL()));
+        raw.addItem (2000 + ch, "IN " + juce::String (ch + 1) + "  (" + e.getChannelName (ch) + ")", true,
+                     core.matrix.isConnected (e.sourceForInput (ch), destL()));
+    }
+    m.addSectionHeader (fr ("CONSOLE & INTERFACE AUDIO"));
+    m.addSubMenu (fr ("Voies de la console (avec EQ, comp, fader)"), voices);
+    m.addSubMenu (fr ("Entrées brutes de l'interface (sans traitement)"), raw);
+    m.addItem (7000, fr ("Le MASTER (mix de la console)"), true, core.matrix.isConnected (e.sourceForMaster (0), destL()));
+
+    // 3. PÉRIPHÉRIQUES & MICROS WINDOWS
+    const auto inputs = core.listInputDevices();
+    juce::StringArray virtualIns, otherIns;
+    for (auto& d : inputs)
+        (AppCore::isVirtualDevice (d) ? virtualIns : otherIns).add (d);
+
+    m.addSectionHeader (fr ("PÉRIPHÉRIQUES & MICROS WINDOWS"));
+    juce::PopupMenu configuredIns;
+    int configuredCount = 0;
     for (int a = 0; a < AudioEngine::numExtIns; ++a)
         if (core.getExtInKind (a) != AppCore::ExtInKind::None)
-            m.addItem (3000 + a, e.getExtInName (a), true, core.matrix.isConnected (e.sourceForExtIn (a, 0), destL()));
+        {
+            configuredIns.addItem (3000 + a, e.getExtInName (a), true, core.matrix.isConnected (e.sourceForExtIn (a, 0), destL()));
+            ++configuredCount;
+        }
+    if (configuredCount > 0)
+        m.addSubMenu (fr ("Entrées déjà actives dans Diligence (") + juce::String (configuredCount) + ")", configuredIns);
+
     juce::PopupMenu virtMenu, devMenu;
-    for (int i = 0; i < virtualIns.size(); ++i)
-        virtMenu.addItem (5000 + i, AppCore::shortName (virtualIns[i]));
     for (int i = 0; i < otherIns.size(); ++i)
         devMenu.addItem (6000 + i, AppCore::shortName (otherIns[i]));
-    m.addSubMenu (fr ("Micros virtuels (VB-Matrix Out, CABLE Output…)"), virtMenu, ! virtualIns.isEmpty());
-    m.addSubMenu (fr ("Autres périphériques d'entrée Windows"), devMenu, ! otherIns.isEmpty());
+    for (int i = 0; i < virtualIns.size(); ++i)
+        virtMenu.addItem (5000 + i, AppCore::shortName (virtualIns[i]));
+    m.addSubMenu (fr ("Micros & entrées matérielles (") + juce::String (otherIns.size()) + ")", devMenu, ! otherIns.isEmpty());
+    m.addSubMenu (fr ("Micros virtuels : VB-Matrix Out, VB-Cable… (") + juce::String (virtualIns.size()) + ")", virtMenu, ! virtualIns.isEmpty());
 
-    // Ableton / DAW en direct via le périphérique « Diligence ASIO » (sans VB-Matrix)
+    // 4. ABLETON / DAW
+    m.addSectionHeader (fr ("ABLETON / DAW"));
     {
         juce::PopupMenu dawMenu;
         const auto dawIns = DawBridge::listDevices (true);
         for (int i = 0; i < dawIns.size(); ++i)
             dawMenu.addItem (8200 + i, dawIns[i] + fr ("   (sortie Ableton Out ") + juce::String (i * 2 + 1) + "-" + juce::String (i * 2 + 2) + ")");
-        m.addSubMenu (fr ("Ableton / DAW — direct (« Diligence ASIO »)"), dawMenu);
+        m.addSubMenu (fr ("Direct (« Diligence ASIO »)"), dawMenu);
     }
-
-    // Ableton / DAW via le pilote ASIO « VB-Audio Matrix VASIO » (uniquement les VASIO activés dans Paramètres)
     if (core.isVbFixed())
     {
         juce::PopupMenu vasio;
@@ -770,12 +802,8 @@ void GroupCard::addSourceMenu()
                 vasio.addSubMenu (juce::String (vasioList[k]) + fr (" → via…"), perOut);
         }
         if (vasio.getNumItems() > 0)
-            m.addSubMenu (fr ("Ableton / DAW — via VB-Matrix VASIO"), vasio);
+            m.addSubMenu (fr ("Via VB-Matrix VASIO"), vasio);
     }
-
-    m.addSectionHeader (fr ("AVANCÉ"));
-    m.addSubMenu (fr ("Entrées brutes de l'interface (sans traitement)"), raw);
-    m.addItem (7000, fr ("Le MASTER (mix de la console)"), true, core.matrix.isConnected (e.sourceForMaster (0), destL()));
 
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&addSource),
                      [this, appNames, virtualIns, otherIns, outDevices] (int r)
@@ -1043,14 +1071,33 @@ void GroupCard::addDestinationMenu()
     };
     if (bus >= 0)
     {
-        m.addSectionHeader (fr ("AUTRES GROUPES"));
+        juce::PopupMenu grpMenu;
+        int listed = 0;
         for (int b = 0; b < AudioEngine::numBuses; ++b)
         {
             if (b == bus) continue;
+            if (core.isBusHidden (b) && ! core.isBusUsed (b)) continue;
             const bool loop = reaches (b, bus);
-            m.addItem (500 + b, en.getBusName (b) + (loop ? fr ("   (impossible : il envoie déjà vers ce groupe)") : juce::String()),
-                       ! loop, busFeeds (bus, b));
+            grpMenu.addItem (500 + b, en.getBusName (b) + (loop ? fr ("   (impossible : il envoie déjà vers ce groupe)") : juce::String()),
+                             ! loop, busFeeds (bus, b));
+            ++listed;
         }
+        m.addSectionHeader (fr ("AUTRES GROUPES"));
+        if (listed == 0)
+            m.addItem (-1, fr ("Aucun autre groupe actif"), false);
+        else if (listed <= 6)
+        {
+            for (int b = 0; b < AudioEngine::numBuses; ++b)
+            {
+                if (b == bus) continue;
+                if (core.isBusHidden (b) && ! core.isBusUsed (b)) continue;
+                const bool loop = reaches (b, bus);
+                m.addItem (500 + b, en.getBusName (b) + (loop ? fr ("   (impossible : il envoie déjà vers ce groupe)") : juce::String()),
+                           ! loop, busFeeds (bus, b));
+            }
+        }
+        else
+            m.addSubMenu (fr ("Envoyer vers un autre groupe (") + juce::String (listed) + ")", grpMenu);
     }
 
     const auto devices = core.listOutputDevices();
@@ -1064,10 +1111,23 @@ void GroupCard::addDestinationMenu()
         (AppCore::isVirtualDevice (d) ? virtuals : others).add (d);
     }
 
+    m.addSectionHeader (fr ("CASQUES & SORTIES WINDOWS"));
+    if (others.isEmpty())
+        m.addItem (-1, fr ("Aucun autre périphérique de sortie"), false);
+    else if (others.size() <= 6)
+        for (int i = 0; i < others.size(); ++i)
+            m.addItem (300 + i, AppCore::shortName (others[i]), true, core.isSourceSentToDevice (l, r, others[i]));
+    else
+    {
+        juce::PopupMenu winOutMenu;
+        for (int i = 0; i < others.size(); ++i)
+            winOutMenu.addItem (300 + i, AppCore::shortName (others[i]), true, core.isSourceSentToDevice (l, r, others[i]));
+        m.addSubMenu (fr ("Périphériques de sortie Windows (") + juce::String (others.size()) + ")", winOutMenu);
+    }
+
+    m.addSectionHeader (fr ("MICROS & SORTIES VIRTUELLES (Discord, OBS, jeux…)"));
     if (fixed)
     {
-        m.addSectionHeader (fr ("VBMATRIX IN (haut-parleurs virtuels, suivent la grille VB-Matrix)"));
-        // boucle : ce groupe écoute déjà VBMatrix Out k → il ne peut pas renvoyer vers un In qui ressort par Out k
         auto listensToVbOut = [&] (int o)
         {
             return core.matrix.isConnected (en.sourceForExtIn (o, 0), destL()) || core.matrix.isConnected (en.sourceForExtIn (o, 1), destR())
@@ -1075,7 +1135,7 @@ void GroupCard::addDestinationMenu()
         };
         auto inLoops = [&] (int v)
         {
-            for (int a = 0; a < AudioEngine::numExtIns; ++a)   // ce groupe écoute déjà ce VBMatrix In (loopback)
+            for (int a = 0; a < AudioEngine::numExtIns; ++a)
                 if (core.getExtInKind (a) == AppCore::ExtInKind::Loopback && core.getExtInTarget (a) == vbIns[v]
                     && (core.matrix.isConnected (en.sourceForExtIn (a, 0), destL()) || core.matrix.isConnected (en.sourceForExtIn (a, 1), destR())))
                     return true;
@@ -1083,45 +1143,53 @@ void GroupCard::addDestinationMenu()
                 if (core.isVbPatched (v, o) && listensToVbOut (o)) return true;
             return false;
         };
+
+        juce::PopupMenu vbOutMenu, vbInMenu;
+        for (int o = 0; o < AppCore::numVb; ++o)
+        {
+            const bool on = core.isSourceSentToDevice (l, r, vbIns[o]) && core.isVbPatched (o, o);
+            const bool loop = listensToVbOut (o) && ! on;
+            vbOutMenu.addItem (200 + o, core.vbOutLabel (o) + (loop ? fr ("   (impossible : boucle, ce groupe l'écoute déjà)")
+                                                                    : fr ("   (par In ") + juce::String (o + 1) + ")"),
+                               vbIns[o].isNotEmpty() && ! loop, on);
+        }
         for (int v = 0; v < AppCore::numVb; ++v)
         {
             juce::StringArray to;
             for (int o = 0; o < AppCore::numVb; ++o)
                 if (core.isVbPatched (v, o)) to.add ("Out " + juce::String (o + 1));
             const bool loop = inLoops (v) && ! core.isSourceSentToDevice (l, r, vbIns[v]);
-            m.addItem (100 + v, core.vbInLabel (v) + (loop ? fr ("   (impossible : boucle, ce groupe écoute déjà ce VBMatrix)")
-                                                     : to.isEmpty() ? fr ("   (relié à rien)") : fr ("   → ") + to.joinIntoString (", ")),
-                       vbIns[v].isNotEmpty() && ! loop, core.isSourceSentToDevice (l, r, vbIns[v]));
+            vbInMenu.addItem (100 + v, core.vbInLabel (v) + (loop ? fr ("   (impossible : boucle, ce groupe écoute déjà ce VBMatrix)")
+                                                                  : to.isEmpty() ? fr ("   (relié à rien)") : fr ("   → ") + to.joinIntoString (", ")),
+                              vbIns[v].isNotEmpty() && ! loop, core.isSourceSentToDevice (l, r, vbIns[v]));
         }
-        m.addSectionHeader (fr ("VBMATRIX OUT (micros virtuels pour Discord, OBS, jeux…)"));
-        for (int o = 0; o < AppCore::numVb; ++o)
-        {
-            const bool on = core.isSourceSentToDevice (l, r, vbIns[o]) && core.isVbPatched (o, o);
-            const bool loop = listensToVbOut (o) && ! on;
-            m.addItem (200 + o, core.vbOutLabel (o) + (loop ? fr ("   (impossible : boucle, ce groupe l'écoute déjà)")
-                                                      : fr ("   (par In ") + juce::String (o + 1) + ")"),
-                       vbIns[o].isNotEmpty() && ! loop, on);
-        }
+        m.addSubMenu (fr ("VBMatrix Out — micros virtuels (Discord, OBS, jeux)"), vbOutMenu);
+        m.addSubMenu (fr ("VBMatrix In — haut-parleurs virtuels (grille VB-Matrix)"), vbInMenu);
     }
 
     if (! virtuals.isEmpty() || ! fixed)
     {
-        m.addSectionHeader (fixed ? fr ("AUTRES PÉRIPHÉRIQUES VIRTUELS") : fr ("PÉRIPHÉRIQUES VIRTUELS (vers Discord, jeux, autres applis)"));
         if (virtuals.isEmpty())
-            m.addItem (-1, fr ("Aucun installé (VB-Matrix, VB-Cable…)"), false);
-        for (int i = 0; i < virtuals.size(); ++i)
+            m.addItem (-1, fr ("Aucun périphérique virtuel installé (VB-Matrix, VB-Cable…)"), false);
+        else if (virtuals.size() <= 4)
+            for (int i = 0; i < virtuals.size(); ++i)
+            {
+                const auto mic = AppCore::micForVirtualOutput (virtuals[i]);
+                m.addItem (400 + i, AppCore::shortName (virtuals[i]) + (mic.isNotEmpty() ? fr ("   → micro « ") + mic + fr (" »") : juce::String()),
+                           true, core.isSourceSentToDevice (l, r, virtuals[i]));
+            }
+        else
         {
-            const auto mic = AppCore::micForVirtualOutput (virtuals[i]);
-            m.addItem (400 + i, AppCore::shortName (virtuals[i]) + (mic.isNotEmpty() ? fr ("   → micro « ") + mic + fr (" »") : juce::String()),
-                       true, core.isSourceSentToDevice (l, r, virtuals[i]));
+            juce::PopupMenu virtMenu;
+            for (int i = 0; i < virtuals.size(); ++i)
+            {
+                const auto mic = AppCore::micForVirtualOutput (virtuals[i]);
+                virtMenu.addItem (400 + i, AppCore::shortName (virtuals[i]) + (mic.isNotEmpty() ? fr ("   → micro « ") + mic + fr (" »") : juce::String()),
+                                  true, core.isSourceSentToDevice (l, r, virtuals[i]));
+            }
+            m.addSubMenu (fr ("Autres périphériques virtuels (") + juce::String (virtuals.size()) + ")", virtMenu);
         }
     }
-
-    m.addSectionHeader (fr ("PÉRIPHÉRIQUES WINDOWS (casque Bluetooth, haut-parleurs, HDMI…)"));
-    if (others.isEmpty())
-        m.addItem (-1, fr ("Aucun autre périphérique de sortie"), false);
-    for (int i = 0; i < others.size(); ++i)
-        m.addItem (300 + i, AppCore::shortName (others[i]), true, core.isSourceSentToDevice (l, r, others[i]));
 
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&addDest), [this, virtuals, others, vbIns] (int res)
     {
@@ -1196,18 +1264,49 @@ FlowView::FlowView (AppCore& c) : core (c)
     for (auto* card : cards)
     {
         card->onLayoutChanged = [this] { layout(); };
+        card->onDeleteRequested = [this] (int busIdx)
+        {
+            auto performDelete = [this, busIdx]
+            {
+                core.deleteBus (busIdx);
+                revealed[(size_t) busIdx] = false;
+                refresh();
+                layout();
+                repaint();
+            };
+
+            if (! core.isBusUsed (busIdx))
+            {
+                performDelete();
+                return;
+            }
+
+            auto* w = new juce::AlertWindow (fr ("Supprimer le groupe"),
+                fr ("Supprimer le groupe « ") + core.engine.getBusName (busIdx)
+                + fr (" » ?\n\nTous ses branchements (entrées / sorties) et ses effets seront retirés."),
+                juce::MessageBoxIconType::WarningIcon);
+            w->addButton (fr ("Supprimer"), 1);
+            w->addButton (fr ("Annuler"), 0);
+            w->enterModalState (true, juce::ModalCallbackFunction::create ([performDelete] (int choice)
+            {
+                if (choice == 1)
+                    performDelete();
+            }), true);
+        };
         addChildComponent (card);
     }
 
     newGroup.setColour (juce::TextButton::buttonColourId, Colours::accent);
-    newGroup.setTooltip (fr ("Créer / afficher un groupe supplémentaire (jusqu'à 16 groupes : Discord, Stream, Casque, Jeu, Musique…)"));
+    newGroup.setTooltip (fr ("Créer un nouveau groupe (Discord, Stream, Casque, Jeu, Musique…)"));
     newGroup.onClick = [this]
     {
         GroupCard* created = nullptr;
         for (auto* card : cards)
             if (card->getBus() >= 0 && ! card->isUsed() && ! revealed[(size_t) card->getBus()])
             {
-                revealed[(size_t) card->getBus()] = true;
+                const int b = card->getBus();
+                revealed[(size_t) b] = true;
+                core.setBusHidden (b, false);
                 created = card;
                 break;
             }
@@ -1291,7 +1390,7 @@ void FlowView::layout()
         }
     }
 
-    newGroup.setButtonText (fr ("+  Nouveau groupe (") + juce::String (visibleBuses) + "/" + juce::String (AudioEngine::numBuses) + ")");
+    newGroup.setButtonText (fr ("+  Nouveau groupe (") + juce::String (visibleBuses) + ")");
     newGroup.setEnabled (anyHidden);
     toggleAllCollapse.setButtonText (anyExpanded ? fr ("Tout réduire") : fr ("Tout déplier"));
 

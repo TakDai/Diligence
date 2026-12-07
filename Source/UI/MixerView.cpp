@@ -202,10 +202,13 @@ void BusStripComponent::mouseDown (const juce::MouseEvent& e)
     m.addSectionHeader (core.engine.getBusName (bus));
     m.addItem (1, fr ("Masquer ce groupe (le son continue)"));
     m.addItem (2, fr ("Effets (FX)…"));
+    m.addSeparator();
+    m.addItem (3, fr ("Supprimer ce groupe (débrancher et réinitialiser)"));
     m.showMenuAsync (juce::PopupMenu::Options(), [this] (int r)
     {
         if (r == 1) core.setBusHidden (bus, true);
         if (r == 2) FxWindow::show (core, AppCore::fxTargetForBus (bus));
+        if (r == 3) core.deleteBus (bus);
     });
 }
 

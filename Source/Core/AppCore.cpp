@@ -26,6 +26,9 @@ AppCore::AppCore()
     for (auto& slot : extOuts)
         slot.device = std::make_unique<ExternalDevice> (slot.bridge);
 
+    for (int b = 8; b < AudioEngine::numBuses; ++b)
+        hiddenBuses[(size_t) b] = true;
+
     vbModel.loadDefaults();
 
     if (obsShare.create())
@@ -70,6 +73,55 @@ AppCore::~AppCore()
         AppRouting::setDefaultOutput (windowsDefaultBefore);
     if (matrixAuto)
         MatrixEngine::stopIfOwned();
+}
+
+bool AppCore::isBusUsed (int b) const
+{
+    if (! juce::isPositiveAndBelow (b, AudioEngine::numBuses))
+        return false;
+    if (engine.getBusName (b) != "Bus " + juce::String (b + 1))
+        return true;
+    if (! fxChains[(size_t) fxTargetForBus (b)].empty())
+        return true;
+    for (int s = 0; s < engine.getNumSources(); ++s)
+        if (matrix.isConnected (s, engine.destForBus (b, 0)) || matrix.isConnected (s, engine.destForBus (b, 1)))
+            return true;
+    for (int d = 0; d < engine.getNumDestinations(); ++d)
+        if (matrix.isConnected (engine.sourceForBus (b, 0), d) || matrix.isConnected (engine.sourceForBus (b, 1), d))
+            return true;
+    return false;
+}
+
+void AppCore::deleteBus (int b)
+{
+    if (! juce::isPositiveAndBelow (b, AudioEngine::numBuses))
+        return;
+
+    const int dL = engine.destForBus (b, 0), dR = engine.destForBus (b, 1);
+    const int sL = engine.sourceForBus (b, 0), sR = engine.sourceForBus (b, 1);
+    for (int s = 0; s < engine.getNumSources(); ++s)
+    {
+        matrix.setGain (s, dL, 0.0f);
+        matrix.setGain (s, dR, 0.0f);
+    }
+    for (int d = 0; d < engine.getNumDestinations(); ++d)
+    {
+        matrix.setGain (sL, d, 0.0f);
+        matrix.setGain (sR, d, 0.0f);
+    }
+
+    const int fxTarget = fxTargetForBus (b);
+    if (! fxChains[(size_t) fxTarget].empty())
+    {
+        fxChains[(size_t) fxTarget].clear();
+        publishFx (fxTarget);
+    }
+
+    engine.getBusFader (b).set (0.0f);
+    engine.getBusMute (b).set (0.0f);
+    engine.setBusName (b, "Bus " + juce::String (b + 1));
+    hiddenBuses[(size_t) b] = true;
+    ++layoutSerial;
 }
 
 void AppCore::setMatrixAutoEnabled (bool on)

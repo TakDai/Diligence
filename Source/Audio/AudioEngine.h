@@ -37,7 +37,7 @@ public:
 
     static constexpr int maxChannels = 32;
     static constexpr int internalBlockSize = 2048;
-    static constexpr int numBuses = 16;   // bus stéréo de routage (groupes)
+    static constexpr int numBuses = 64;   // bus stéréo de routage (groupes dynamiques, seuls les actifs sont traités)
     static constexpr int numExtIns = 16;  // entrées externes stéréo : 1..8 = VBMatrix Out (fixes), 9..16 = autres micros / applis
     static constexpr int numExtOuts = 16; // sorties externes stéréo : 1..8 = VBMatrix In (fixes), 9..16 = casque, HDMI…
 
