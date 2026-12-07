@@ -39,6 +39,8 @@ namespace Tray
     /** Démarrage avec Windows (clé Run de l'utilisateur, lance « Diligence.exe --tray »). */
     bool isStartWithWindows();
     void setStartWithWindows (bool on);
+    /** Si le démarrage avec Windows est activé, met à jour le chemin vers l'exécutable actuel et réactive StartupApproved. */
+    void refreshStartWithWindows();
 
     /** Argument de ligne de commande pour démarrer caché. */
     inline const char* startHiddenArg = "--tray";

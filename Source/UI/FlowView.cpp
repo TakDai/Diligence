@@ -61,12 +61,35 @@ GroupCard::GroupCard (AppCore& c, int b)
     addSource.onClick = [this] { addSourceMenu(); };
     addDest.onClick = [this] { addDestinationMenu(); };
 
-    for (auto* comp : std::initializer_list<juce::Component*> { &nameLabel, &fader, &mute, &meterL, &meterR, &addDest })
+    collapseBtn.setTooltip (fr ("Réduire / agrandir ce groupe"));
+    collapseBtn.onClick = [this] { setCollapsed (! collapsed); };
+
+    for (auto* comp : std::initializer_list<juce::Component*> { &nameLabel, &collapseBtn, &fader, &mute, &meterL, &meterR, &addDest })
         addAndMakeVisible (comp);
     if (bus >= 0)
         addAndMakeVisible (addSource);
 
     refresh();
+}
+
+void GroupCard::setCollapsed (bool c)
+{
+    if (collapsed == c)
+        return;
+    collapsed = c;
+    collapseBtn.setButtonText (collapsed ? "+" : juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")));
+    fader.setSliderStyle (collapsed ? juce::Slider::LinearVertical : juce::Slider::LinearHorizontal);
+    fader.getProperties().set ("hfader", ! collapsed);
+    fader.setTextBoxStyle (collapsed ? juce::Slider::TextBoxBelow : juce::Slider::TextBoxRight, false, collapsed ? 54 : 58, 18);
+    if (bus >= 0)
+        addSource.setVisible (! collapsed);
+    addDest.setVisible (! collapsed);
+    if (fxSlots != nullptr)
+        fxSlots->setVisible (! collapsed);
+    resized();
+    repaint();
+    if (onLayoutChanged)
+        onLayoutChanged();
 }
 
 int GroupCard::srcL() const  { return bus < 0 ? core.engine.sourceForMaster (0) : core.engine.sourceForBus (bus, 0); }
@@ -288,8 +311,29 @@ int GroupCard::getIdealHeight() const
 
 void GroupCard::resized()
 {
-    auto r = getLocalBounds().reduced (8, 0);
-    nameLabel.setBounds (r.removeFromTop (headerH).reduced (6, 4).withTrimmedRight (92));
+    auto r = getLocalBounds().reduced (6, 0);
+    if (collapsed)
+    {
+        auto head = r.removeFromTop (headerH).reduced (2, 6);
+        collapseBtn.setBounds (head.removeFromRight (22).withSizeKeepingCentre (22, 22));
+        nameLabel.setBounds (head);
+        r.removeFromTop (24);   // place pour badge "X in → Y out"
+        mute.setBounds (r.removeFromTop (24).reduced (10, 0));
+        r.removeFromTop (8);
+        auto body = r.withTrimmedBottom (10);
+        auto meters = body.removeFromRight (20);
+        meterL.setBounds (meters.removeFromLeft (8));
+        meters.removeFromLeft (2);
+        meterR.setBounds (meters.removeFromLeft (8));
+        fader.setBounds (body.reduced (2, 0));
+        return;
+    }
+
+    r = getLocalBounds().reduced (8, 0);
+    auto head = r.removeFromTop (headerH).reduced (4, 4);
+    collapseBtn.setBounds (head.removeFromRight (24).withSizeKeepingCentre (24, 22));
+    head.removeFromRight (76);   // place pour "GROUPE N" + LED signal
+    nameLabel.setBounds (head.withTrimmedLeft (14));   // LED signal à gauche
     r.removeFromTop (gap);
 
     srcTitle = r.removeFromTop (titleH);
@@ -310,13 +354,14 @@ void GroupCard::resized()
         fxSlots->setBounds (r.removeFromTop (15));
         r.removeFromTop (4);
     }
-    auto vol = r.removeFromTop (volumeH).reduced (0, 4);
+    auto vol = r.removeFromTop (volumeH + 6).reduced (0, 2);
     mute.setBounds (vol.removeFromLeft (52).withSizeKeepingCentre (52, 22));
     vol.removeFromLeft (8);
-    auto meters = vol.removeFromBottom (8);
-    meterL.setBounds (meters.removeFromTop (3));
+    auto meters = vol.removeFromBottom (14);
+    meterL.setBounds (meters.removeFromTop (6));
     meters.removeFromTop (2);
-    meterR.setBounds (meters.removeFromTop (3));
+    meterR.setBounds (meters.removeFromTop (6));
+    vol.removeFromBottom (2);
     fader.setBounds (vol);
     r.removeFromTop (18);
 
@@ -331,20 +376,43 @@ void GroupCard::resized()
 void GroupCard::paint (juce::Graphics& g)
 {
     auto b = getLocalBounds();
+    const bool isMuted = bus >= 0 ? core.engine.getBusMute (bus).isOn() : core.engine.masterMute.isOn();
+    const bool hasSignal = ! isMuted && livePeak > 0.002f;
+
     g.setColour (Colours::panel);
     g.fillRoundedRectangle (b.toFloat().reduced (0.5f), 7.0f);
-    g.setColour (Colours::border);
+    g.setColour (hasSignal ? accent().withAlpha (0.55f) : Colours::border);
     g.drawRoundedRectangle (b.toFloat().reduced (0.5f), 7.0f, 1.0f);
 
-    // bandeau du nom : surface sombre, filet de couleur du groupe en haut
+    // bandeau du nom : surface sombre, filet de couleur du groupe en haut + voyant LED signal
     auto head = b.removeFromTop (headerH).reduced (6, 4);
     g.setColour (Colours::panelLight);
     g.fillRoundedRectangle (head.toFloat(), 5.0f);
-    g.setColour (accent());
+    g.setColour (isMuted ? Colours::mute : accent());
     g.fillRoundedRectangle (head.toFloat().removeFromTop (3.0f).reduced (4.0f, 0.0f), 1.5f);
+
+    if (collapsed)
+    {
+        // Vue réduite : badge compact "X in → Y out" + LED d'état
+        auto badge = juce::Rectangle<int> (8, headerH + 2, getWidth() - 16, 18);
+        g.setColour (Colours::lcdBack);
+        g.fillRoundedRectangle (badge.toFloat(), 3.0f);
+        g.setColour (isMuted ? Colours::mute : hasSignal ? Colours::on : Colours::textDim);
+        g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+        g.drawText (juce::String ((int) sources.size()) + " \xe2\x86\x92 " + juce::String ((int) dests.size()),
+                    badge, juce::Justification::centred);
+        return;
+    }
+
+    // LED d'état en temps réel (vert = son actif, rouge = MUTE, éteint = silence)
+    const auto ledColour = isMuted ? Colours::mute : (hasSignal ? Colours::on : Colours::raised);
+    g.setColour (ledColour);
+    g.fillEllipse ((float) head.getX() + 6.0f, (float) head.getCentreY() - 3.5f, 7.0f, 7.0f);
+
     g.setColour (accent().withAlpha (0.9f));
     g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
-    g.drawText (bus < 0 ? fr ("MIX CONSOLE") : "GROUPE " + juce::String (bus + 1), head.removeFromRight (96).reduced (6, 0),
+    g.drawText (bus < 0 ? fr ("MIX") : "GROUPE " + juce::String (bus + 1),
+                head.withTrimmedRight (28).removeFromRight (72).reduced (4, 0),
                 juce::Justification::centredRight);
 
     auto section = [&] (juce::Rectangle<int> t, const juce::String& text, const juce::String& hint)
@@ -352,24 +420,29 @@ void GroupCard::paint (juce::Graphics& g)
         g.setColour (Colours::text);
         g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
         g.drawText (text, t, juce::Justification::centredLeft);
-        g.setColour (Colours::textDim);
-        g.setFont (juce::FontOptions (10.5f));
-        g.drawText (hint, t.withTrimmedLeft (juce::GlyphArrangement::getStringWidthInt (juce::FontOptions (11.0f, juce::Font::bold), text) + 8),
-                    juce::Justification::centredLeft);
+        if (hint.isNotEmpty())
+        {
+            g.setColour (Colours::textDim);
+            g.setFont (juce::FontOptions (10.0f));
+            g.drawText (hint, t, juce::Justification::centredRight);
+        }
     };
 
     auto arrow = [&] (int yTop)
     {
-        const float cx = (float) getWidth() * 0.5f, yy = (float) yTop + 4.0f;
+        const float cx = (float) getWidth() * 0.5f, yy = (float) yTop + 2.0f;
+        const auto flowCol = isMuted ? Colours::mute.withAlpha (0.5f)
+                           : hasSignal ? Colours::on : accent().withAlpha (0.75f);
+        g.setColour (flowCol);
+        g.drawLine (cx, yy, cx, yy + 7.0f, 2.0f);
         juce::Path p;
-        p.addTriangle (cx - 7.0f, yy, cx + 7.0f, yy, cx, yy + 9.0f);
-        g.setColour (accent().withAlpha (0.8f));
+        p.addTriangle (cx - 6.0f, yy + 5.0f, cx + 6.0f, yy + 5.0f, cx, yy + 13.0f);
         g.fillPath (p);
     };
 
-    section (srcTitle, fr ("REÇOIT"), {});
-    section (volTitle, bus >= 0 ? "EFFETS ET VOLUME" : "VOLUME", {});
-    section (dstTitle, "ENVOIE VERS", {});
+    section (srcTitle, fr ("REÇOIT"), juce::String ((int) sources.size()) + " source(s)");
+    section (volTitle, bus >= 0 ? "EFFETS ET VOLUME" : "VOLUME", isMuted ? "MUET" : (hasSignal ? "SIGNAL OK" : "silence"));
+    section (dstTitle, "ENVOIE VERS", juce::String ((int) dests.size()) + " sortie(s)");
     arrow (volTitle.getY() - 18);
     arrow (dstTitle.getY() - 18);
 
@@ -1088,17 +1161,30 @@ void GroupCard::addDestinationMenu()
 
 void GroupCard::updateMeters()
 {
+    const bool isMuted = bus >= 0 ? core.engine.getBusMute (bus).isOn() : core.engine.masterMute.isOn();
+    meterL.setMuted (isMuted);
+    meterR.setMuted (isMuted);
+
+    float pkL = 0.0f, pkR = 0.0f;
     if (bus >= 0)
     {
-        meterL.pushPeak (core.engine.takeBusPeak (bus, 0));
-        meterR.pushPeak (core.engine.takeBusPeak (bus, 1));
+        pkL = core.engine.getBusPeak (bus, 0);
+        pkR = core.engine.getBusPeak (bus, 1);
         fxSlots->refresh();
     }
     else
     {
-        meterL.pushPeak (core.engine.takeDestinationPeak (core.engine.destForOutput (0)));
-        meterR.pushPeak (core.engine.takeDestinationPeak (core.engine.destForOutput (1)));
+        pkL = core.engine.getMasterPeak (0);
+        pkR = core.engine.getMasterPeak (1);
     }
+
+    meterL.pushPeak (pkL);
+    meterR.pushPeak (pkR);
+
+    const float prev = livePeak;
+    livePeak = juce::jmax (juce::jmax (pkL, pkR), livePeak * 0.85f);
+    if ((prev > 0.002f) != (livePeak > 0.002f))
+        repaint();
 }
 
 //==============================================================================
@@ -1108,20 +1194,58 @@ FlowView::FlowView (AppCore& c) : core (c)
     for (int b = 0; b < AudioEngine::numBuses; ++b)
         cards.add (new GroupCard (core, b));
     for (auto* card : cards)
+    {
+        card->onLayoutChanged = [this] { layout(); };
         addChildComponent (card);
+    }
 
-    newGroup.setTooltip (fr ("Utiliser un groupe libre (8 au total) : par exemple « Discord », « Stream », « Casque »"));
+    newGroup.setColour (juce::TextButton::buttonColourId, Colours::accent);
+    newGroup.setTooltip (fr ("Créer / afficher un groupe supplémentaire (jusqu'à 16 groupes : Discord, Stream, Casque, Jeu, Musique…)"));
     newGroup.onClick = [this]
     {
+        GroupCard* created = nullptr;
         for (auto* card : cards)
             if (card->getBus() >= 0 && ! card->isUsed() && ! revealed[(size_t) card->getBus()])
             {
                 revealed[(size_t) card->getBus()] = true;
+                created = card;
                 break;
             }
         layout();
+        if (created != nullptr)
+        {
+            if (auto* vp = findParentComponentOfClass<juce::Viewport>())
+                vp->setViewPosition (juce::jmax (0, created->getRight() - vp->getWidth() + 24), vp->getViewPositionY());
+        }
     };
     addAndMakeVisible (newGroup);
+
+    toggleAllCollapse.setTooltip (fr ("Réduire tous les groupes en tranches compactes ou tout déplier"));
+    toggleAllCollapse.onClick = [this]
+    {
+        bool anyExpanded = false;
+        for (auto* card : cards)
+            if (card->isVisible() && ! card->isCollapsed())
+                anyExpanded = true;
+        for (auto* card : cards)
+            if (card->isVisible())
+                card->setCollapsed (anyExpanded);
+        layout();
+    };
+    addAndMakeVisible (toggleAllCollapse);
+
+    toggleDiagram.setClickingTogglesState (true);
+    toggleDiagram.setToggleState (showDiagram, juce::dontSendNotification);
+    toggleDiagram.setColour (juce::TextButton::buttonOnColourId, Colours::bus);
+    toggleDiagram.setTooltip (fr ("Afficher ou masquer le schéma visuel des câbles (Sources → Groupes → Sorties)"));
+    toggleDiagram.onClick = [this]
+    {
+        showDiagram = toggleDiagram.getToggleState();
+        layout();
+        repaint();
+    };
+    addAndMakeVisible (toggleDiagram);
+
     layout();
 }
 
@@ -1131,7 +1255,10 @@ void FlowView::refresh()
     for (auto* card : cards)
         changed = card->refresh() || changed;
     if (changed)
+    {
         layout();
+        repaint();
+    }
 }
 
 void FlowView::updateMeters()
@@ -1139,37 +1266,248 @@ void FlowView::updateMeters()
     for (auto* card : cards)
         if (card->isVisible())
             card->updateMeters();
+    if (showDiagram && ! diagramBounds.isEmpty())
+        repaint (diagramBounds);
 }
 
 void FlowView::layout()
 {
-    int x = 12, maxH = 0;
-    bool anyHidden = false;
+    constexpr int toolbarH = 38;
+    const int diagramH = showDiagram ? 156 : 0;
+    const int cardsTop = 10 + toolbarH + (showDiagram ? diagramH + 10 : 0);
+
+    int x = 12, maxH = 0, visibleBuses = 0;
+    bool anyHidden = false, anyExpanded = false;
     for (auto* card : cards)
     {
         const bool show = card->getBus() < 0 || card->isUsed() || revealed[(size_t) card->getBus()];
         card->setVisible (show);
+        if (card->getBus() >= 0 && show) ++visibleBuses;
         anyHidden = anyHidden || ! show;
         if (show)
-            maxH = juce::jmax (maxH, card->getIdealHeight());
+        {
+            anyExpanded = anyExpanded || ! card->isCollapsed();
+            maxH = juce::jmax (maxH, card->isCollapsed() ? 260 : card->getIdealHeight());
+        }
     }
-    const int h = juce::jmax (maxH, minHeight - 24);
+
+    newGroup.setButtonText (fr ("+  Nouveau groupe (") + juce::String (visibleBuses) + "/" + juce::String (AudioEngine::numBuses) + ")");
+    newGroup.setEnabled (anyHidden);
+    toggleAllCollapse.setButtonText (anyExpanded ? fr ("Tout réduire") : fr ("Tout déplier"));
+
+    auto bar = juce::Rectangle<int> (12, 10, 620, 30);
+    newGroup.setBounds (bar.removeFromLeft (200));
+    bar.removeFromLeft (8);
+    toggleAllCollapse.setBounds (bar.removeFromLeft (120));
+    bar.removeFromLeft (8);
+    toggleDiagram.setBounds (bar.removeFromLeft (140));
+
+    const int h = juce::jmax (maxH, minHeight - cardsTop - 16);
     for (auto* card : cards)
         if (card->isVisible())
         {
-            card->setBounds (x, 12, GroupCard::width, h);
-            x += GroupCard::width + 12;
+            const int cw = card->getCardWidth();
+            card->setBounds (x, cardsTop, cw, h);
+            x += cw + 10;
         }
-    newGroup.setVisible (anyHidden);
-    newGroup.setBounds (x, 12, 170, 40);
-    setSize (x + (anyHidden ? 190 : 0), h + 24);
+
+    const int totalW = juce::jmax (x + 12, 760);
+    diagramBounds = showDiagram ? juce::Rectangle<int> (12, 10 + toolbarH, juce::jmin (totalW - 24, 1240), diagramH)
+                                : juce::Rectangle<int>();
+    setSize (totalW, cardsTop + h + 16);
 }
 
 void FlowView::resized() {}
 
+void FlowView::paintCableDiagram (juce::Graphics& g, juce::Rectangle<int> area)
+{
+    g.setColour (Colours::panel);
+    g.fillRoundedRectangle (area.toFloat(), 7.0f);
+    g.setColour (Colours::border);
+    g.drawRoundedRectangle (area.toFloat().reduced (0.5f), 7.0f, 1.0f);
+
+    auto inner = area.reduced (12, 8);
+    auto hdr = inner.removeFromTop (18);
+    const int colW = juce::jmin (220, (inner.getWidth() - 160) / 3);
+    const int leftX = inner.getX();
+    const int midX  = inner.getCentreX() - colW / 2;
+    const int rightX = inner.getRight() - colW;
+
+    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+    g.setColour (Colours::textDim);
+    g.drawText ("SOURCES ACTIVES", leftX, hdr.getY(), colW, hdr.getHeight(), juce::Justification::centredLeft);
+    g.drawText ("GROUPES / BUS",   midX,  hdr.getY(), colW, hdr.getHeight(), juce::Justification::centred);
+    g.drawText ("SORTIES / OBS / WINDOWS", rightX, hdr.getY(), colW, hdr.getHeight(), juce::Justification::centredRight);
+
+    auto& e = core.engine;
+    auto& m = core.matrix;
+
+    struct Node { int id; juce::String label; juce::Colour colour; bool muted = false; bool hot = false; juce::Rectangle<float> box; };
+    std::vector<Node> srcNodes, busNodes, dstNodes;
+    std::vector<std::pair<int, int>> srcToBus, busToDst, busToBus;
+
+    auto findOrAdd = [] (std::vector<Node>& list, int id, const juce::String& label, juce::Colour col) -> int
+    {
+        for (int i = 0; i < (int) list.size(); ++i)
+            if (list[(size_t) i].id == id)
+                return i;
+        list.push_back ({ id, label, col, false, false, {} });
+        return (int) list.size() - 1;
+    };
+
+    // Collect active groups (Master + active buses)
+    for (auto* card : cards)
+    {
+        if (! card->isVisible())
+            continue;
+        const int b = card->getBus();
+        const bool isMuted = b >= 0 ? e.getBusMute (b).isOn() : e.masterMute.isOn();
+        const float pk = b >= 0 ? juce::jmax (e.getBusPeak (b, 0), e.getBusPeak (b, 1))
+                                : juce::jmax (e.getMasterPeak (0), e.getMasterPeak (1));
+        const juce::String name = b >= 0 ? e.getBusName (b) : "MASTER";
+        busNodes.push_back ({ b, name, b < 0 ? Colours::master : Colours::bus, isMuted, ! isMuted && pk > 0.002f, {} });
+    }
+
+    // Collect source -> bus and bus -> bus links
+    for (int bi = 0; bi < (int) busNodes.size(); ++bi)
+    {
+        const int b = busNodes[(size_t) bi].id;
+        if (b < 0)
+            continue;
+        const int dL = e.destForBus (b, 0), dR = e.destForBus (b, 1);
+
+        // Master -> Bus
+        if (m.isConnected (e.sourceForMaster (0), dL) || m.isConnected (e.sourceForMaster (1), dR))
+        {
+            const int si = findOrAdd (srcNodes, -1, "Master Console", Colours::master);
+            srcToBus.push_back ({ si, bi });
+        }
+        // ExtIn -> Bus
+        for (int a = 0; a < AudioEngine::numExtIns; ++a)
+            if (m.isConnected (e.sourceForExtIn (a, 0), dL) || m.isConnected (e.sourceForExtIn (a, 1), dR))
+            {
+                const int si = findOrAdd (srcNodes, 100 + a, e.getExtInName (a), Colours::ext);
+                srcToBus.push_back ({ si, bi });
+            }
+        // Channels (strips or raw inputs) -> Bus
+        for (int ch = 0; ch < e.getNumChannels(); ++ch)
+        {
+            const bool stripOn = m.isConnected (e.sourceForStrip (ch), dL) || m.isConnected (e.sourceForStrip (ch), dR);
+            const bool rawOn   = m.isConnected (e.sourceForInput (ch), dL) || m.isConnected (e.sourceForInput (ch), dR);
+            if (stripOn || rawOn)
+            {
+                const int si = findOrAdd (srcNodes, 200 + ch, e.getChannelName (ch), Colours::mic);
+                srcToBus.push_back ({ si, bi });
+            }
+        }
+        // Bus -> Bus
+        for (int bi2 = 0; bi2 < (int) busNodes.size(); ++bi2)
+        {
+            const int fromB = busNodes[(size_t) bi2].id;
+            if (fromB >= 0 && fromB != b && (m.isConnected (e.sourceForBus (fromB, 0), dL) || m.isConnected (e.sourceForBus (fromB, 1), dR)))
+                busToBus.push_back ({ bi2, bi });
+        }
+    }
+
+    // Collect bus/master -> destinations
+    for (int bi = 0; bi < (int) busNodes.size(); ++bi)
+    {
+        const int b = busNodes[(size_t) bi].id;
+        const int sL = b < 0 ? e.sourceForMaster (0) : e.sourceForBus (b, 0);
+        const int sR = b < 0 ? e.sourceForMaster (1) : e.sourceForBus (b, 1);
+
+        for (int p = 0; p * 2 + 1 < e.getNumOutputs(); ++p)
+            if (m.isConnected (sL, e.destForOutput (p * 2)) || m.isConnected (sR, e.destForOutput (p * 2 + 1)))
+            {
+                const auto label = e.getDestinationName (e.destForOutput (p * 2)) + " / " + e.getDestinationName (e.destForOutput (p * 2 + 1));
+                const int di = findOrAdd (dstNodes, p, label, Colours::on);
+                busToDst.push_back ({ bi, di });
+            }
+        for (int v = 0; v < AudioEngine::numExtOuts; ++v)
+            if (m.isConnected (sL, e.destForExtOut (v, 0)) || m.isConnected (sR, e.destForExtOut (v, 1)))
+            {
+                const int di = findOrAdd (dstNodes, 100 + v, e.getExtOutName (v), Colours::ext);
+                busToDst.push_back ({ bi, di });
+            }
+        if (b >= 0 && core.isObsShareActive())
+        {
+            const int di = findOrAdd (dstNodes, 999, "OBS Studio (MegaDock)", Colours::accent);
+            busToDst.push_back ({ bi, di });
+        }
+    }
+
+    auto layoutColumn = [&] (std::vector<Node>& nodes, int xPos)
+    {
+        if (nodes.empty()) return;
+        const int maxShow = juce::jmin ((int) nodes.size(), 6);
+        const float slotH = (float) inner.getHeight() / (float) maxShow;
+        const float boxH = juce::jmin (20.0f, slotH - 3.0f);
+        for (int i = 0; i < maxShow; ++i)
+        {
+            const float cy = (float) inner.getY() + ((float) i + 0.5f) * slotH;
+            nodes[(size_t) i].box = { (float) xPos, cy - boxH * 0.5f, (float) colW, boxH };
+        }
+    };
+    layoutColumn (srcNodes, leftX);
+    layoutColumn (busNodes, midX);
+    layoutColumn (dstNodes, rightX);
+
+    auto drawCable = [&] (juce::Point<float> p1, juce::Point<float> p2, juce::Colour col, bool hot, bool muted)
+    {
+        juce::Path path;
+        const float dx = (p2.x - p1.x) * 0.45f;
+        path.startNewSubPath (p1);
+        path.cubicTo (p1.x + dx, p1.y, p2.x - dx, p2.y, p2.x, p2.y);
+        g.setColour (muted ? Colours::mute.withAlpha (0.35f) : col.withAlpha (hot ? 0.92f : 0.42f));
+        g.strokePath (path, juce::PathStrokeType (hot ? 2.4f : 1.5f));
+    };
+
+    for (auto [si, bi] : srcToBus)
+        if (! srcNodes[(size_t) si].box.isEmpty() && ! busNodes[(size_t) bi].box.isEmpty())
+            drawCable ({ srcNodes[(size_t) si].box.getRight(), srcNodes[(size_t) si].box.getCentreY() },
+                       { busNodes[(size_t) bi].box.getX(),     busNodes[(size_t) bi].box.getCentreY() },
+                       srcNodes[(size_t) si].colour, busNodes[(size_t) bi].hot, busNodes[(size_t) bi].muted);
+
+    for (auto [bi, di] : busToDst)
+        if (! busNodes[(size_t) bi].box.isEmpty() && ! dstNodes[(size_t) di].box.isEmpty())
+            drawCable ({ busNodes[(size_t) bi].box.getRight(), busNodes[(size_t) bi].box.getCentreY() },
+                       { dstNodes[(size_t) di].box.getX(),     dstNodes[(size_t) di].box.getCentreY() },
+                       busNodes[(size_t) bi].colour, busNodes[(size_t) bi].hot, busNodes[(size_t) bi].muted);
+
+    for (auto [b1, b2] : busToBus)
+        if (! busNodes[(size_t) b1].box.isEmpty() && ! busNodes[(size_t) b2].box.isEmpty())
+        {
+            const auto p1 = juce::Point<float> (busNodes[(size_t) b1].box.getCentreX(), busNodes[(size_t) b1].box.getBottom());
+            const auto p2 = juce::Point<float> (busNodes[(size_t) b2].box.getCentreX(), busNodes[(size_t) b2].box.getY());
+            g.setColour (Colours::bus.withAlpha (0.75f));
+            g.drawLine (p1.x, p1.y, p2.x, p2.y, 1.8f);
+        }
+
+    auto drawNodes = [&] (const std::vector<Node>& nodes)
+    {
+        for (auto& n : nodes)
+        {
+            if (n.box.isEmpty()) continue;
+            g.setColour (Colours::panelLight);
+            g.fillRoundedRectangle (n.box, 4.0f);
+            g.setColour (n.muted ? Colours::mute : (n.hot ? Colours::on : n.colour.withAlpha (0.75f)));
+            g.drawRoundedRectangle (n.box, 4.0f, n.hot ? 1.5f : 1.0f);
+            g.fillRect (n.box.withWidth (3.5f));
+            g.setColour (Colours::text);
+            g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+            g.drawText (n.label, n.box.reduced (7.0f, 0.0f), juce::Justification::centredLeft, true);
+        }
+    };
+    drawNodes (srcNodes);
+    drawNodes (busNodes);
+    drawNodes (dstNodes);
+}
+
 void FlowView::paint (juce::Graphics& g)
 {
     g.fillAll (Colours::background);
+    if (showDiagram && ! diagramBounds.isEmpty())
+        paintCableDiagram (g, diagramBounds);
 }
 
 } // namespace diligence

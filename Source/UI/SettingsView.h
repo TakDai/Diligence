@@ -243,6 +243,10 @@ private:
     juce::Label vbanLocalIpLabel, vbanHelpLabel;
     juce::TextButton vbanAddInBtn { fr ("+ Recevoir un flux (VBAN IN)") };
     juce::TextButton vbanAddOutBtn { fr ("+ Envoyer un flux (VBAN OUT)") };
+    juce::Label vbanWhitelistLabel, vbanBlacklistLabel, vbanFilterStatus;
+    juce::TextEditor vbanWhitelistEdit, vbanBlacklistEdit;
+    juce::TextButton vbanSaveFiltersBtn { fr ("Appliquer les filtres") };
+    juce::TextButton obsMegaDockBtn { fr ("Ouvrir MegaDock OBS (copier URL)") };
 
     // 6. Affichage
     juce::Label scaleCaption, scaleNote;

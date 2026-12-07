@@ -308,8 +308,11 @@ void BusStripComponent::resized()
 
 void BusStripComponent::updateMeter()
 {
-    meterL.pushPeak (core.engine.takeBusPeak (bus, 0));
-    meterR.pushPeak (core.engine.takeBusPeak (bus, 1));
+    const bool muted = core.engine.getBusMute (bus).isOn();
+    meterL.setMuted (muted);
+    meterR.setMuted (muted);
+    meterL.pushPeak (core.engine.getBusPeak (bus, 0));
+    meterR.pushPeak (core.engine.getBusPeak (bus, 1));
     fxSlots.refresh();
 
     if (--refreshCountdown <= 0)   // la matrice a pu changer ailleurs
@@ -512,8 +515,11 @@ void MixerView::timerCallback()
     for (auto* b : busStrips)
         b->updateMeter();
 
-    masterMeterL.pushPeak (core.engine.takeMasterPeak (0));
-    masterMeterR.pushPeak (core.engine.takeMasterPeak (1));
+    const bool masterMuted = core.engine.masterMute.isOn();
+    masterMeterL.setMuted (masterMuted);
+    masterMeterR.setMuted (masterMuted);
+    masterMeterL.pushPeak (core.engine.getMasterPeak (0));
+    masterMeterR.pushPeak (core.engine.getMasterPeak (1));
 }
 
 } // namespace diligence

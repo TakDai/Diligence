@@ -62,6 +62,9 @@ public:
     juce::Slider::SliderLayout getSliderLayout (juce::Slider&) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool over, bool down) override;
     void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
+    juce::Font getPopupMenuFont() override;
+    void getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardMenuItemHeight,
+                                    int& idealWidth, int& idealHeight) override;
     void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int w, int h, bool vertical,
                         int thumbStart, int thumbSize, bool over, bool down) override;
     int getDefaultScrollbarWidth() override { return 10; }
@@ -208,6 +211,7 @@ public:
     LevelMeter()  { setOpaque (true); }   // peint tout son rectangle : le parent n'est pas repeint à chaque image
     /** Appeler à intervalle régulier avec la crête linéaire mesurée (ne repeint que si l'affichage change). */
     void pushPeak (float linearPeak);
+    void setMuted (bool m) { if (muted != m) { muted = m; repaint(); } }
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent&) override { clip = false; repaint(); }   // clic = effacer le témoin de saturation
 
@@ -222,7 +226,7 @@ public:
 private:
     float level = 0.0f, hold = 0.0f;
     int holdFrames = 0;
-    bool clip = false;
+    bool clip = false, muted = false;
     int shownLit = -1, shownHold = -1;
     bool shownClip = false;
     int segments() const;

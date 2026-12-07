@@ -193,6 +193,9 @@ obs_properties_t* getProperties (void*)
                              live ? "Diligence est ouvert : le son du bus choisi arrive ici (apres son fader)."
                                   : "Diligence n'est pas ouvert : la source restera muette jusqu'a son lancement.",
                              OBS_TEXT_INFO);
+    obs_properties_add_text (props, "megadock",
+                             "MegaDock OBS : menu Docks -> Docks de navigateur personnalises -> http://127.0.0.1:17420/megadock",
+                             OBS_TEXT_INFO);
     return props;
 }
 

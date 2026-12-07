@@ -60,6 +60,14 @@ namespace Vban
     void setEntries (const std::vector<Endpoint>& entries);
     juce::StringArray localIpAddresses();
 
+    /** Filtrage VBAN en réception : whitelist (si non vide, seuls ces IP/flux passent) et blacklist (toujours bloqués). */
+    juce::StringArray getWhitelist();
+    juce::StringArray getBlacklist();
+    void setFilterLists (const juce::StringArray& whitelist, const juce::StringArray& blacklist);
+    /** Vrai si un paquet venant de `senderIp` avec le nom `stream` est autorisé par la whitelist / blacklist. */
+    bool isPacketAllowed (const juce::String& senderIp, const juce::String& stream,
+                          const juce::StringArray& whitelist, const juce::StringArray& blacklist);
+
     /** Une réception ou une émission en cours. Même rôle qu'un périphérique audio : alimente / lit un ClockBridge. */
     class Session : private juce::Thread
     {
@@ -81,7 +89,7 @@ namespace Vban
         double engineRate;
         int engineBlock;
         std::unique_ptr<juce::DatagramSocket> socket;
-        std::atomic<int> packets { 0 }, streamRate { 0 };
+        std::atomic<int> packets { 0 }, blocked { 0 }, streamRate { 0 };
         std::atomic<bool> bindFailed { false };
     };
 }

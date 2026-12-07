@@ -178,7 +178,7 @@ juce::String AppCore::shortName (const juce::String& deviceName)
     // "CABLE Input (VB-Audio Virtual Cable)" -> "CABLE Input" ; "Haut-parleurs (Realtek(R) Audio)" -> "Haut-parleurs"
     auto n = deviceName.upToFirstOccurrenceOf (" (", false, false).trim();
     if (n.isEmpty()) n = deviceName;
-    return n.length() > 22 ? n.substring (0, 21) + juce::String (juce::CharPointer_UTF8 ("\xe2\x80\xa6")) : n;
+    return n.length() > 44 ? n.substring (0, 43) + juce::String (juce::CharPointer_UTF8 ("\xe2\x80\xa6")) : n;
 }
 
 juce::StringArray AppCore::listSecondaryHardwareDevices (bool isInput)

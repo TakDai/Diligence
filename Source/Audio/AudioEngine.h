@@ -37,7 +37,7 @@ public:
 
     static constexpr int maxChannels = 32;
     static constexpr int internalBlockSize = 2048;
-    static constexpr int numBuses = 8;    // bus stéréo de routage (équivalent des pistes/envois Reaper)
+    static constexpr int numBuses = 16;   // bus stéréo de routage (groupes)
     static constexpr int numExtIns = 16;  // entrées externes stéréo : 1..8 = VBMatrix Out (fixes), 9..16 = autres micros / applis
     static constexpr int numExtOuts = 16; // sorties externes stéréo : 1..8 = VBMatrix In (fixes), 9..16 = casque, HDMI…
 
@@ -130,6 +130,12 @@ public:
     float takeBusPeak (int bus, int side) noexcept             { return busPeak[(size_t) (bus * 2 + side)].exchange (0.0f); }
     float takeDestinationPeak (int dst) noexcept;
 
+    /** Capture un instantané des crêtes une fois par image UI (évite que Console, Groupes, Grille et MegaDock se volent les crêtes). */
+    void snapshotPeaks() noexcept;
+    float getMasterPeak (int side) const noexcept              { return snapMasterPeak[(size_t) side]; }
+    float getBusPeak (int bus, int side) const noexcept        { return juce::isPositiveAndBelow (bus, numBuses) ? snapBusPeak[(size_t) (bus * 2 + side)] : 0.0f; }
+    float getDestinationPeak (int dst) const noexcept          { return juce::isPositiveAndBelow (dst, RoutingMatrix::maxDestinations) ? snapDestPeak[(size_t) dst] : 0.0f; }
+
     double getSampleRate() const noexcept                      { return sampleRate.load(); }
     bool isRunning() const noexcept                            { return running.load(); }
 
@@ -187,6 +193,9 @@ private:
     float masterGainSmoothed = 0.0f;
     std::array<std::atomic<float>, 2> masterPeak {};
     std::array<std::atomic<float>, RoutingMatrix::maxDestinations> destPeak {};
+    std::array<float, 2> snapMasterPeak {};
+    std::array<float, numBuses * 2> snapBusPeak {};
+    std::array<float, RoutingMatrix::maxDestinations> snapDestPeak {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioEngine)
 };

@@ -31,10 +31,17 @@ AppCore::AppCore()
     if (obsShare.create())
         engine.setBusShare (obsShare.header());
     asioShare.createOrOpen (true);
+    obsMegaDock = std::make_unique<ObsMegaDockServer> (engine, matrix);
+    obsMegaDock->start();
 }
 
 AppCore::~AppCore()
 {
+    if (obsMegaDock != nullptr)
+    {
+        obsMegaDock->stop();
+        obsMegaDock.reset();
+    }
     alignState->core = nullptr;   // un alignement encore en cours ne rappellera plus personne
     if (sessionWatcher != nullptr)
         sessionWatcher->stopThread (4000);

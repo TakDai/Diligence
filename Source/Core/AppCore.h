@@ -12,6 +12,7 @@
 #include "../Midi/MidiMapper.h"
 #include "../Bridge/AppCapture.h"
 #include "../Bridge/ExternalDevice.h"
+#include "../Bridge/ObsMegaDock.h"
 #include "../Dsp/PluginUnit.h"
 
 namespace diligence
@@ -374,6 +375,7 @@ private:
     std::unique_ptr<juce::XmlElement> pendingDeviceState;
     busshare::Mapping obsShare;
     asioshare::Mapping asioShare;
+    std::unique_ptr<ObsMegaDockServer> obsMegaDock;
     void publishFx (int target);
     juce::var fxToVar() const;
     void fxFromVar (const juce::var& v);

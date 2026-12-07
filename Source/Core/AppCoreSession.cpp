@@ -101,7 +101,7 @@ void AppCore::saveSession (const juce::File& file) const
 {
     auto* root = new juce::DynamicObject();
     root->setProperty ("format", "diligence-session");
-    root->setProperty ("version", 6);   // v6 : 16 entrées / sorties externes
+    root->setProperty ("version", 7);   // v7 : 16 bus, 16 entrées / sorties externes
     root->setProperty ("profile", profile.id);
     root->setProperty ("numStrips", engine.getNumChannels());
     root->setProperty ("consoleStrips", juce::jlimit (16, AudioEngine::maxChannels, detectedInputs > 0 ? detectedInputs : engine.getNumChannels()));
@@ -206,26 +206,43 @@ bool AppCore::loadSession (const juce::File& file)
         return false;
 
     // v1 : matrice sans bus (indices différents) -> on garde le reste, routage par défaut
-    const bool matrixCompatible = (int) v["version"] >= 4;   // v4 : 8 bus, 8 entrées/sorties externes
+    const int ver = (int) v["version"];
+    const bool matrixCompatible = ver >= 4;   // v4 : 8 bus, 8 entrées/sorties externes
 
     params.fromVar (v["params"]);
     if (matrixCompatible)
     {
         auto m = v["matrix"];
-        if ((int) v["version"] < 6 && m.isArray())
+        if (ver < 7 && m.isArray())
         {
-            // v4-v5 : 8 entrées / sorties externes ; v6 : 16. Les indices qui suivent glissent de 16.
-            constexpr int oldIns = 8, oldOuts = 8, added = 2 * (AudioEngine::numExtIns - oldIns);
-            const int firstInputOld = 2 + AudioEngine::numBuses * 2 + oldIns * 2;
-            const int firstOutputOld = AudioEngine::numBuses * 2 + oldOuts * 2;
+            // v4-v5 : 8 bus, 8 extIn/extOut ; v6 : 8 bus, 16 extIn/extOut ; v7 : 16 bus, 16 extIn/extOut
+            constexpr int oldBuses = 8;
+            const int oldIns = ver < 6 ? 8 : AudioEngine::numExtIns;
+            const int oldOuts = ver < 6 ? 8 : AudioEngine::numExtOuts;
+            constexpr int addedBusCh = 2 * (AudioEngine::numBuses - oldBuses);
+            const int addedInCh = 2 * (AudioEngine::numExtIns - oldIns);
+            const int addedOutCh = 2 * (AudioEngine::numExtOuts - oldOuts);
+
+            const int firstExtInOld = 2 + oldBuses * 2;
+            const int firstInputOld = firstExtInOld + oldIns * 2;
+            const int firstExtOutOld = oldBuses * 2;
+            const int firstOutputOld = firstExtOutOld + oldOuts * 2;
+
             juce::Array<juce::var> fixed;
             for (auto& item : *m.getArray())
             {
                 auto* o = new juce::DynamicObject();
-                const int s = (int) item["src"], d = (int) item["dst"];
-                o->setProperty ("src", s >= firstInputOld ? s + added : s);
-                o->setProperty ("dst", d >= firstOutputOld ? d + 2 * (AudioEngine::numExtOuts - oldOuts) : d);
+                int s = (int) item["src"], d = (int) item["dst"];
+                if (s >= firstInputOld)       s += addedBusCh + addedInCh;
+                else if (s >= firstExtInOld)  s += addedBusCh;
+                if (d >= firstOutputOld)      d += addedBusCh + addedOutCh;
+                else if (d >= firstExtOutOld) d += addedBusCh;
+                o->setProperty ("src", s);
+                o->setProperty ("dst", d);
                 o->setProperty ("gain", item["gain"]);
+                if (item.hasProperty ("dry"))  o->setProperty ("dry", item["dry"]);
+                if (item.hasProperty ("mono")) o->setProperty ("mono", item["mono"]);
+                if (item.hasProperty ("fx"))   o->setProperty ("fx", item["fx"]);
                 fixed.add (juce::var (o));
             }
             m = fixed;

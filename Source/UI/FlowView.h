@@ -38,7 +38,15 @@ public:
     bool isUsed() const;
     int getBus() const noexcept { return bus; }
 
-    static constexpr int width = 280;
+    bool isCollapsed() const noexcept { return collapsed; }
+    void setCollapsed (bool c);
+    int getCardWidth() const noexcept { return collapsed ? collapsedWidth : width; }
+    int getSourceCount() const noexcept { return (int) sources.size(); }
+    int getDestCount() const noexcept   { return (int) dests.size(); }
+    std::function<void()> onLayoutChanged;
+
+    static constexpr int width = 296;
+    static constexpr int collapsedWidth = 96;
 
 private:
     struct Row
@@ -74,7 +82,10 @@ private:
 
     AppCore& core;
     const int bus;
+    bool collapsed = false;
+    float livePeak = 0.0f;
     juce::Label nameLabel;
+    juce::TextButton collapseBtn { juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) };   // − / +
     juce::TextButton addSource { fr ("+  Ajouter une source") }, addDest { fr ("+  Ajouter une destination") };
     ParamSlider fader;
     ParamButton mute;
@@ -103,11 +114,16 @@ public:
 
 private:
     void layout();
+    void paintCableDiagram (juce::Graphics& g, juce::Rectangle<int> area);
 
     AppCore& core;
     juce::OwnedArray<GroupCard> cards;
     std::array<bool, AudioEngine::numBuses> revealed {};
     juce::TextButton newGroup { fr ("+  Nouveau groupe") };
+    juce::TextButton toggleAllCollapse { fr ("Tout réduire") };
+    juce::TextButton toggleDiagram { fr ("Schéma câblage") };
+    bool showDiagram = true;
+    juce::Rectangle<int> diagramBounds;
     int minHeight = 400;
 };
 

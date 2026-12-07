@@ -357,6 +357,24 @@ void DiligenceLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int w, in
     g.drawRect (0, 0, w, h);
 }
 
+juce::Font DiligenceLookAndFeel::getPopupMenuFont()
+{
+    return juce::FontOptions (13.0f);
+}
+
+void DiligenceLookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardMenuItemHeight,
+                                                      int& idealWidth, int& idealHeight)
+{
+    LookAndFeel_V4::getIdealPopupMenuItemSize (text, isSeparator, standardMenuItemHeight, idealWidth, idealHeight);
+    if (! isSeparator && text.isNotEmpty())
+    {
+        const auto font = getPopupMenuFont();
+        const int needed = juce::roundToInt (font.getStringWidthFloat (text)) + 68;
+        idealWidth = juce::jmax (idealWidth, needed);
+        idealHeight = juce::jmax (idealHeight, 26);
+    }
+}
+
 void DiligenceLookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int x, int y, int w, int h, bool vertical,
                                           int thumbStart, int thumbSize, bool over, bool down)
 {
@@ -603,7 +621,9 @@ void LevelMeter::pushPeak (float peak)
 
 int LevelMeter::segments() const
 {
-    return juce::jmax (1, (int) (((float) getHeight() - 4.0f) / 4.0f));
+    const bool horiz = getWidth() > getHeight() * 2;
+    const float span = (float) (horiz ? getWidth() : getHeight());
+    return juce::jmax (1, (int) ((span - 4.0f) / 4.0f));
 }
 
 void LevelMeter::paint (juce::Graphics& g)
@@ -612,15 +632,17 @@ void LevelMeter::paint (juce::Graphics& g)
     g.setColour (juce::Colours::black);
     g.fillRect (r);
 
+    const bool horiz = getWidth() > getHeight() * 2;
+
     if (gainReductionMode)
     {
         g.setColour (Colours::solo);
-        g.fillRect (r.withHeight (r.getHeight() * level));
+        g.fillRect (horiz ? r.withWidth (r.getWidth() * level) : r.withHeight (r.getHeight() * level));
         return;
     }
 
     // LED segmentées : vert jusqu'à -12 dB, jaune jusqu'à -3 dB, rouge au-delà
-    const float segH = 3.0f, gap = 1.0f;
+    const float seg = 3.0f, gap = 1.0f;
     const int numSegs = segments();
     const int lit = juce::roundToInt (level * (float) numSegs);
     const int holdSeg = juce::roundToInt (hold * (float) numSegs);
@@ -629,17 +651,26 @@ void LevelMeter::paint (juce::Graphics& g)
     {
         const float frac = (float) i / (float) numSegs;
         const float db = juce::jmap (frac, 0.0f, 1.0f, -60.0f, 6.0f);
-        const auto c = db > -3.0f ? Colours::mute : (db > -12.0f ? Colours::solo : Colours::on);
+        const auto base = db > -3.0f ? Colours::mute : (db > -12.0f ? Colours::solo : Colours::on);
+        const auto c = muted ? Colours::textDim : base;
         const bool isOn = i < lit || i == holdSeg - 1;
-        g.setColour (isOn ? c : c.withAlpha (0.08f));
-        const float yy = r.getBottom() - 2.0f - (float) (i + 1) * (segH + gap) + gap;
-        g.fillRect (r.getX() + 1.0f, yy, r.getWidth() - 2.0f, segH);
+        g.setColour (isOn ? c : base.withAlpha (0.08f));
+        if (horiz)
+        {
+            const float xx = r.getX() + 2.0f + (float) i * (seg + gap);
+            g.fillRect (xx, r.getY() + 1.0f, seg, juce::jmax (1.0f, r.getHeight() - 2.0f));
+        }
+        else
+        {
+            const float yy = r.getBottom() - 2.0f - (float) (i + 1) * (seg + gap) + gap;
+            g.fillRect (r.getX() + 1.0f, yy, juce::jmax (1.0f, r.getWidth() - 2.0f), seg);
+        }
     }
 
-    if (clip)
+    if (clip && ! muted)
     {
         g.setColour (Colours::mute);
-        g.fillRect (r.withHeight (4.0f));
+        g.fillRect (horiz ? r.removeFromRight (4.0f) : r.withHeight (4.0f));
     }
 }
 

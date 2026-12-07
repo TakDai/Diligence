@@ -201,6 +201,16 @@ float AudioEngine::takeDestinationPeak (int dst) noexcept
     return juce::isPositiveAndBelow (dst, RoutingMatrix::maxDestinations) ? destPeak[(size_t) dst].exchange (0.0f) : 0.0f;
 }
 
+void AudioEngine::snapshotPeaks() noexcept
+{
+    for (size_t i = 0; i < snapMasterPeak.size(); ++i)
+        snapMasterPeak[i] = masterPeak[i].exchange (0.0f, std::memory_order_relaxed);
+    for (size_t i = 0; i < snapBusPeak.size(); ++i)
+        snapBusPeak[i] = busPeak[i].exchange (0.0f, std::memory_order_relaxed);
+    for (size_t i = 0; i < snapDestPeak.size(); ++i)
+        snapDestPeak[i] = destPeak[i].exchange (0.0f, std::memory_order_relaxed);
+}
+
 //==============================================================================
 void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {

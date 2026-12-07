@@ -1,37 +1,21 @@
-## Diligence v1.0.0-beta.1 : première bêta de la V1
+## Nouveautés de Diligence v1.0.1-beta.1
 
-Cette version est une **pré-version** destinée aux testeurs. Elle n'est proposée par la mise à jour automatique qu'aux utilisateurs qui ont choisi le canal **Bêta** (Paramètres → Session). Si vous cherchez une version stable, restez sur la v0.20.6.
-
-### Nouveautés
-
-- **Assistant de premier lancement** et page **Paramètres → Modules** : chaque setup (streaming et jeu, home studio, console simple…) n'affiche que ce dont il a besoin. Rien n'est supprimé, tout se réactive à tout moment.
-- **Interface en anglais** : choix de la langue dans Paramètres → Affichage (automatique, français ou anglais).
-- **Console jusqu'à 32 voies** selon le nombre d'entrées de l'interface détectée.
-- **Profils d'interfaces audio** en JSON (dossier `profiles/`) et export du profil actif depuis Paramètres → Diagnostic matériel, pour proposer le profil de votre carte son.
-- **Mises à jour vérifiées** : téléchargement limité aux releases GitHub du projet et contrôle de l'empreinte SHA-256. Canal Stable ou Bêta au choix.
-- **Version portable** : décompressez le .zip, tout reste dans le dossier `data` à côté de l'exe.
-- **Installateur bilingue** avec choix des composants.
-- Page **À propos** (version, licence, liens) et bouton **Soutenir**, qui n'apparaîtra qu'une fois la page Patreon créée.
-
-### Correctifs
-
-- Changement de fréquence d'échantillonnage VBAN sans réallocation dans le fil audio.
-- Libération des effets retirés hors du fil audio, sans le bloquer.
-- Verrou autour du chargement des plugins VST3.
-- Démarrage automatique avec Windows réparé dans l'installateur.
-
-### Projet
-
-- Licence **AGPLv3** et mentions des composants tiers.
-- Guide de contribution, code de conduite, politique de sécurité, modèles de tickets.
-- Tests automatiques (Linux, avec ASan et UBSan) à chaque pull request.
-
-### Téléchargements
-
-- `Diligence-Setup-….exe` : installateur Windows (recommandé).
-- `Diligence-Portable-….zip` : version portable, sans installation.
-- `SHA256SUMS` : empreintes pour vérifier les fichiers.
-
-Windows peut afficher un avertissement SmartScreen car l'exécutable n'est pas encore signé : « Informations complémentaires » puis « Exécuter quand même ».
-
-Un souci ? Ouvrez un ticket avec le bouton **Bug** de l'application ou sur [GitHub](https://github.com/TakDai/Diligence/issues), en joignant le journal (Paramètres → Journal).
+- **16 groupes (bus) + bouton « + Nouveau groupe » réparé** :
+  - Le moteur passe de 8 à **16 groupes/bus** simultanés (avec migration automatique des anciennes sessions v4–v6).
+  - Nouvelle barre d'outils en haut de **Groupes** : bouton **+ Nouveau groupe (X/16)** qui crée et affiche immédiatement le groupe, bouton **Tout réduire / Tout déplier**, et bouton **Schéma câblage**.
+- **Réduire / Agrandir chaque groupe (Minimiser / Maximiser)** :
+  - Chaque carte de groupe dispose d'un bouton **− / +** pour la replier en bandeau compact (`96 px` avec nom, vumètre, fader, Mute et compteur d'entrées/sorties) ou la déplier en grand.
+- **Schéma de câblage visuel en direct** :
+  - Nouveau panneau **Schéma câblage** dans **Groupes** affichant clairement par des câbles courbes colorés le chemin complet du signal : **Sources actives → Groupes / Bus (+ liens Bus→Bus) → Sorties / OBS / Windows**.
+- **Vumètres & voyants fiables et synchronisés** :
+  - Tous les vumètres partagent désormais un instantané unifié à 30 Hz (plus de « vol » de crêtes entre Console, Groupes et Grille).
+  - Les vumètres horizontaux des groupes affichent de vrais segments LED lisibles (et deviennent grisés lorsque le groupe est muté), le Master affiche bien son propre niveau, et chaque carte dispose d'un voyant d'activité signal en temps réel.
+- **VBAN Whitelist & Blacklist** :
+  - Dans **Paramètres → VBAN réseau**, ajout des listes **Whitelist** (IP / plage `192.168.1.*` / nom de flux autorisés) et **Blacklist** (prioritaire, toujours bloquée), sauvegardées dans `vban.txt` avec compteur de paquets bloqués.
+- **Intégration OBS Studio optionnelle + OBS MegaDock** :
+  - Le plugin OBS Studio (`diligence-obs.dll`, désormais compatible **16 bus**) est proposé en **composant optionnel à l'installation**.
+  - Nouveau serveur **OBS MegaDock** intégré (`http://127.0.0.1:17420/megadock`), ouvrable en 1 clic depuis **Paramètres → Session → OBS MegaDock** ou directement comme **Dock de navigateur personnalisé** dans OBS Studio (faders, mute et vumètres temps réel de tous les groupes).
+- **Démarrage avec Windows fiable d'une version à l'autre** :
+  - L'installateur et Diligence mettent automatiquement à jour la clé `Run\Diligence` vers le nouvel exécutable et nettoient toute entrée `StartupApproved` obsolète après une mise à jour.
+- **Menus déroulants réorganisés et entièrement lisibles** :
+  - Menus et listes déroulantes élargis avec calcul automatique de la largeur idéale (plus de troncature en `...`) et séparation claire **Applis / Périphériques virtuels / Périphériques matériels**.

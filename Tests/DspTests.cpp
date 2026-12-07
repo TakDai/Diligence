@@ -216,14 +216,14 @@ public:
                 engine.audioDeviceIOCallbackWithContext (in.getArrayOfReadPointers(), 16, out.getArrayOfWritePointers(), 8, n, {});
         };
 
-        beginTest (fr ("Profil : 16 tranches, 8 bus, 16 entrées et 16 sorties externes, 82 sources, 56 destinations"));
+        beginTest (fr ("Profil : 16 tranches, 16 bus, 16 entrées et 16 sorties externes, 98 sources, 72 destinations"));
         expectEquals (engine.getNumChannels(), 16);
-        expectEquals (engine.getNumSources(), 82);
-        expectEquals (engine.sourceForStrip (15), 81);
+        expectEquals (engine.getNumSources(), 98);
+        expectEquals (engine.sourceForStrip (15), 97);
         expectEquals (engine.getNumOutputs(), 8);
-        expectEquals (engine.getNumDestinations(), 56);
-        expectEquals (engine.destForOutput (7), 55);
-        expect (! engine.isRoutable (engine.sourceForBus (7, 1), engine.destForBus (0, 0)));
+        expectEquals (engine.getNumDestinations(), 72);
+        expectEquals (engine.destForOutput (7), 71);
+        expect (! engine.isRoutable (engine.sourceForBus (15, 1), engine.destForBus (0, 0)));
         expect (engine.isRoutable (engine.sourceForExtIn (7, 1), engine.destForExtOut (7, 1)));
 
         beginTest (fr ("Canal 1 au centre → Master → Out 1-2 à -3 dB"));
@@ -1172,7 +1172,6 @@ struct AutoUpdaterTests : public juce::UnitTest
 };
 static AutoUpdaterTests autoUpdaterTests;
 
-
 //==============================================================================
 #include "../Source/Devices/ProfileRegistry.h"
 
@@ -1334,3 +1333,31 @@ struct TranslationFileTests : public juce::UnitTest
     }
 };
 static TranslationFileTests translationFileTests;
+
+//==============================================================================
+struct VbanFilterTests : public juce::UnitTest
+{
+    VbanFilterTests() : juce::UnitTest ("VBAN Whitelist / Blacklist", "Reseau") {}
+
+    void runTest() override
+    {
+        using namespace diligence;
+
+        beginTest ("Listes vides = tout autorise");
+        expect (Vban::isPacketAllowed ("192.168.1.50", "Stream1", {}, {}));
+
+        beginTest ("Whitelist IP exacte, wildcard et nom de flux");
+        const juce::StringArray wl { "192.168.1.*", "10.0.0.5", "ObsMic" };
+        expect (Vban::isPacketAllowed ("192.168.1.42", "Music", wl, {}));
+        expect (Vban::isPacketAllowed ("10.0.0.5", "Other", wl, {}));
+        expect (Vban::isPacketAllowed ("172.16.0.9", "ObsMic", wl, {}));
+        expect (! Vban::isPacketAllowed ("172.16.0.9", "Unknown", wl, {}));
+
+        beginTest ("Blacklist prioritaire sur Whitelist");
+        const juce::StringArray bl { "192.168.1.99", "SpamStream" };
+        expect (! Vban::isPacketAllowed ("192.168.1.99", "ObsMic", wl, bl));
+        expect (! Vban::isPacketAllowed ("192.168.1.42", "SpamStream", wl, bl));
+        expect (Vban::isPacketAllowed ("192.168.1.42", "ObsMic", wl, bl));
+    }
+};
+static VbanFilterTests vbanFilterTests;

@@ -105,15 +105,29 @@ bool isStartWithWindows()
 void setStartWithWindows (bool on)
 {
    #if JUCE_WINDOWS
+    const char* approvedKey = "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run\\Diligence";
     if (on)
     {
         const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
         juce::WindowsRegistry::setValue (runKey, "\"" + exe + "\" " + startHiddenArg);
+        // Supprime un éventuel drapeau « désactivé » hérité dans le Gestionnaire des tâches Windows
+        if (juce::WindowsRegistry::valueExists (approvedKey))
+            juce::WindowsRegistry::deleteValue (approvedKey);
     }
     else
+    {
         juce::WindowsRegistry::deleteValue (runKey);
+    }
    #else
     juce::ignoreUnused (on);
+   #endif
+}
+
+void refreshStartWithWindows()
+{
+   #if JUCE_WINDOWS
+    if (isStartWithWindows())
+        setStartWithWindows (true);
    #endif
 }
 

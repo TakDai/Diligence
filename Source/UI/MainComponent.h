@@ -122,6 +122,13 @@ private:
     int lastLayoutSerial = -1, lastConfigSerial = 0;
     int appRoutingCountdown = 0;
     void addPages();
+    struct PeakTicker : private juce::Timer
+    {
+        explicit PeakTicker (AudioEngine& e) : engine (e) { startTimerHz (30); }
+        void timerCallback() override { engine.snapshotPeaks(); }
+        AudioEngine& engine;
+    };
+    PeakTicker peakTicker { core.engine };
     double appliedScale = 0.0;
     static constexpr int infoHeight = 26;
     juce::TabbedComponent tabs { juce::TabbedButtonBar::TabsAtTop };

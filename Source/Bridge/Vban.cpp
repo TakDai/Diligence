@@ -230,6 +230,8 @@ std::vector<Endpoint> getEntries()
 
 void setEntries (const std::vector<Endpoint>& entries)
 {
+    const auto wl = getWhitelist();
+    const auto bl = getBlacklist();
     juce::String txt = "# Flux VBAN configurés dans Diligence\n";
     for (auto& e : entries)
     {
@@ -239,7 +241,81 @@ void setEntries (const std::vector<Endpoint>& entries)
             txt << "out " << (e.host.isEmpty() ? juce::String ("127.0.0.1") : e.host) << " " << e.port << " "
                 << (e.stream.isEmpty() ? juce::String ("Stream1") : e.stream) << "\n";
     }
+    for (auto& rule : wl)
+        if (rule.trim().isNotEmpty())
+            txt << "allow " << rule.trim() << "\n";
+    for (auto& rule : bl)
+        if (rule.trim().isNotEmpty())
+            txt << "deny " << rule.trim() << "\n";
     setConfigText (txt);
+}
+
+static juce::StringArray readRules (const juce::String& keyword)
+{
+    juce::StringArray out;
+    for (auto& raw : juce::StringArray::fromLines (getConfigText()))
+    {
+        const auto line = raw.upToFirstOccurrenceOf ("#", false, false).trim();
+        if (line.startsWithIgnoreCase (keyword + " "))
+        {
+            const auto val = line.substring (keyword.length() + 1).trim();
+            if (val.isNotEmpty())
+                out.addIfNotAlreadyThere (val);
+        }
+    }
+    return out;
+}
+
+juce::StringArray getWhitelist() { return readRules ("allow"); }
+juce::StringArray getBlacklist() { return readRules ("deny"); }
+
+void setFilterLists (const juce::StringArray& whitelist, const juce::StringArray& blacklist)
+{
+    const auto entries = getEntries();
+    juce::String txt = "# Flux VBAN configurés dans Diligence\n";
+    for (auto& e : entries)
+    {
+        if (e.input)
+            txt << "in " << e.port << " " << (e.stream.isEmpty() ? juce::String ("*") : e.stream) << "\n";
+        else
+            txt << "out " << (e.host.isEmpty() ? juce::String ("127.0.0.1") : e.host) << " " << e.port << " "
+                << (e.stream.isEmpty() ? juce::String ("Stream1") : e.stream) << "\n";
+    }
+    for (auto& rule : whitelist)
+        if (rule.trim().isNotEmpty())
+            txt << "allow " << rule.trim() << "\n";
+    for (auto& rule : blacklist)
+        if (rule.trim().isNotEmpty())
+            txt << "deny " << rule.trim() << "\n";
+    setConfigText (txt);
+}
+
+static bool matchesRule (const juce::String& rule, const juce::String& senderIp, const juce::String& stream)
+{
+    const auto r = rule.trim();
+    if (r.isEmpty())
+        return false;
+    if (r.endsWithChar ('*'))
+    {
+        const auto prefix = r.dropLastCharacters (1);
+        return senderIp.startsWithIgnoreCase (prefix) || stream.startsWithIgnoreCase (prefix);
+    }
+    return senderIp.equalsIgnoreCase (r) || stream.equalsIgnoreCase (r);
+}
+
+bool isPacketAllowed (const juce::String& senderIp, const juce::String& stream,
+                      const juce::StringArray& whitelist, const juce::StringArray& blacklist)
+{
+    // La blacklist a toujours priorité sur la whitelist.
+    for (auto& b : blacklist)
+        if (matchesRule (b, senderIp, stream))
+            return false;
+    if (whitelist.isEmpty())
+        return true;
+    for (auto& w : whitelist)
+        if (matchesRule (w, senderIp, stream))
+            return true;
+    return false;
 }
 
 juce::StringArray localIpAddresses()
@@ -299,8 +375,12 @@ juce::String Session::getStatus() const
     if (! isRunning())
         return "Libre";
     if (ep.input)
-        return packets.load() == 0 ? fr ("en attente de paquets sur le port ") + juce::String (ep.port)
-                                   : juce::String (streamRate.load() / 1000.0, 1) + " kHz, " + juce::String (packets.load()) + " paquets";
+    {
+        const int blk = blocked.load();
+        const auto blkText = blk > 0 ? " (" + juce::String (blk) + fr (" bloqués)") : juce::String();
+        return packets.load() == 0 ? fr ("en attente sur le port ") + juce::String (ep.port) + blkText
+                                   : juce::String (streamRate.load() / 1000.0, 1) + " kHz, " + juce::String (packets.load()) + " paquets" + blkText;
+    }
     return fr ("envoi vers ") + ep.host + ":" + juce::String (ep.port) + ", " + juce::String (packets.load()) + " paquets";
 }
 
@@ -311,16 +391,23 @@ void Session::runReceive()
     std::vector<uint8_t> buf (2048);
     std::array<float, 512> l {}, r {};
     int currentRate = 0;
+    juce::String senderIp;
+    int senderPort = 0;
     while (! threadShouldExit())
     {
         if (socket->waitUntilReady (true, 100) != 1)
             continue;
-        const int n = socket->read (buf.data(), (int) buf.size(), false);
+        const int n = socket->read (buf.data(), (int) buf.size(), false, senderIp, senderPort);
         Packet p;
         if (n <= 0 || ! parsePacket (buf.data(), n, p))
             continue;
         if (ep.stream.isNotEmpty() && ep.stream != "*" && p.stream != ep.stream)
             continue;
+        if (! isPacketAllowed (senderIp, p.stream, getWhitelist(), getBlacklist()))
+        {
+            blocked.fetch_add (1, std::memory_order_relaxed);
+            continue;
+        }
         if (p.sampleRate != currentRate)
         {
             // Le moteur audio lit le pont en ce moment : on change seulement le ratio, sans réallouer (#3).

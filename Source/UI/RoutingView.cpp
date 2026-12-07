@@ -1416,7 +1416,7 @@ void RoutingGrid::updateMeters()
 {
     for (int d = 0; d < core.engine.getNumDestinations(); ++d)
     {
-        const float pk = core.engine.takeDestinationPeak (d);
+        const float pk = core.engine.getDestinationPeak (d);
         outLevels[(size_t) d] = juce::jmax (pk, outLevels[(size_t) d] * 0.85f);
     }
     repaint (scrollX + rowHeader, scrollY + colHeader - 8, getWidth() - scrollX - rowHeader, 6);
@@ -1499,7 +1499,7 @@ void ExternalIoPanel::fillInBox (int slot)
     const auto target = core.getExtInTarget (slot);
     int selected = kind == AppCore::ExtInKind::None ? 1 : 0;
 
-    box.addSectionHeading ("Applis qui jouent du son");
+    box.addSectionHeading (fr ("Applis qui jouent du son"));
     if (! AppCapture::isSupported())
         box.addItem (fr ("(Windows 10 2004 ou plus récent requis)"), 999);
     for (int i = 0; i < apps.size(); ++i)
@@ -1510,12 +1510,30 @@ void ExternalIoPanel::fillInBox (int slot)
     }
     box.setItemEnabled (999, false);
 
-    box.addSectionHeading (fr ("Périphériques d'entrée"));
+    juce::Array<int> virtIdx, hwIdx;
     for (int i = 0; i < inDevices.size(); ++i)
+        (AppCore::isVirtualDevice (inDevices[i]) ? virtIdx : hwIdx).add (i);
+
+    if (! virtIdx.isEmpty())
     {
-        box.addItem (inDevices[i], 2000 + i);
-        if (kind == AppCore::ExtInKind::Device && inDevices[i] == target)
-            selected = 2000 + i;
+        box.addSectionHeading (fr ("Entrées virtuelles (VB-Matrix, VB-Cable, Diligence ASIO…)"));
+        for (int i : virtIdx)
+        {
+            box.addItem (inDevices[i], 2000 + i);
+            if (kind == AppCore::ExtInKind::Device && inDevices[i] == target)
+                selected = 2000 + i;
+        }
+    }
+
+    if (! hwIdx.isEmpty())
+    {
+        box.addSectionHeading (fr ("Périphériques d'entrée matériels (micros, lignes…)"));
+        for (int i : hwIdx)
+        {
+            box.addItem (inDevices[i], 2000 + i);
+            if (kind == AppCore::ExtInKind::Device && inDevices[i] == target)
+                selected = 2000 + i;
+        }
     }
 
     if (selected == 0)   // mémorisé mais absent pour l'instant (appli fermée, périphérique débranché)
@@ -1525,6 +1543,7 @@ void ExternalIoPanel::fillInBox (int slot)
         selected = 3000;
     }
     box.setSelectedId (selected, juce::dontSendNotification);
+    box.setTooltip (box.getText());
 }
 
 void ExternalIoPanel::fillOutBox (int slot)
@@ -1536,13 +1555,32 @@ void ExternalIoPanel::fillOutBox (int slot)
     const auto current = core.getExtOutDevice (slot);
     int selected = current.isEmpty() ? 1 : 0;
 
-    box.addSectionHeading (fr ("Périphériques de sortie"));
+    juce::Array<int> virtIdx, hwIdx;
     for (int i = 0; i < outDevices.size(); ++i)
+        (AppCore::isVirtualDevice (outDevices[i]) ? virtIdx : hwIdx).add (i);
+
+    if (! virtIdx.isEmpty())
     {
-        box.addItem (outDevices[i], 2000 + i);
-        if (outDevices[i] == current)
-            selected = 2000 + i;
+        box.addSectionHeading (fr ("Sorties virtuelles (VB-Matrix, VB-Cable, Diligence ASIO…)"));
+        for (int i : virtIdx)
+        {
+            box.addItem (outDevices[i], 2000 + i);
+            if (outDevices[i] == current)
+                selected = 2000 + i;
+        }
     }
+
+    if (! hwIdx.isEmpty())
+    {
+        box.addSectionHeading (fr ("Sorties matérielles Windows (casques, enceintes, HDMI…)"));
+        for (int i : hwIdx)
+        {
+            box.addItem (outDevices[i], 2000 + i);
+            if (outDevices[i] == current)
+                selected = 2000 + i;
+        }
+    }
+
     if (selected == 0)
     {
         box.addSeparator();
@@ -1550,6 +1588,7 @@ void ExternalIoPanel::fillOutBox (int slot)
         selected = 3000;
     }
     box.setSelectedId (selected, juce::dontSendNotification);
+    box.setTooltip (box.getText());
 }
 
 void ExternalIoPanel::refreshLists()
@@ -1802,7 +1841,7 @@ void RoutingView::resized()
     }
     r.removeFromTop (6);
 
-    auto side = r.removeFromRight (340);
+    auto side = r.removeFromRight (juce::jmin (410, juce::jmax (340, r.getWidth() / 3)));
     r.removeFromRight (8);
     sideViewport.setBounds (side);
     ioPanel.setSize (side.getWidth() - sideViewport.getScrollBarThickness(), ioPanel.getIdealHeight());

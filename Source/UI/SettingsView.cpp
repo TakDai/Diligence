@@ -747,6 +747,46 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     vbanViewport.setScrollBarsShown (true, false);
     vbanPanel.loadFromConfig();
 
+    // Whitelist / Blacklist VBAN
+    vbanWhitelistLabel.setText (fr ("Whitelist (autoriser uniquement ces IP ou flux — vide = tout autoriser)"), juce::dontSendNotification);
+    vbanWhitelistLabel.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    vbanBlacklistLabel.setText (fr ("Blacklist (bloquer ces IP ou flux — ex. 192.168.1.50, 10.0.*, StreamBad)"), juce::dontSendNotification);
+    vbanBlacklistLabel.setFont (juce::FontOptions (12.0f, juce::Font::bold));
+    vbanFilterStatus.setFont (juce::FontOptions (12.0f));
+    vbanFilterStatus.setColour (juce::Label::textColourId, Colours::textDim);
+    vbanWhitelistEdit.setTextToShowWhenEmpty (fr ("Ex. : 192.168.1.20, 192.168.1.*, StreamPC2"), Colours::textDim);
+    vbanBlacklistEdit.setTextToShowWhenEmpty (fr ("Ex. : 192.168.1.99, FluxIndesirable"), Colours::textDim);
+    vbanWhitelistEdit.setText (Vban::getWhitelist().joinIntoString (", "), false);
+    vbanBlacklistEdit.setText (Vban::getBlacklist().joinIntoString (", "), false);
+    for (auto* comp : std::initializer_list<juce::Component*> { &vbanWhitelistLabel, &vbanWhitelistEdit, &vbanBlacklistLabel, &vbanBlacklistEdit, &vbanSaveFiltersBtn, &vbanFilterStatus })
+        add (*comp, vban);
+    vbanSaveFiltersBtn.onClick = [this]
+    {
+        auto splitRules = [] (const juce::String& t)
+        {
+            juce::StringArray arr = juce::StringArray::fromTokens (t, ",;\r\n", "");
+            arr.trim();
+            arr.removeEmptyStrings();
+            return arr;
+        };
+        const auto wl = splitRules (vbanWhitelistEdit.getText());
+        const auto bl = splitRules (vbanBlacklistEdit.getText());
+        Vban::setFilterLists (wl, bl);
+        vbanFilterStatus.setText (fr ("Filtres enregistrés : ") + juce::String (wl.size()) + fr (" autorisé(s), ")
+                                  + juce::String (bl.size()) + fr (" bloqué(s)."), juce::dontSendNotification);
+    };
+
+    // Bouton MegaDock OBS dans Session
+    add (obsMegaDockBtn, session);
+    obsMegaDockBtn.setTooltip (fr ("Copie l'URL du MegaDock OBS (http://127.0.0.1:17420/megadock) et l'ouvre dans le navigateur. "
+                                   "Dans OBS Studio : Docks → Docks de navigateur personnalisés → collez cette URL."));
+    obsMegaDockBtn.onClick = []
+    {
+        const auto url = ObsMegaDockServer::dockUrl();
+        juce::SystemClipboard::copyTextToClipboard (url);
+        juce::URL (url).launchInDefaultBrowser();
+    };
+
     showSection (audio);
     startTimerHz (10);
 }
@@ -987,7 +1027,8 @@ void SettingsView::resized()
     // 1. Interface audio : formulaire libellé / contrôle
     {
         auto a = body;
-        auto row = [&a] (juce::Label* cap, juce::Component& ctl, int ctlW = 420)
+        const int wideCtl = juce::jmin (560, juce::jmax (380, a.getWidth() - 160));
+        auto row = [&a] (juce::Label* cap, juce::Component& ctl, int ctlW)
         {
             auto line = a.removeFromTop (30);
             cap->setBounds (line.removeFromLeft (150).withTrimmedTop (6));
@@ -995,17 +1036,17 @@ void SettingsView::resized()
             a.removeFromTop (8);
             return line;
         };
-        auto line = row (typeCaption, typeBox, 220);
+        auto line = row (typeCaption, typeBox, 240);
         line.removeFromLeft (12);
         findTascamButton.setBounds (line.removeFromLeft (160));
         line.removeFromLeft (8);
         repairAudioServiceButton.setBounds (line.removeFromLeft (200));
-        row (outCaption, outBox);
+        row (outCaption, outBox, wideCtl);
         if (inBox.isVisible() || ! inCaption->isVisible())
-            row (inCaption, inBox);
+            row (inCaption, inBox, wideCtl);
         a.removeFromTop (6);
-        row (rateCaption, rateBox, 220);
-        line = row (bufferCaption, bufferBox, 220);
+        row (rateCaption, rateBox, 240);
+        line = row (bufferCaption, bufferBox, 240);
         line.removeFromLeft (12);
         asioPanelButton.setBounds (line.removeFromLeft (170));
         bufferNote.setBounds (a.removeFromTop (34).withTrimmedLeft (150));
@@ -1023,7 +1064,7 @@ void SettingsView::resized()
     }
 
     // 2. Entrées / sorties Windows
-    ioViewport.setBounds (body.withWidth (juce::jmin (body.getWidth(), 620)));
+    ioViewport.setBounds (body.withWidth (juce::jmin (body.getWidth(), 680)));
     ioPanel.setSize (ioViewport.getWidth() - ioViewport.getScrollBarThickness(), ioPanel.getIdealHeight());
 
     // 3. MIDI
@@ -1040,7 +1081,7 @@ void SettingsView::resized()
         auto bottom = m.removeFromBottom (30);
         deleteMapping.setBounds (bottom.removeFromRight (160));
         bottom.removeFromRight (8);
-        modeBox.setBounds (bottom.removeFromRight (300));
+        modeBox.setBounds (bottom.removeFromRight (320));
         m.removeFromBottom (8);
         mappingList.setBounds (m);
     }
@@ -1067,7 +1108,7 @@ void SettingsView::resized()
     {
         auto s = body;
         configCaption.setBounds (s.removeFromTop (20));
-        auto block = s.removeFromTop (230);
+        auto block = s.removeFromTop (220);
         const int buttonW = juce::jmin (180, block.getWidth() / 3);
         configList.setBounds (block.withWidth (juce::jmin (block.getWidth() - buttonW - 10, 560)));
         auto buttons = configList.getBounds().withX (configList.getRight() + 10).withWidth (buttonW);
@@ -1083,13 +1124,15 @@ void SettingsView::resized()
         loadButton.setBounds (line.removeFromLeft (150));
         line.removeFromLeft (8);
         revealButton.setBounds (line.removeFromLeft (170));
+        line.removeFromLeft (10);
+        obsMegaDockBtn.setBounds (line.removeFromLeft (230));
         s.removeFromTop (6);
         sessionInfo.setBounds (s.removeFromTop (22).withWidth (juce::jmin (s.getWidth(), 900)));
-        s.removeFromTop (18);
+        s.removeFromTop (14);
         trayMinToggle.setBounds (s.removeFromTop (28).withWidth (760));
         trayCloseToggle.setBounds (s.removeFromTop (28).withWidth (760));
         autoStartToggle.setBounds (s.removeFromTop (28).withWidth (760));
-        s.removeFromTop (16);
+        s.removeFromTop (12);
         alignToggle.setBounds (s.removeFromTop (28).withWidth (860));
         auto line2 = s.removeFromTop (30);
         alignButton.setBounds (line2.removeFromLeft (190).reduced (0, 2));
@@ -1100,7 +1143,7 @@ void SettingsView::resized()
             line2.removeFromLeft (10);
         }
         alignInfo.setBounds (line2.withWidth (juce::jmin (line2.getWidth(), 900)));
-        s.removeFromTop (14);
+        s.removeFromTop (12);
         updateAutoToggle.setBounds (s.removeFromTop (28).withWidth (760));
         auto line3 = s.removeFromTop (30);
         updateCheckButton.setBounds (line3.removeFromLeft (210).reduced (0, 2));
@@ -1159,6 +1202,25 @@ void SettingsView::resized()
         btns.removeFromLeft (10);
         vbanAddOutBtn.setBounds (btns.removeFromLeft (230).reduced (0, 1));
         v.removeFromTop (8);
+
+        // zone Whitelist / Blacklist ancrée en bas pour rester toujours accessible
+        auto filterArea = v.removeFromBottom (136);
+        v.removeFromBottom (8);
+        auto filterCols = filterArea.removeFromTop (96);
+        const int halfW = (filterCols.getWidth() - 12) / 2;
+        auto leftCol = filterCols.removeFromLeft (halfW);
+        filterCols.removeFromLeft (12);
+        auto rightCol = filterCols;
+        vbanWhitelistLabel.setBounds (leftCol.removeFromTop (20));
+        vbanWhitelistEdit.setBounds (leftCol);
+        vbanBlacklistLabel.setBounds (rightCol.removeFromTop (20));
+        vbanBlacklistEdit.setBounds (rightCol);
+        filterArea.removeFromTop (6);
+        auto fBar = filterArea.removeFromTop (30);
+        vbanSaveFiltersBtn.setBounds (fBar.removeFromLeft (220).reduced (0, 1));
+        fBar.removeFromLeft (12);
+        vbanFilterStatus.setBounds (fBar);
+
         vbanViewport.setBounds (v);
         vbanPanel.setSize (juce::jmax (300, vbanViewport.getMaximumVisibleWidth()), vbanPanel.heightFor());
     }

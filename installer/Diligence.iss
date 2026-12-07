@@ -269,10 +269,28 @@ begin
     MsgBox(FmtMessage(CustomMessage('VBInstallFailed'), ['{#VBCablePage}']), mbInformation, MB_OK);
 end;
 
+procedure RefreshAutoStart;
+var
+  Existing: String;
+begin
+  { Si l'utilisateur avait activé le démarrage avec Windows, on met à jour le chemin vers la nouvelle version
+    et on nettoie toute entrée StartupApproved obsolète qui bloquerait le lancement après une mise à jour. }
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Diligence', Existing) then
+  begin
+    RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Diligence',
+                        '"' + ExpandConstant('{app}\Diligence.exe') + '" --tray');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run', 'Diligence');
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('vbcable') then
-    InstallVBCable;
+  if CurStep = ssPostInstall then
+  begin
+    RefreshAutoStart;
+    if WizardIsTaskSelected('vbcable') then
+      InstallVBCable;
+  end;
 end;
 
 function NeedRestart: Boolean;

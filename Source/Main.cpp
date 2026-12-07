@@ -158,6 +158,7 @@ public:
                 tray = std::make_unique<TrayIcon> ([this] { showWindow(); }, [this] { hideWindow(); },
                                                    [this] { return window != nullptr && window->isVisible() && ! window->isMinimised(); });
                 Tray::install ([this] { hideWindow(); }, core.get());
+                Tray::refreshStartWithWindows();
                 if (startHidden)
                     hideWindow();
 
