@@ -348,10 +348,10 @@ void GroupCard::resized()
     if (bus >= 0)
     {
         deleteBtn.setBounds (head.removeFromRight (24).withSizeKeepingCentre (24, 22));
-        head.removeFromRight (4);
+        head.removeFromRight (6);
     }
     collapseBtn.setBounds (head.removeFromRight (24).withSizeKeepingCentre (24, 22));
-    head.removeFromRight (72);   // place pour "GROUPE N"
+    head.removeFromRight (80);   // 10 px d'air + place pour "GROUPE N"
     nameLabel.setBounds (head.withTrimmedLeft (14));   // LED signal à gauche
     r.removeFromTop (gap);
 
@@ -430,9 +430,9 @@ void GroupCard::paint (juce::Graphics& g)
 
     g.setColour (accent().withAlpha (0.9f));
     g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+    auto tagArea = head.withRight (collapseBtn.getX() - 10).removeFromRight (68);
     g.drawText (bus < 0 ? fr ("MIX") : "GROUPE " + juce::String (bus + 1),
-                head.withTrimmedRight (bus >= 0 ? 54 : 28).removeFromRight (68).reduced (4, 0),
-                juce::Justification::centredRight);
+                tagArea, juce::Justification::centredRight);
 
     auto section = [&] (juce::Rectangle<int> t, const juce::String& text, const juce::String& hint)
     {

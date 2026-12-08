@@ -1,6 +1,7 @@
-## Nouveautés de Diligence v1.0.1-beta.4
+## Nouveautés de Diligence v1.0.1-beta.5
 
-- **Espacement, alignement et lisibilité globale corrigés** :
+- **En-tête des cartes de groupes** : libellé `GROUPE N` désormais ancré à `10 px` à gauche du bouton `−` (plus aucun collage/chevauchement) et `6 px` d'espace entre les boutons `−` et `×`.
+- **Inclut toutes les corrections d'espacement de `v1.0.1-beta.4`** :
   - **Onglets principaux (`CONSOLE`, `MATRICE`, `PARAMÈTRES`) et sous-onglets (`GROUPES`, `GRILLE`)** : suppression du chevauchement de `-16 px`, remplacé par un espacement propre de `6 px`.
   - **Barre d'outils de la Grille** : tous les boutons (`Stéréo`, `Mono`, `Tout replier`, `Tout déplier`, `Masquer inutilisés`, `Réinitialiser`, `Direct`, `Tout effacer`) sont maintenant espacés proprement (`6 px` / `14 px`, hauteur `28 px`).
   - **Console (`MixerView`)** :
