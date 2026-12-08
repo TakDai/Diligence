@@ -280,7 +280,8 @@ void DiligenceLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& 
             : (bg.getPerceivedBrightness() > 0.55f ? juce::Colour (0xff101214) : Colours::text);
     if (! b.isEnabled()) tc = tc.withAlpha (0.4f);
     g.setColour (tc);
-    g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (2, 0), juce::Justification::centred, 1, 0.7f);
+    const int padX = b.getWidth() >= 40 ? 6 : 2;
+    g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (padX, 0), juce::Justification::centred, 1, 0.78f);
 }
 
 juce::Font DiligenceLookAndFeel::getTextButtonFont (juce::TextButton&, int h)

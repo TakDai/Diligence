@@ -103,17 +103,17 @@ void ChannelStripComponent::resized()
     nameBox = r.removeFromTop (20);
     r.removeFromTop (6);
 
-    auto button = [&r] (juce::Component& b, int gapAfter = 2) { b.setBounds (r.removeFromTop (17)); r.removeFromTop (gapAfter); };
+    auto button = [&r] (juce::Component& b, int gapAfter = 4) { b.setBounds (r.removeFromTop (18)); r.removeFromTop (gapAfter); };
     {
-        auto row = r.removeFromTop (17);
-        r.removeFromTop (4);
-        const int half = (row.getWidth() - 2) / 2;
+        auto row = r.removeFromTop (18);
+        r.removeFromTop (5);
+        const int half = (row.getWidth() - 4) / 2;
         phase.setBounds (row.removeFromLeft (half));
-        fxMono.setBounds (row.withTrimmedLeft (2));
+        fxMono.setBounds (row.withTrimmedLeft (4));
     }
     fxSlots.setBounds (r.removeFromTop (fxSlots.getIdealHeight()));
     r.removeFromTop (8);
-    button (solo);
+    button (solo, 4);
     button (mute, 8);
 
     panLegend = r.removeFromTop (10).reduced (2, 0);
@@ -304,10 +304,10 @@ void BusStripComponent::resized()
     fxSlots.setBounds (r.removeFromTop (fxSlots.getIdealHeight()));
     r.removeFromTop (8);
     {
-        auto row = r.removeFromTop (17);
-        const int half = (row.getWidth() - 2) / 2;
+        auto row = r.removeFromTop (18);
+        const int half = (row.getWidth() - 4) / 2;
         mute.setBounds (row.removeFromLeft (half));
-        fxMono.setBounds (row.withTrimmedLeft (2));
+        fxMono.setBounds (row.withTrimmedLeft (4));
     }
     r.removeFromTop (8);
     r.removeFromBottom (23);   // aligné sur la ligne LINK des voies
@@ -361,7 +361,9 @@ MixerView::MixerView (AppCore& c)
     showAllButton.onClick = [this]
     {
         for (int i = 0; i < core.engine.getNumChannels(); ++i) core.setStripHidden (i, false);
-        for (int b = 0; b < AudioEngine::numBuses; ++b) core.setBusHidden (b, false);
+        for (int b = 0; b < AudioEngine::numBuses; ++b)
+            if (b < 8 || core.isBusUsed (b))
+                core.setBusHidden (b, false);
     };
     for (auto* comp : std::initializer_list<juce::Component*> { &showButton, &showAllButton })
         addAndMakeVisible (comp);
@@ -380,11 +382,22 @@ void MixerView::showVisibilityMenu()
 {
     juce::PopupMenu m;
     m.addSectionHeader (fr ("VOIES AFFICHÉES"));
-    for (int i = 0; i < core.engine.getNumChannels(); ++i)
-        m.addItem (1 + i, core.engine.getChannelName (i), true, ! core.isStripHidden (i));
+    if (core.engine.getNumChannels() <= 16)
+    {
+        for (int i = 0; i < core.engine.getNumChannels(); ++i)
+            m.addItem (1 + i, core.engine.getChannelName (i), true, ! core.isStripHidden (i));
+    }
+    else
+    {
+        juce::PopupMenu stripsMenu;
+        for (int i = 0; i < core.engine.getNumChannels(); ++i)
+            stripsMenu.addItem (1 + i, core.engine.getChannelName (i), true, ! core.isStripHidden (i));
+        m.addSubMenu (fr ("Voies de la console (") + juce::String (core.engine.getNumChannels()) + ")", stripsMenu);
+    }
     m.addSectionHeader (fr ("GROUPES AFFICHÉS"));
     for (int b = 0; b < AudioEngine::numBuses; ++b)
-        m.addItem (100 + b, core.engine.getBusName (b), true, ! core.isBusHidden (b));
+        if (b < 8 || core.isBusUsed (b) || ! core.isBusHidden (b))
+            m.addItem (100 + b, core.engine.getBusName (b), true, ! core.isBusHidden (b));
     m.addSeparator();
     m.addItem (200, fr ("Masquer les groupes qui ne servent pas"));
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&showButton), [this] (int r)
@@ -393,12 +406,8 @@ void MixerView::showVisibilityMenu()
         else if (r >= 100 && r < 200) core.setBusHidden (r - 100, ! core.isBusHidden (r - 100));
         else if (r == 200)
             for (int b = 0; b < AudioEngine::numBuses; ++b)
-            {
-                bool used = core.describeBusSends (b).isNotEmpty();
-                for (int src = 0; src < core.engine.getNumSources() && ! used; ++src)
-                    used = core.matrix.isConnected (src, core.engine.destForBus (b, 0)) || core.matrix.isConnected (src, core.engine.destForBus (b, 1));
-                if (! used) core.setBusHidden (b, true);
-            }
+                if (! core.isBusUsed (b))
+                    core.setBusHidden (b, true);
     });
 }
 
@@ -443,21 +452,23 @@ void MixerView::resized()
         masterFader.setBounds (m);
     }
 
-    auto bar = r.removeFromTop (24);
-    showButton.setBounds (bar.removeFromLeft (190));
-    bar.removeFromLeft (4);
-    showAllButton.setBounds (bar.removeFromLeft (110));
-    r.removeFromTop (4);
+    auto bar = r.removeFromTop (28);
+    showButton.setBounds (bar.removeFromLeft (224));
+    bar.removeFromLeft (8);
+    showAllButton.setBounds (bar.removeFromLeft (130));
+    r.removeFromTop (6);
 
     int hiddenCount = 0;
     for (int i = 0; i < strips.size(); ++i) hiddenCount += core.isStripHidden (i) ? 1 : 0;
-    for (int b = 0; b < busStrips.size(); ++b) hiddenCount += core.isBusHidden (b) ? 1 : 0;
+    for (int b = 0; b < busStrips.size(); ++b)
+        if ((b < 8 || core.isBusUsed (b)) && core.isBusHidden (b))
+            ++hiddenCount;
     showButton.setButtonText (hiddenCount == 0 ? fr ("AFFICHAGE ▾  (tout visible)")
-                                               : fr ("AFFICHAGE ▾  (") + juce::String (hiddenCount) + fr (" masqués)"));
+                                               : fr ("AFFICHAGE ▾  (") + juce::String (hiddenCount) + fr (" masqué(s))"));
     showAllButton.setEnabled (hiddenCount > 0);
 
     viewport.setBounds (r);
-    constexpr int stripW = 62, busW = 66, gap = 8, sectionH = 20;
+    constexpr int stripW = 68, busW = 74, gap = 10, sectionH = 22;
     stripHolder.sections.clear();
 
     // tranches visibles, regroupées par famille consécutive (Micros / Lignes), puis les groupes

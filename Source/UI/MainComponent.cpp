@@ -323,11 +323,11 @@ void HeaderBar::resized()
     r.removeFromTop (8);
     r.removeFromLeft (176);
     const bool narrow = getWidth() < 1300;   // fenêtre étroite : onglets plus serrés, place pour les pastilles
-    const int widths[] = { narrow ? 124 : 150, narrow ? 124 : 150, narrow ? 144 : 170 };
+    const int widths[] = { narrow ? 110 : 132, narrow ? 110 : 132, narrow ? 130 : 152 };
     for (int i = 0; i < pages.size(); ++i)
     {
         pages[i]->setBounds (r.removeFromLeft (widths[i]));
-        r.removeFromLeft (-16);   // onglets trapézoïdaux qui se chevauchent
+        r.removeFromLeft (6);
     }
     pagesRight = pages.getLast()->getRight();
     navIndicator.update (false);

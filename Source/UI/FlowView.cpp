@@ -8,7 +8,7 @@ namespace diligence
 
 namespace
 {
-    constexpr int rowH = 26, titleH = 22, headerH = 40, buttonH = 24, volumeH = 52, gap = 6;
+    constexpr int rowH = 28, titleH = 22, headerH = 42, buttonH = 26, volumeH = 54, gap = 8;
 
     juce::String dbText (float gain)
     {
@@ -1408,12 +1408,12 @@ void FlowView::layout()
     newGroup.setEnabled (anyHidden);
     toggleAllCollapse.setButtonText (anyExpanded ? fr ("Tout réduire") : fr ("Tout déplier"));
 
-    auto bar = juce::Rectangle<int> (12, 10, 620, 30);
-    newGroup.setBounds (bar.removeFromLeft (200));
-    bar.removeFromLeft (8);
-    toggleAllCollapse.setBounds (bar.removeFromLeft (120));
-    bar.removeFromLeft (8);
-    toggleDiagram.setBounds (bar.removeFromLeft (140));
+    auto bar = juce::Rectangle<int> (12, 10, 680, 30);
+    newGroup.setBounds (bar.removeFromLeft (214));
+    bar.removeFromLeft (10);
+    toggleAllCollapse.setBounds (bar.removeFromLeft (134));
+    bar.removeFromLeft (10);
+    toggleDiagram.setBounds (bar.removeFromLeft (156));
 
     const int h = juce::jmax (maxH, minHeight - cardsTop - 16);
     for (auto* card : cards)
@@ -1421,7 +1421,7 @@ void FlowView::layout()
         {
             const int cw = card->getCardWidth();
             card->setBounds (x, cardsTop, cw, h);
-            x += cw + 10;
+            x += cw + 12;
         }
 
     const int totalW = juce::jmax (x + 12, 760);

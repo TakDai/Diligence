@@ -46,7 +46,7 @@ public:
     std::function<void()> onLayoutChanged;
     std::function<void (int)> onDeleteRequested;
 
-    static constexpr int width = 296;
+    static constexpr int width = 324;
     static constexpr int collapsedWidth = 112;
 
 private:

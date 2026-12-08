@@ -1178,19 +1178,21 @@ void SettingsView::resized()
         infoViewToggle.setBounds (d.removeFromTop (28).withWidth (juce::jmin (d.getWidth(), 900)));
     }
 
-    // 7. VB-Matrix / VASIO
+    // 7. VB-Matrix / VASIO (2 lignes de boutons bien espacées : jamais de débordement)
     {
         auto m = body;
         matrixAutoToggle.setBounds (m.removeFromTop (28).withWidth (860));
-        auto line = m.removeFromTop (30);
-        matrixSyncButton.setBounds (line.removeFromLeft (210).reduced (0, 2));
-        line.removeFromLeft (8);
-        matrixRestartButton.setBounds (line.removeFromLeft (230).reduced (0, 2));
-        line.removeFromLeft (8);
-        matrixEnableVaioButton.setBounds (line.removeFromLeft (155).reduced (0, 2));
-        line.removeFromLeft (8);
-        matrixDisableUnusedButton.setBounds (line.removeFromLeft (205).reduced (0, 2));
         m.removeFromTop (4);
+        auto line1 = m.removeFromTop (30);
+        matrixSyncButton.setBounds (line1.removeFromLeft (226).reduced (0, 2));
+        line1.removeFromLeft (10);
+        matrixRestartButton.setBounds (line1.removeFromLeft (246).reduced (0, 2));
+        m.removeFromTop (6);
+        auto line2 = m.removeFromTop (30);
+        matrixEnableVaioButton.setBounds (line2.removeFromLeft (180).reduced (0, 2));
+        line2.removeFromLeft (10);
+        matrixDisableUnusedButton.setBounds (line2.removeFromLeft (236).reduced (0, 2));
+        m.removeFromTop (6);
         matrixStatus.setBounds (m.removeFromTop (24).withWidth (juce::jmin (m.getWidth(), 900)));
         m.removeFromTop (6);
         matrixViewport.setBounds (m);
@@ -1204,26 +1206,26 @@ void SettingsView::resized()
         vbanHelpLabel.setBounds (v.removeFromTop (32).withWidth (juce::jmin (v.getWidth(), 900)));
         v.removeFromTop (6);
         auto btns = v.removeFromTop (30);
-        vbanAddInBtn.setBounds (btns.removeFromLeft (230).reduced (0, 1));
-        btns.removeFromLeft (10);
-        vbanAddOutBtn.setBounds (btns.removeFromLeft (230).reduced (0, 1));
+        vbanAddInBtn.setBounds (btns.removeFromLeft (240).reduced (0, 1));
+        btns.removeFromLeft (12);
+        vbanAddOutBtn.setBounds (btns.removeFromLeft (240).reduced (0, 1));
         v.removeFromTop (8);
 
         // zone Whitelist / Blacklist ancrée en bas pour rester toujours accessible
-        auto filterArea = v.removeFromBottom (136);
+        auto filterArea = v.removeFromBottom (138);
         v.removeFromBottom (8);
         auto filterCols = filterArea.removeFromTop (96);
-        const int halfW = (filterCols.getWidth() - 12) / 2;
+        const int halfW = (filterCols.getWidth() - 14) / 2;
         auto leftCol = filterCols.removeFromLeft (halfW);
-        filterCols.removeFromLeft (12);
+        filterCols.removeFromLeft (14);
         auto rightCol = filterCols;
         vbanWhitelistLabel.setBounds (leftCol.removeFromTop (20));
         vbanWhitelistEdit.setBounds (leftCol);
         vbanBlacklistLabel.setBounds (rightCol.removeFromTop (20));
         vbanBlacklistEdit.setBounds (rightCol);
-        filterArea.removeFromTop (6);
+        filterArea.removeFromTop (8);
         auto fBar = filterArea.removeFromTop (30);
-        vbanSaveFiltersBtn.setBounds (fBar.removeFromLeft (220).reduced (0, 1));
+        vbanSaveFiltersBtn.setBounds (fBar.removeFromLeft (230).reduced (0, 1));
         fBar.removeFromLeft (12);
         vbanFilterStatus.setBounds (fBar);
 
@@ -1237,26 +1239,26 @@ void SettingsView::resized()
         profileInfo.setBounds (t.removeFromTop (160));
         t.removeFromTop (8);
         dspNote.setBounds (t.removeFromTop (56));
-        t.removeFromTop (8);
+        t.removeFromTop (10);
         auto line = t.removeFromTop (30);
-        diagButton.setBounds (line.removeFromLeft (200));
-        line.removeFromLeft (8);
-        asioPanelButton2.setBounds (line.removeFromLeft (170));
-        line.removeFromLeft (8);
-        exportProfileButton.setBounds (line.removeFromLeft (170));
+        diagButton.setBounds (line.removeFromLeft (210));
+        line.removeFromLeft (10);
+        asioPanelButton2.setBounds (line.removeFromLeft (180));
+        line.removeFromLeft (10);
+        exportProfileButton.setBounds (line.removeFromLeft (196));
     }
 
     // 10. Journal (logs)
     {
         auto lg = body;
         auto bar = lg.removeFromTop (30);
-        logRefreshButton.setBounds (bar.removeFromLeft (120).reduced (0, 2));
-        bar.removeFromLeft (8);
-        logCopyButton.setBounds (bar.removeFromLeft (150).reduced (0, 2));
-        bar.removeFromLeft (8);
-        logRevealButton.setBounds (bar.removeFromLeft (140).reduced (0, 2));
-        bar.removeFromLeft (12);
-        logPrevToggle.setBounds (bar.removeFromLeft (240));
+        logRefreshButton.setBounds (bar.removeFromLeft (128).reduced (0, 2));
+        bar.removeFromLeft (10);
+        logCopyButton.setBounds (bar.removeFromLeft (164).reduced (0, 2));
+        bar.removeFromLeft (10);
+        logRevealButton.setBounds (bar.removeFromLeft (154).reduced (0, 2));
+        bar.removeFromLeft (14);
+        logPrevToggle.setBounds (bar.removeFromLeft (250));
         lg.removeFromTop (6);
         logPathLabel.setBounds (lg.removeFromTop (20));
         lg.removeFromTop (6);

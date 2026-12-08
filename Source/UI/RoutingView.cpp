@@ -1829,9 +1829,10 @@ void RoutingView::paint (juce::Graphics& g)
 void RoutingView::resized()
 {
     auto r = getLocalBounds();
-    auto tabs = r.removeFromTop (34).reduced (8, 0).withTrimmedTop (4).withTrimmedBottom (3);
-    groupsButton.setBounds (tabs.removeFromLeft (150));
-    gridButton.setBounds (groupsButton.getRight() - 16, tabs.getY(), 150, tabs.getHeight());
+    auto tabs = r.removeFromTop (36).reduced (8, 0).withTrimmedTop (4).withTrimmedBottom (3);
+    groupsButton.setBounds (tabs.removeFromLeft (140));
+    tabs.removeFromLeft (6);
+    gridButton.setBounds (tabs.removeFromLeft (140));
     navIndicator.update (false);
 
     if (simpleMode)
@@ -1842,22 +1843,23 @@ void RoutingView::resized()
     }
 
     r = r.reduced (8, 6);
-    auto top = r.removeFromTop (26);
-    title.setBounds (top.removeFromLeft (36));
-    stereoButton.setBounds (top.removeFromLeft (80));
-    monoButton.setBounds (top.removeFromLeft (106));
-    top.removeFromLeft (10);
-    foldButton.setBounds (top.removeFromLeft (96));
-    top.removeFromLeft (2);
-    unfoldButton.setBounds (top.removeFromLeft (96));
-    top.removeFromLeft (8);
-    hideUnusedButton.setBounds (top.removeFromLeft (142));
+    auto top = r.removeFromTop (28);
+    title.setBounds (top.removeFromLeft (42));
+    stereoButton.setBounds (top.removeFromLeft (84));
+    top.removeFromLeft (6);
+    monoButton.setBounds (top.removeFromLeft (112));
+    top.removeFromLeft (14);
+    foldButton.setBounds (top.removeFromLeft (104));
+    top.removeFromLeft (6);
+    unfoldButton.setBounds (top.removeFromLeft (104));
+    top.removeFromLeft (14);
+    hideUnusedButton.setBounds (top.removeFromLeft (156));
     for (auto* b : { &clearButton, &directButton, &resetButton })
     {
-        b->setBounds (top.removeFromRight (b == &directButton ? 142 : 104));
-        top.removeFromRight (2);
+        b->setBounds (top.removeFromRight (b == &directButton ? 152 : 112));
+        top.removeFromRight (6);
     }
-    r.removeFromTop (6);
+    r.removeFromTop (8);
 
     auto side = r.removeFromRight (juce::jmin (410, juce::jmax (340, r.getWidth() / 3)));
     r.removeFromRight (8);

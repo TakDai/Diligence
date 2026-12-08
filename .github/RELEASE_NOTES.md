@@ -1,17 +1,11 @@
-## Nouveautés de Diligence v1.0.1-beta.3
+## Nouveautés de Diligence v1.0.1-beta.4
 
-- **Masquage complet des fonctionnalités désactivées (Paramètres → Modules)** :
-  - Ajout des modules **OBS Studio (bus audio + MegaDock)** et **Ableton / DAW** dans **Paramètres → Modules** (en plus de VB-Matrix, VBAN, Applis Windows, MIDI et Diagnostic matériel).
-  - Quand un module est désactivé, il disparaît **partout en temps réel** sans redémarrage :
-    - **VBAN** : onglet masqué dans Paramètres et aucune mention inutile.
-    - **OBS Studio** : ligne OBS retirée des cartes de groupes, nœud OBS retiré du schéma de câblage, section OBS retirée du menu d'envoi de la Console, et bouton OBS MegaDock masqué dans Session.
-    - **VB-Matrix** : onglet masqué, sous-menus VBMatrix In/Out et VASIO masqués, lignes/colonnes VB-Matrix masquées dans la Grille, bouton renommage VAIO masqué.
-    - **Applis Windows** : section Applis masquée dans le menu « Reçoit », bandeau Applis masqué dans la Grille.
-    - **Ableton / DAW** : section DAW masquée dans le menu « Reçoit ».
-    - **MIDI** : pastille MIDI masquée en haut (espace récupéré), onglet MIDI masqué, et « MIDI Learn » masqué du clic droit sur les faders/boutons.
-- **Corrections graphiques & finitions design** :
-  - **Couleurs de boutons personnalisées corrigées** dans `DiligenceLookAndFeel` : les boutons d'action (`+ Nouveau groupe`, `OBS MegaDock`, `×` supprimer rouge, `Bug`, `Soutenir`) affichent désormais bien leur vraie couleur d'accent et un contraste net.
-  - **Barre du haut (`HeaderBar`)** : correction du chevauchement potentiel des pastilles d'état avec le bouton `Soutenir`, et récupération automatique de l'espace quand MIDI est masqué.
-  - **Cartes de groupes réduites** : élargies à `112 px` pour une lisibilité parfaite du nom, des boutons `− / +` et `×`, du Mute, du fader et des vumètres stéréo.
-  - **Schéma de câblage** : affiche désormais jusqu'à **10 éléments par colonne** (au lieu de 6).
-  - **Paramètres → Session** : hauteur ajustée pour éviter toute coupure du bas de page sur écran 768p.
+- **Espacement, alignement et lisibilité globale corrigés** :
+  - **Onglets principaux (`CONSOLE`, `MATRICE`, `PARAMÈTRES`) et sous-onglets (`GROUPES`, `GRILLE`)** : suppression du chevauchement de `-16 px`, remplacé par un espacement propre de `6 px`.
+  - **Barre d'outils de la Grille** : tous les boutons (`Stéréo`, `Mono`, `Tout replier`, `Tout déplier`, `Masquer inutilisés`, `Réinitialiser`, `Direct`, `Tout effacer`) sont maintenant espacés proprement (`6 px` / `14 px`, hauteur `28 px`).
+  - **Console (`MixerView`)** :
+    - Correction du compteur trompeur `56 masqués` (qui comptait les emplacements de groupes supprimés) et du menu `AFFICHAGE ▾` / bouton `Tout afficher`.
+    - Voies élargies (`68 px`), groupes élargis (`74 px`), et espacement `4 px` entre les boutons `Ø`/`MONO`, `SOLO`/`MUTE`, `MUTE`/`MONO` et `8 px` sur la barre d'affichage.
+  - **Groupes (`FlowView`)** : cartes élargies à `324 px` avec lignes à `28 px` pour que les noms, détails et pastilles `ST/MONO`, `FX`, `dB` et `×` respirent sans se chevaucher ; boutons `−/+` et `×` espacés proprement ; barre d'outils élargie avec `10 px` d'écart.
+  - **Paramètres** : marges et largeurs de boutons élargies sur tous les onglets (Audio, Session, Plugins, Journal, TASCAM) et boutons **VB-Matrix / VASIO** répartis sur 2 lignes nettes pour ne jamais déborder sur écran compact.
+  - **Texte des boutons** (`Controls.cpp`) : marge intérieure horizontale de `6 px` sur tous les boutons standards pour que le texte ne touche plus les bords.
