@@ -20,15 +20,21 @@ else()
     include(FetchContent)
     FetchContent_Declare(JUCE
         GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-        GIT_TAG        8.0.4
+        GIT_TAG        8.0.15
         GIT_SHALLOW    TRUE)
     FetchContent_MakeAvailable(JUCE)
 endif()
 
 # ------------------------------------------------------------------------------
-# ASIO (Windows) : le SDK Steinberg n'est pas redistribuable avec le projet.
-# Téléchargez-le sur https://www.steinberg.net/developers/ puis :
-#   cmake -B build -DASIO_SDK_DIR=C:/dev/asiosdk
+# ASIO (Windows) : depuis JUCE 8.0.11, l'API ASIO embarque ses propres en-têtes
+# (modules/juce_audio_devices/native/asio/) avec les typedefs historiques « long »,
+# compatibles avec tout hôte ASIO. Le SDK Steinberg n'est donc plus nécessaire pour
+# compiler l'application : ASIO est activé par défaut.
+#
+# Le SDK Steinberg reste téléchargeable (https://www.steinberg.net/developers/) et
+# peut toujours être fourni via -DASIO_SDK_DIR=C:/dev/asiosdk si un en-tête
+# personnalisé est requis ; il n'est alors PAS injecté dans JUCE (qui garde ses
+# en-têtes embarqués) pour éviter toute incompatibilité de typedef.
 # ------------------------------------------------------------------------------
 # Version affichée, avec suffixe de pré-version éventuel (la CI la remplit depuis le tag : v1.0.0-beta.2 → 1.0.0-beta.2).
 set(DILIGENCE_VERSION_LABEL "${PROJECT_VERSION}" CACHE STRING "Version affichée (ex. 1.0.0-beta.2)")
@@ -62,12 +68,14 @@ endif()
 
 function(diligence_configure_asio target)
     if(WIN32)
+        # JUCE >= 8.0.11 embarque ses propres en-têtes ASIO (typedefs « long ») :
+        # ASIO est activé sans SDK externe. ASIO_SDK_DIR n'est plus injecté dans
+        # JUCE (il ne servirait qu'à un en-tête personnalisé, non utilisé ici).
+        target_compile_definitions(${target} PRIVATE JUCE_ASIO=1)
         if(ASIO_SDK_DIR AND EXISTS "${ASIO_SDK_DIR}/common/iasiodrv.h")
-            target_include_directories(${target} PRIVATE "${ASIO_SDK_DIR}/common")
-            target_compile_definitions(${target} PRIVATE JUCE_ASIO=1)
-            message(STATUS "ASIO activé (${ASIO_SDK_DIR})")
+            message(STATUS "ASIO activé (en-têtes JUCE embarqués ; ASIO_SDK_DIR fourni mais non injecté)")
         else()
-            message(WARNING "ASIO_SDK_DIR non défini ou invalide : l'application ne proposera que WASAPI / DirectSound.")
+            message(STATUS "ASIO activé (en-têtes JUCE embarqués)")
         endif()
     endif()
 endfunction()

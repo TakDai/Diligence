@@ -38,29 +38,16 @@ jobs:
           "version=$label" >> $env:GITHUB_OUTPUT
           "numeric=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Fetch ASIO SDK & OBS Studio headers
+      - name: Fetch OBS Studio headers
         id: deps
         shell: pwsh
         run: |
           $Deps = Join-Path $PWD "installer\deps"
           New-Item -ItemType Directory -Force -Path $Deps | Out-Null
 
-          # 1. ASIO SDK
-          $zip = Join-Path $Deps "asiosdk.zip"
-          try {
-            Invoke-WebRequest -Uri "https://www.steinberg.net/asiosdk" -OutFile $zip -UseBasicParsing
-            Expand-Archive -Force -LiteralPath $zip -DestinationPath (Join-Path $Deps "asiosdk")
-            $asioHeader = Get-ChildItem -Path $Deps -Recurse -Filter "iasiodrv.h" | Select-Object -First 1
-            if ($asioHeader) {
-              $asioDir = (Split-Path -Parent (Split-Path -Parent $asioHeader.FullName)) -replace '\\','/'
-              Write-Host "ASIO SDK ready at: $asioDir"
-              "asio_dir=$asioDir" >> $env:GITHUB_OUTPUT
-            }
-          } catch {
-            Write-Host "ASIO SDK download skipped: $_"
-          }
-
-          # 2. OBS Studio headers (libobs) + obs.def for building diligence-obs.dll
+          # OBS Studio headers (libobs) + obs.def for building diligence-obs.dll
+          # (Le SDK ASIO n'est plus téléchargé : JUCE >= 8.0.11 embarque ses
+          #  propres en-têtes ASIO, typedefs « long » compatibles.)
           try {
             $obsSrc = Join-Path $Deps "obs-studio"
             git clone --depth 1 --branch 31.0.0 --filter=blob:none --sparse https://github.com/obsproject/obs-studio.git $obsSrc
@@ -75,8 +62,7 @@ jobs:
       - name: Configure CMake (MSVC x64)
         shell: pwsh
         run: |
-          $asioArg = if ("${{ steps.deps.outputs.asio_dir }}") { "-DASIO_SDK_DIR=${{ steps.deps.outputs.asio_dir }}" } else { "" }
-          cmake -S . -B build -A x64 -DDILIGENCE_BUILD_TESTS=ON "-DDILIGENCE_VERSION_LABEL=${{ steps.version.outputs.version }}" $asioArg
+          cmake -S . -B build -A x64 -DDILIGENCE_BUILD_TESTS=ON "-DDILIGENCE_VERSION_LABEL=${{ steps.version.outputs.version }}"
 
       - name: Build Diligence & DiligenceTests (Release)
         run: |

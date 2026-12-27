@@ -8,7 +8,7 @@ Pour contribuer, lisez d'abord [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ```text
 Diligence/
-├── CMakeLists.txt                  # Configuration CMake (JUCE 8.0.4, ASIO, VST3 Host, Tests)
+├── CMakeLists.txt                  # Configuration CMake (JUCE 8.0.15, ASIO embarqué, VST3 Host, Tests)
 ├── Resources/
 │   └── icon.png                    # Icône principale de l'application
 ├── Source/
@@ -102,7 +102,7 @@ Ce script s'occupe de tout de A à Z :
 Depuis un terminal *« x64 Native Tools Command Prompt for VS 2022 »* :
 
 ```bat
-cmake -B build -G "Visual Studio 17 2022" -A x64 -DASIO_SDK_DIR=C:/chemin/vers/asiosdk
+cmake -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --parallel
 ```
 

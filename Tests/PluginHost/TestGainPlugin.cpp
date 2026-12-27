@@ -22,7 +22,9 @@ public:
     {
         b.applyGain (juce::Decibels::decibelsToGain (gainDb->get()));
     }
-    juce::AudioProcessorEditor* createEditor() override       { return new juce::GenericAudioProcessorEditor (*this); }
+    // createEditor() est privé depuis JUCE 8.0.13 : on surcharge la méthode publique
+    // createEditorIfNeeded() (WrapperComponent), qui délègue ici à l'éditeur générique.
+    juce::Component* createEditorIfNeeded() override { return new juce::GenericAudioProcessorEditor (*this); }
     bool hasEditor() const override                           { return true; }
     bool acceptsMidi() const override                         { return false; }
     bool producesMidi() const override                        { return false; }
