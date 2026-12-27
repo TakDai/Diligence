@@ -1316,7 +1316,7 @@ void RoutingGrid::mouseDoubleClick (const juce::MouseEvent& e)
         for (auto& r : rows)
         {
             const auto t = r.header ? srcGroups[(size_t) r.group].name : rowName (r);
-            maxW = juce::jmax (maxW, juce::roundToInt (f.getStringWidthFloat (t)) + 56);
+            maxW = juce::jmax (maxW, juce::roundToInt (juce::GlyphArrangement::getStringWidth (f, t)) + 56);
         }
         rowHeader = juce::jlimit (130, 520, maxW);
         rebuildLayout();
@@ -1328,7 +1328,7 @@ void RoutingGrid::mouseDoubleClick (const juce::MouseEvent& e)
         int maxH = 130;
         for (auto& c : cols)
             if (! c.header)
-                maxH = juce::jmax (maxH, juce::roundToInt (f.getStringWidthFloat (colName (c))) + groupBand + 34);
+                maxH = juce::jmax (maxH, juce::roundToInt (juce::GlyphArrangement::getStringWidth (f, colName (c))) + groupBand + 34);
         colHeader = juce::jlimit (100, 320, maxH);
         rebuildLayout();
         return;

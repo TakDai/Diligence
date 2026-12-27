@@ -376,7 +376,7 @@ void DiligenceLookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, 
     if (! isSeparator && text.isNotEmpty())
     {
         const auto font = getPopupMenuFont();
-        const int needed = juce::roundToInt (font.getStringWidthFloat (text)) + 68;
+        const int needed = juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, text)) + 68;
         idealWidth = juce::jmax (idealWidth, needed);
         idealHeight = juce::jmax (idealHeight, 26);
     }
