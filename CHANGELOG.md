@@ -3,6 +3,21 @@
 Toutes les versions publiées de Diligence, la plus récente en premier.
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Le détail de chaque version est sur la page [Releases](https://github.com/TakDai/Diligence/releases).
 
+## [1.1.0-beta.1] - En préparation
+
+- **Monitoring très basse latence (`MON`)** : retour micro direct dans le casque (mode Pré-FX zéro latence plugin ou Post-FX), volume dédié, `DIM -15 dB`, `MUTE` et indicateur de latence temps réel.
+- **Redesign complet DA Seeworld (`diligence.seeworld.fr`)** : police libre `Glacial Indifference`, palette officielle Diligence (`#201313` / `#0e0e10` / `#ffb7b5`), thèmes **Nuit** et **Jour**, cartes à bordure pointillée → pleine, boutons pilules, logo vectoriel officiel et OBS MegaDock harmonisé.
+- **Organisation communautaire** : branches par features (`develop`, `feat/audio-*`, `feat/ui-*`, `feat/routing-*`, `feat/obs-*`, `feat/network-*`, `feat/device-*`), labels standardisés et guide de forge auto-hébergée (Forgejo / Gitea).
+
+## [1.0.1-beta.1 à beta.5] - 2026-12-07
+
+- 64 groupes stéréo dynamiques (coût CPU nul sur les emplacements libres), bouton suppression `×`, groupes réduits/agrandis (`− / +`).
+- Schéma de câblage visuel en direct (`Sources → Groupes → Sorties`).
+- OBS MegaDock intégré (`http://127.0.0.1:17420/megadock`) et plugin OBS 32 bus optionnel à l'installation.
+- VBAN Whitelist & Blacklist, démarrage Windows persistant d'une version à l'autre.
+- Masquage temps réel complet des modules désactivés (OBS, DAW, VBAN, VB-Matrix, Applis Windows, MIDI).
+- Vumètres synchronisés à 30 Hz, menus déroulants réorganisés sans troncature, corrections d'espacement et couleurs de boutons.
+
 ## [1.0.0-beta.1] - 2026-12-03
 
 Première bêta de la V1, à tester avant la version stable.

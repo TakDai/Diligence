@@ -4,82 +4,79 @@
 
 # Diligence
 
-**La console de mixage et de routage audio tout-en-un pour Windows.**<br>
-Remplace votre DAW de routage, votre matrice virtuelle et le panneau de votre carte son, en une seule application gratuite.
+**La console de mixage et de routage audio tout-en-un pour Windows — projet [Seeworld](https://diligence.seeworld.fr/).**<br>
+Remplace votre DAW de routage, votre matrice virtuelle et le panneau de votre carte son, en une seule application gratuite et libre.
 
-[![Dernière version](https://img.shields.io/github/v/release/TakDai/Diligence?label=version&color=ff8c00)](https://github.com/TakDai/Diligence/releases/latest)
-[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?logo=windows)](https://github.com/TakDai/Diligence/releases/latest)
-[![Compilation](https://img.shields.io/github/actions/workflow/status/TakDai/Diligence/build-windows.yml?branch=main&label=compilation)](https://github.com/TakDai/Diligence/actions)
-[![Licence AGPLv3](https://img.shields.io/badge/licence-AGPLv3-blue)](LICENSE)
+[![Site officiel](https://img.shields.io/badge/site-diligence.seeworld.fr-ffb7b5?style=flat&labelColor=201313)](https://diligence.seeworld.fr/)
+[![Dernière version](https://img.shields.io/github/v/release/TakDai/Diligence?include_prereleases&label=version&color=ffb7b5&labelColor=201313)](https://github.com/TakDai/Diligence/releases)
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0e0e10?logo=windows)](https://github.com/TakDai/Diligence/releases)
+[![Compilation](https://img.shields.io/github/actions/workflow/status/TakDai/Diligence/build-windows.yml?branch=main&label=build)](https://github.com/TakDai/Diligence/actions)
+[![Licence AGPLv3](https://img.shields.io/badge/licence-AGPLv3-5fd08d?labelColor=14301f)](LICENSE)
 
-**[Télécharger](https://github.com/TakDai/Diligence/releases/latest)** · [Guide de démarrage](docs/GUIDE.md) · [Fonctionnalités](docs/FONCTIONNALITES.md) · [Interfaces audio](profiles/README.md) · [Contribuer](CONTRIBUTING.md)
+**[Site officiel](https://diligence.seeworld.fr/)** · **[Télécharger](https://github.com/TakDai/Diligence/releases)** · [Guide de démarrage](docs/GUIDE.md) · [Fonctionnalités](docs/FONCTIONNALITES.md) · [Interfaces audio](profiles/README.md) · [Contribuer](CONTRIBUTING.md) · [Forge auto-hébergée](docs/FORGE-AUTOHEBERGEE.md)
 
 ![Console de Diligence](docs/capture-mixeur.png)
 
 </div>
 
+---
+
 ## Pourquoi Diligence
 
-- **Un seul logiciel** : mixage, effets, routage entre applications et pilotage de votre interface, sans Reaper, VB-Matrix ni panneau du fabricant ouverts à côté.
-- **Basse latence** : traitement en temps réel sur le pilote ASIO de votre carte son.
-- **Gratuit et libre** : aucune fonction payante, code ouvert sous licence AGPLv3.
+- **Un seul logiciel** : console de mixage, effets VST3, routage entre applications, retour casque très basse latence et intégration OBS dans une interface unifiée aux couleurs de **Seeworld**.
+- **Très basse latence** : moteur temps réel C++20 sur le pilote ASIO de votre interface, avec chemin **Direct Monitor (Pré-FX)** pour le retour micro dans le casque.
+- **Gratuit, libre et communautaire** : aucune fonction payante, code ouvert sous licence AGPLv3, développé par et pour la communauté.
 
 ## Ce que fait Diligence
 
-| | |
+| Domaine | Fonctionnalités principales |
 | --- | --- |
-| **Console** | Voies d'entrée, 8 groupes stéréo et Master, mute, solo, pan, liaison stéréo, vu-mètres. |
-| **Effets** | EQ 4 bandes et compresseur intégrés, plugins VST3, chaînes par voie et par groupe. |
-| **Routage** | Vue Groupes (cartes « reçoit → volume → envoie vers ») et grille complète façon matrice. |
-| **Applications Windows** | Capte le son de Discord, du navigateur, d'un jeu… sans câble virtuel, et choisit où chaque appli sort. |
-| **Streaming** | Plugin OBS (une source audio par groupe), micro virtuel pour Discord, VBAN réseau. |
-| **Contrôle** | MIDI Learn sur n'importe quel contrôleur, configurations nommées rappelables en un clic. |
+| **Console & Monitoring** | Jusqu'à 32 voies d'entrée, **64 groupes stéréo dynamiques** (créables/supprimables, coût CPU nul sur les libres), Master, mute, solo, pan, liaison stéréo, **retour casque très basse latence (`MON` Pré-FX / Post-FX, DIM -15 dB)** et vu-mètres synchronisés. |
+| **Effets (FX)** | EQ 4 bandes et compresseur intégrés, hôte **VST3**, chaînes par voie et par groupe, mode FX/Brut et Stéréo/Mono par envoi. |
+| **Routage & Câblage** | Vue **Groupes** (cartes repliables + **schéma de câblage visuel en direct**) et vue **Grille** complète. |
+| **Applications Windows** | Capture directe du son par application (Discord, navigateur, jeux…) sans câble virtuel, multi-interface audio simultané. |
+| **Streaming & OBS** | Plugin OBS Studio optionnel à l'installation (32 bus audio) + panneau **OBS MegaDock** intégré (`http://127.0.0.1:17420/megadock`). |
+| **Réseau & Contrôle** | **VBAN natif** avec **Whitelist / Blacklist**, **MIDI Learn** sur n'importe quel contrôleur, configurations nommées, et **Modules** activables à la carte. |
 
 Le détail est dans [Fonctionnalités](docs/FONCTIONNALITES.md).
 
 ## Installer en 3 étapes
 
-1. Téléchargez **`Diligence-Setup-<version>.exe`** depuis la [dernière version](https://github.com/TakDai/Diligence/releases/latest).
-2. Lancez l'installateur et gardez l'installation **Standard**.
-3. Ouvrez Diligence : votre interface ASIO est détectée, suivez le [guide de démarrage](docs/GUIDE.md).
+1. Téléchargez **`Diligence-Setup-<version>.exe`** depuis [diligence.seeworld.fr](https://diligence.seeworld.fr/) ou [GitHub Releases](https://github.com/TakDai/Diligence/releases).
+2. Lancez l'installateur et choisissez vos composants (Diligence, pilote virtuel *Diligence ASIO*, plugin *OBS Studio*, profils d'interfaces).
+3. Ouvrez Diligence : l'assistant de premier lancement adapte l'interface à votre usage (Streaming, Home studio, Console simple ou Complet).
 
-Windows 10 version 2004 ou plus récent, ou Windows 11, 64 bits. Les mises à jour sont proposées dans l'application et vérifiées avant installation (canal Stable, ou Bêta pour tester les nouveautés en avant-première).
+- **Système requis** : Windows 10 (2004+) ou Windows 11, 64 bits.
+- **Version portable** : `Diligence-Portable-<version>.zip` (aucune écriture dans le registre ni `%APPDATA%`).
+- **winget** : `winget install TakDai.Diligence`.
 
-Autres façons d'installer :
-- **Version portable** : `Diligence-Portable-<version>.zip`, à décompresser n'importe où (clé USB…). Rien n'est écrit dans le registre ni dans `%APPDATA%`.
-- **winget** (dès la V1) : `winget install TakDai.Diligence`.
+## Organisation communautaire & branches par features
 
-## Interfaces audio
+Pour faciliter les contributions sur **GitHub** et sur la **forge auto-hébergée** (Forgejo / Gitea), le dépôt suit une organisation stricte par branches de features :
 
-Diligence fonctionne avec **toute interface ASIO**. Les interfaces qui ont un profil affichent en plus le nom de leurs prises et des réglages conseillés.
-
-| Interface | Statut |
+| Branche / Préfixe | Rôle |
 | --- | --- |
-| TASCAM US-16x08 | Vérifié |
-| Toute autre interface ASIO | Générique (noms donnés par le pilote) |
+| `main` | Version stable publiée (tags `vX.Y.Z`) |
+| `develop` | Intégration continue des nouvelles fonctionnalités (bêtas `vX.Y.Z-beta.N`) |
+| `feat/audio-*` | Moteur DSP, monitoring basse latence, ASIO, multi-interface |
+| `feat/ui-*` | Interface graphique, DA Seeworld, thèmes, ergonomie |
+| `feat/routing-*` | Matrice, groupes, VB-Matrix, capture Applis Windows |
+| `feat/obs-*` | Plugin OBS Studio et panneau OBS MegaDock |
+| `feat/network-*` | VBAN réseau, filtrage, contrôle distant |
+| `feat/device-*` | Profils JSON d'interfaces audio |
+| `fix/*` · `docs/*` · `ci/*` | Correctifs ciblés, documentation, intégration continue |
 
-Votre carte son n'est pas listée ? Exportez son profil depuis **Paramètres** et [proposez-le](profiles/README.md) : c'est un simple fichier JSON.
+Consultez [CONTRIBUTING.md](CONTRIBUTING.md) pour ouvrir une PR et [docs/FORGE-AUTOHEBERGEE.md](docs/FORGE-AUTOHEBERGEE.md) pour le miroir auto-hébergé.
 
 ## Documentation
 
 - [Guide d'utilisation](docs/GUIDE.md) : installation, premier son, routage, Discord et OBS, MIDI.
-- [Fonctionnalités](docs/FONCTIONNALITES.md) : tout ce que fait chaque page.
-- [Profils d'interfaces](profiles/README.md) : ajouter ou corriger le profil d'une carte son.
-- [TASCAM US-16x08](docs/TASCAM-US16x08.md) : notes techniques sur l'interface d'origine du projet.
+- [Fonctionnalités](docs/FONCTIONNALITES.md) : tour complet de chaque page.
+- [Profils d'interfaces](profiles/README.md) : ajouter ou corriger le profil JSON d'une carte son.
 - [Développement](docs/DEVELOPPEMENT.md) : architecture du code, compilation, tests.
-- [Publier une version](docs/PUBLIER.md) : versions stables et bêta, version portable, winget.
-- [Traduire](docs/TRADUIRE.md) : ajouter ou corriger une langue de l'interface.
-
-Un problème ? Le bouton **Bug** de Diligence ouvre un ticket pré-rempli, ou [ouvrez-en un ici](https://github.com/TakDai/Diligence/issues/new/choose).
-
-## Contribuer
-
-Profil de carte son, setup partagé, traduction ou code : toutes les contributions sont les bienvenues. Commencez par [CONTRIBUTING.md](CONTRIBUTING.md) et les tickets [`bon-premier-ticket`](https://github.com/TakDai/Diligence/labels/bon-premier-ticket).
-
-## Soutenir Diligence
-
-Diligence est développé bénévolement et restera gratuit, sans fonction payante. Si l'application vous rend service, vous pourrez bientôt soutenir son développement sur Patreon (bouton **Soutenir** dans l'application et page **Paramètres → À propos**). Les dons servent à acheter du matériel de test pour prendre en charge de nouvelles interfaces audio.
+- [Forge auto-hébergée](docs/FORGE-AUTOHEBERGEE.md) : miroir Forgejo / Gitea, CI communautaire et protection de branches.
+- [Publier une version](docs/PUBLIER.md) · [Traduire](docs/TRADUIRE.md) · [TASCAM US-16x08](docs/TASCAM-US16x08.md).
 
 ## Licence et remerciements
 
-Diligence est distribué sous licence [GNU AGPL v3.0](LICENSE). Il s'appuie sur [JUCE](https://juce.com/), les SDK ASIO et VST3 de Steinberg, [OBS Studio](https://obsproject.com/) et les pilotes de [VB-Audio](https://vb-audio.com/) : voir [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Diligence est distribué sous licence [GNU AGPL v3.0](LICENSE). Il s'appuie sur [JUCE](https://juce.com/), les SDK ASIO et VST3 de Steinberg, [OBS Studio](https://obsproject.com/), la police libre **Glacial Indifference** (OFL) et les pilotes de [VB-Audio](https://vb-audio.com/) : voir [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

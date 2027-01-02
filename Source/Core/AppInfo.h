@@ -6,7 +6,9 @@ namespace diligence::AppInfo
 {
 
 /** Adresses publiques du projet (un seul endroit à modifier). */
+inline constexpr const char* websiteUrl  = "https://diligence.seeworld.fr/";
 inline constexpr const char* repoUrl     = "https://github.com/TakDai/Diligence";
+inline constexpr const char* forgeUrl    = "";   // miroir auto-hébergé (Forgejo / Gitea), ex. "https://git.seeworld.fr/seeworld/Diligence"
 inline constexpr const char* guideUrl    = "https://github.com/TakDai/Diligence/blob/main/docs/GUIDE.md";
 inline constexpr const char* releasesUrl = "https://github.com/TakDai/Diligence/releases";
 inline constexpr const char* licenseUrl  = "https://github.com/TakDai/Diligence/blob/main/LICENSE";
