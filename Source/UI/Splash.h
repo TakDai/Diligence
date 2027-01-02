@@ -53,29 +53,22 @@ public:
     void paint (juce::Graphics& g) override
     {
         auto r = getLocalBounds().toFloat();
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1c2024), 0.0f, 0.0f,
-                                                 juce::Colour (0xff0d0f11), 0.0f, r.getHeight(), false));
-        g.fillAll();
-        g.setColour (Colours::border);
-        g.drawRect (r, 1.0f);
-        g.setColour (Colours::lcd.withAlpha (0.9f));
-        g.fillRect (r.removeFromTop (2.0f).reduced (1.0f, 0.0f));   // filet orange en haut, comme l'onglet actif
+        g.fillAll (Colours::background);
+        auto card = r.reduced (12.0f);
+        g.setColour (Colours::panel);
+        g.fillRoundedRectangle (card, 12.0f);
+        g.setColour (Colours::dashedBorder.withAlpha (0.6f));
+        g.drawRoundedRectangle (card, 12.0f, 1.5f);
+        g.setColour (Colours::accent);
+        g.fillRoundedRectangle (card.getX() + 18.0f, card.getY() + 1.0f, 48.0f, 3.5f, 1.75f);
 
-        auto body = getLocalBounds().reduced (40, 0);
+        auto body = getLocalBounds().reduced (44, 0);
         body.removeFromTop (92);
 
-        // logo : afficheur orange et trois barres de vu-mètre qui respirent
+        // logo géométrique officiel Seeworld / Diligence
         auto top = body.removeFromTop (64);
         auto mark = top.removeFromLeft (64).toFloat();
-        g.setColour (Colours::lcd);
-        g.fillRoundedRectangle (mark, 10.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.72f));
-        for (int i = 0; i < 3; ++i)
-        {
-            const float wave = 0.5f + 0.5f * std::sin (phase * 2.2f + (float) i * 1.9f);
-            const float h = mark.getHeight() * (0.28f + 0.42f * wave);
-            g.fillRoundedRectangle (mark.getX() + 15.0f + (float) i * 13.0f, mark.getBottom() - 12.0f - h, 7.0f, h, 1.5f);
-        }
+        drawDiligenceLogo (g, mark, Colours::text, Colours::accent);
         top.removeFromLeft (20);
         g.setColour (Colours::text);
         g.setFont (juce::FontOptions (40.0f, juce::Font::bold).withKerningFactor (0.08f));

@@ -249,6 +249,8 @@ private:
     juce::TextButton obsMegaDockBtn { fr ("Ouvrir MegaDock OBS (copier URL)") };
 
     // 6. Affichage
+    juce::Label themeCaption, themeNote;
+    juce::ComboBox themeBox;
     juce::Label scaleCaption, scaleNote;
     juce::ComboBox scaleBox;
     juce::Label languageCaption, languageNote;

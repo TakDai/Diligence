@@ -180,35 +180,43 @@ juce::String ObsMegaDockServer::buildMegaDockHtml()
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Diligence — OBS MegaDock</title>
 <style>
-:root{--bg:#181a1f;--panel:#22262e;--card:#292e38;--border:#353b47;--text:#eef1f5;--dim:#8c96a6;--accent:#e89b3c;--bus:#4a9eff;--on:#3cd070;--mute:#e04b4b;}
-*{box-sizing:border-box;margin:0;padding:0;font-family:Segoe UI,Inter,system-ui,sans-serif;}
+:root{--bg:#201313;--panel:#0e0e10;--card:#17171a;--card2:#222226;--bloc:#3c2121;--border:#77777e;--filet:#34343a;--text:#f4f4f5;--dim:#a6a6ad;--accent:#ffb7b5;--bus:#dc8b8b;--on:#5fd08d;--warn:#f2b84b;--mute:#ff8f85;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Glacial Indifference','Century Gothic',Segoe UI,system-ui,sans-serif;}
 body{background:var(--bg);color:var(--text);padding:10px;user-select:none;}
-.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:6px 10px;background:var(--panel);border:1px solid var(--border);border-radius:7px;}
-.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;letter-spacing:.5px;}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:8px 12px;background:var(--panel);border:2px dashed var(--border);border-radius:12px;transition:border-style 120ms,border-color 120ms;}
+.top:hover{border-style:solid;border-color:var(--accent);}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;letter-spacing:.6px;}
+.logo{width:20px;height:20px;flex:none;color:var(--accent);}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute);}
 .dot.ok{background:var(--on);box-shadow:0 0 8px var(--on);}
-.btn{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:4px 9px;font-size:11px;cursor:pointer;}
-.btn.on{background:var(--accent);color:#111;font-weight:700;border-color:var(--accent);}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;}
-.strip{background:var(--panel);border:1px solid var(--border);border-radius:7px;padding:8px;display:flex;flex-direction:column;gap:6px;}
-.strip.master{border-top:3px solid var(--accent);}
-.strip.bus{border-top:3px solid var(--bus);}
+.btn{background:var(--card);color:var(--text);border:1.5px dashed var(--border);border-radius:14px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;transition:all 120ms;}
+.btn:hover{border-style:solid;background:var(--bloc);border-color:var(--accent);}
+.btn.on{background:var(--accent);color:#0e0e10;border-style:solid;border-color:var(--accent);}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:10px;}
+.strip{background:var(--panel);border:2px dashed var(--filet);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:7px;transition:border-style 120ms,border-color 120ms;}
+.strip:hover{border-style:solid;border-color:var(--border);}
+.strip.master{border-top:4px solid var(--accent);}
+.strip.bus{border-top:4px solid var(--bus);}
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;}
-.name{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.name{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .db{font-size:11px;color:var(--accent);font-family:Consolas,monospace;font-weight:700;}
-.meters{display:flex;flex-direction:column;gap:2px;background:#0d0f12;padding:3px;border-radius:4px;}
-.bar{height:5px;background:#1c2026;border-radius:2px;overflow:hidden;}
-.fill{height:100%;width:0%;background:linear-gradient(90deg,#3cd070 0%,#3cd070 65%,#f0c040 85%,#e04b4b 100%);transition:width 50ms linear;}
+.meters{display:flex;flex-direction:column;gap:2px;background:#08080a;padding:3px;border-radius:6px;border:1px solid var(--filet);}
+.bar{height:5px;background:var(--card2);border-radius:3px;overflow:hidden;}
+.fill{height:100%;width:0%;background:linear-gradient(90deg,var(--on) 0%,var(--on) 65%,var(--warn) 85%,var(--mute) 100%);transition:width 50ms linear;}
 .strip.muted .fill{background:#666;}
 input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;}
-.mute{width:100%;padding:4px;border-radius:4px;border:1px solid var(--border);background:var(--card);color:var(--text);font-size:11px;font-weight:700;cursor:pointer;}
-.mute.on{background:var(--mute);border-color:var(--mute);color:#fff;}
+.mute{width:100%;padding:5px;border-radius:12px;border:1.5px dashed var(--border);background:var(--card);color:var(--text);font-size:11px;font-weight:700;cursor:pointer;transition:all 120ms;}
+.mute:hover{border-style:solid;background:var(--bloc);}
+.mute.on{background:var(--mute);border-style:solid;border-color:var(--mute);color:#0e0e10;}
 </style>
 </head>
 <body>
 <div class="top">
-  <div class="brand"><span id="dot" class="dot"></span>DILIGENCE MEGADOCK <span id="rate" style="color:var(--dim);font-weight:400;font-size:11px"></span></div>
-  <button id="showAll" class="btn">Afficher tous (16)</button>
+  <div class="brand">
+    <svg class="logo" viewBox="3 3 58 58" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="50" height="50" rx="8"/><line x1="19" y1="16" x2="19" y2="48"/><line x1="32" y1="16" x2="32" y2="48"/><line x1="45" y1="16" x2="45" y2="48"/><rect x="13.5" y="27" width="11" height="6.5" rx="2" fill="currentColor"/><rect x="26.5" y="18" width="11" height="6.5" rx="2" fill="currentColor"/><rect x="39.5" y="34" width="11" height="6.5" rx="2" fill="currentColor"/></svg>
+    <span id="dot" class="dot"></span>DILIGENCE MEGADOCK <span id="rate" style="color:var(--dim);font-weight:400;font-size:11px"></span>
+  </div>
+  <button id="showAll" class="btn">Afficher tous</button>
 </div>
 <div id="grid" class="grid"></div>
 <script>

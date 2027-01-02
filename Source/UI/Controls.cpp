@@ -1,34 +1,156 @@
 #include "Controls.h"
 #include "Modules.h"
 #include "../Core/AppInfo.h"
+#include "DiligenceFonts.h"
 
 namespace diligence
 {
 
+namespace Colours
+{
+    void applyTheme (bool light)
+    {
+        if (light)
+        {
+            background   = juce::Colour (0xfffff2f2);   // --diligence-fond (jour)
+            panel        = juce::Colour (0xffffffff);   // --papier
+            panelLight   = juce::Colour (0xfffafafa);   // --surface
+            raised       = juce::Colour (0xfff1f1f1);   // --surface-2
+            bloc         = juce::Colour (0xffffe1e0);   // --diligence-bloc (jour)
+            border       = juce::Colour (0xffdcdcdc);   // --filet
+            dashedBorder = juce::Colour (0xff8c8c8c);   // --trait
+            text         = juce::Colour (0xff111113);   // --encre
+            textDim      = juce::Colour (0xff595959);   // --discret
+            lcd          = juce::Colour (0xffa83c3b);   // --diligence-encre (jour)
+            lcdBack      = juce::Colour (0xfff6f2f2);
+            accent       = juce::Colour (0xffffb7b5);   // --diligence-touche
+            accentInk    = juce::Colour (0xffa83c3b);   // --diligence-encre
+            mute         = juce::Colour (0xffc93b34);
+            solo         = juce::Colour (0xffc27e0a);
+            on           = juce::Colour (0xff1b8a4b);
+            learn        = juce::Colour (0xff9a44d6);
+            mic          = juce::Colour (0xffc95655);
+            line         = juce::Colour (0xff1b8a4b);
+            bus          = juce::Colour (0xffc27e0a);
+            ext          = juce::Colour (0xff7b4bc4);
+            master       = juce::Colour (0xffc93b34);
+            output       = juce::Colour (0xff1b8a4b);
+        }
+        else
+        {
+            background   = juce::Colour (0xff201313);   // --diligence-fond (nuit)
+            panel        = juce::Colour (0xff0e0e10);   // --papier
+            panelLight   = juce::Colour (0xff17171a);   // --surface
+            raised       = juce::Colour (0xff222226);   // --surface-2
+            bloc         = juce::Colour (0xff3c2121);   // --diligence-bloc
+            border       = juce::Colour (0xff34343a);   // --filet
+            dashedBorder = juce::Colour (0xff77777e);   // --trait
+            text         = juce::Colour (0xfff4f4f5);   // --encre
+            textDim      = juce::Colour (0xffa6a6ad);   // --discret
+            lcd          = juce::Colour (0xffffb7b5);   // --diligence-touche
+            lcdBack      = juce::Colour (0xff09090b);
+            accent       = juce::Colour (0xffffb7b5);   // --diligence-touche
+            accentInk    = juce::Colour (0xffdc8b8b);   // --diligence-encre
+            mute         = juce::Colour (0xffff8f85);
+            solo         = juce::Colour (0xfff2b84b);
+            on           = juce::Colour (0xff5fd08d);
+            learn        = juce::Colour (0xffd68cff);
+            mic          = juce::Colour (0xffffb7b5);
+            line         = juce::Colour (0xff5fd08d);
+            bus          = juce::Colour (0xfff2b84b);
+            ext          = juce::Colour (0xffc69cff);
+            master       = juce::Colour (0xffff8f85);
+            output       = juce::Colour (0xff5fd08d);
+        }
+    }
+}
+
 void paintTexture (juce::Graphics& g, juce::Rectangle<int> area, juce::Colour base)
 {
-    // surface unie avec un très léger dégradé vertical (plus de « métal brossé » : plus net et moins coûteux à peindre)
-    juce::ColourGradient grad (base.brighter (0.04f), 0.0f, (float) area.getY(), base.darker (0.06f), 0.0f, (float) area.getBottom(), false);
-    g.setGradientFill (grad);
+    g.setColour (base);
     g.fillRect (area);
 }
 
 void paintSectionFrame (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title)
 {
-    const auto r = area.toFloat().reduced (0.5f);
+    const auto r = area.toFloat().reduced (1.0f);
     g.setColour (Colours::panel);
-    g.fillRoundedRectangle (r, 6.0f);
-    g.setColour (Colours::border);
-    g.drawRoundedRectangle (r, 6.0f, 1.0f);
+    g.fillRoundedRectangle (r, 12.0f);
+
+    // Bordure pointillée Seeworld (--trait)
+    juce::Path borderPath;
+    borderPath.addRoundedRectangle (r, 12.0f);
+    const float dashes[2] = { 5.0f, 3.5f };
+    juce::Path dashed;
+    juce::PathStrokeType (1.5f).createDashedStroke (dashed, borderPath, dashes, 2);
+    g.setColour (Colours::dashedBorder.withAlpha (0.55f));
+    g.fillPath (dashed);
+
     if (title.isNotEmpty())
     {
+        auto titleArea = area.reduced (14, 8).withHeight (20);
         g.setColour (Colours::text);
-        g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-        g.drawText (title, area.reduced (10, 6).withHeight (18), juce::Justification::topLeft);
+        g.setFont (juce::FontOptions (14.5f, juce::Font::bold));
+        g.drawText (title, titleArea, juce::Justification::topLeft);
+
+        // Filet corail Seeworld sous le titre
+        g.setColour (Colours::accent);
+        g.fillRoundedRectangle ((float) titleArea.getX(), (float) titleArea.getBottom() + 1.0f, 28.0f, 3.0f, 1.5f);
+    }
+}
+
+void drawDiligenceLogo (juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour strokeColour, juce::Colour accentColour)
+{
+    const float side = juce::jmin (bounds.getWidth(), bounds.getHeight());
+    const auto sq = bounds.withSizeKeepingCentre (side, side);
+    const float s = side / 58.0f;
+    auto pt = [&] (float x, float y) -> juce::Point<float> { return { sq.getX() + (x - 3.0f) * s, sq.getY() + (y - 3.0f) * s }; };
+
+    // Carré arrondi extérieur
+    g.setColour (strokeColour);
+    g.drawRoundedRectangle (sq.reduced (3.0f * s), 7.5f * s, juce::jmax (1.4f, 3.6f * s));
+
+    // 3 rails verticaux de faders (x = 19, 32, 45 ; y = 16..48)
+    const float xs[3] = { 19.0f, 32.0f, 45.0f };
+    const float capY[3] = { 27.0f, 18.0f, 34.0f };
+    const float trackW = juce::jmax (1.2f, 2.8f * s);
+    for (int i = 0; i < 3; ++i)
+    {
+        g.setColour (strokeColour.withAlpha (0.85f));
+        g.drawLine ({ pt (xs[i], 16.0f), pt (xs[i], 48.0f) }, trackW);
+    }
+
+    // 3 capuchons horizontaux corail (w = 11, h = 6.5)
+    g.setColour (accentColour);
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto tl = pt (xs[i] - 5.5f, capY[i]);
+        g.fillRoundedRectangle (tl.x, tl.y, 11.0f * s, 6.5f * s, 1.8f * s);
     }
 }
 
 DiligenceLookAndFeel::DiligenceLookAndFeel()
+{
+    Colours::applyTheme (UiPrefs::isLightTheme());
+    regularTypeface = juce::Typeface::createSystemTypefaceFor (DiligenceFonts::glacialindifference400_ttf,
+                                                               DiligenceFonts::glacialindifference400_ttfSize);
+    boldTypeface    = juce::Typeface::createSystemTypefaceFor (DiligenceFonts::glacialindifference700_ttf,
+                                                               DiligenceFonts::glacialindifference700_ttfSize);
+    if (regularTypeface != nullptr)
+        setDefaultSansSerifTypeface (regularTypeface);
+    refreshColours();
+}
+
+juce::Typeface::Ptr DiligenceLookAndFeel::getTypefaceForFont (const juce::Font& f)
+{
+    if (f.isBold() && boldTypeface != nullptr)
+        return boldTypeface;
+    if (regularTypeface != nullptr)
+        return regularTypeface;
+    return LookAndFeel_V4::getTypefaceForFont (f);
+}
+
+void DiligenceLookAndFeel::refreshColours()
 {
     setColour (juce::ResizableWindow::backgroundColourId, Colours::background);
     setColour (juce::Slider::thumbColourId, Colours::text);
@@ -41,8 +163,10 @@ DiligenceLookAndFeel::DiligenceLookAndFeel()
     setColour (juce::Slider::textBoxBackgroundColourId, Colours::lcdBack);
     setColour (juce::Label::textColourId, Colours::text);
     setColour (juce::TextButton::buttonColourId, Colours::raised);
-    setColour (juce::TextButton::textColourOffId, juce::Colours::black);
-    setColour (juce::TextButton::textColourOnId, juce::Colours::black);
+    setColour (juce::TextButton::textColourOffId, Colours::text);
+    setColour (juce::TextButton::textColourOnId, juce::Colour (0xff0e0e10));
+    setColour (juce::ToggleButton::textColourId, Colours::text);
+    setColour (juce::ToggleButton::tickColourId, Colours::accent);
     setColour (juce::TabbedButtonBar::tabOutlineColourId, Colours::panel);
     setColour (juce::TabbedComponent::backgroundColourId, Colours::background);
     setColour (juce::TabbedComponent::outlineColourId, juce::Colours::transparentBlack);
@@ -50,19 +174,20 @@ DiligenceLookAndFeel::DiligenceLookAndFeel()
     setColour (juce::ComboBox::backgroundColourId, Colours::lcdBack);
     setColour (juce::ComboBox::outlineColourId, Colours::border);
     setColour (juce::ComboBox::textColourId, Colours::text);
-    setColour (juce::ComboBox::arrowColourId, Colours::textDim);
+    setColour (juce::ComboBox::arrowColourId, Colours::accent);
     setColour (juce::PopupMenu::backgroundColourId, Colours::panelLight);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, Colours::accent.withAlpha (0.45f));
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, Colours::bloc);
     setColour (juce::PopupMenu::textColourId, Colours::text);
+    setColour (juce::PopupMenu::highlightedTextColourId, Colours::text);
     setColour (juce::PopupMenu::headerTextColourId, Colours::lcd);
-    setColour (juce::TooltipWindow::backgroundColourId, Colours::lcdBack);
+    setColour (juce::TooltipWindow::backgroundColourId, Colours::panel);
     setColour (juce::TooltipWindow::textColourId, Colours::text);
-    setColour (juce::TooltipWindow::outlineColourId, Colours::border);
+    setColour (juce::TooltipWindow::outlineColourId, Colours::dashedBorder);
     setColour (juce::TextEditor::backgroundColourId, Colours::lcdBack);
-    setColour (juce::TextEditor::textColourId, Colours::lcd);
-    setColour (juce::TextEditor::highlightColourId, Colours::accent.withAlpha (0.4f));
+    setColour (juce::TextEditor::textColourId, Colours::text);
+    setColour (juce::TextEditor::highlightColourId, Colours::accent.withAlpha (0.35f));
     setColour (juce::TextEditor::outlineColourId, Colours::border);
-    setColour (juce::TextEditor::focusedOutlineColourId, Colours::accent);
+    setColour (juce::TextEditor::focusedOutlineColourId, Colours::accentInk);
     setColour (juce::ScrollBar::thumbColourId, Colours::raised);
     setColour (juce::AlertWindow::backgroundColourId, Colours::panelLight);
     setColour (juce::AlertWindow::textColourId, Colours::text);
@@ -231,21 +356,37 @@ void DiligenceLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button
         return;
     }
 
-    // bouton plat aux coins arrondis ; respecte la couleur personnalisée (accent, rouge supprimer, lcdBack…)
+    // bouton Seeworld : pilule / coins arrondis, bordure pointillée au repos → pleine + bloc corail au survol
     const auto onColour = b.findColour (juce::TextButton::buttonOnColourId);
     const auto offColour = b.isColourSpecified (juce::TextButton::buttonColourId)
                          ? b.findColour (juce::TextButton::buttonColourId) : Colours::raised;
-    auto base = on ? onColour : offColour;
-    if (! b.isEnabled()) base = base.withMultipliedBrightness (0.6f).withMultipliedSaturation (0.5f);
-    if (down)            base = base.darker (0.2f);
-    else if (over)       base = base.brighter (on ? 0.1f : 0.2f);
+    auto base = on ? onColour : (over ? Colours::bloc : offColour);
+    if (! b.isEnabled()) base = base.withMultipliedBrightness (0.65f).withMultipliedSaturation (0.5f);
+    if (down)            base = base.darker (0.16f);
+    else if (over && on) base = base.brighter (0.08f);
 
-    const auto rr = r.reduced (0.5f);
-    const float radius = juce::jmin (4.0f, rr.getHeight() * 0.3f);
+    const auto rr = r.reduced (0.75f);
+    const float radius = rr.getHeight() >= 24.0f ? juce::jmin (11.0f, rr.getHeight() * 0.45f)
+                                                 : juce::jmin (5.0f, rr.getHeight() * 0.32f);
     g.setColour (base);
     g.fillRoundedRectangle (rr, radius);
-    g.setColour (on ? base.darker (0.35f) : juce::Colours::white.withAlpha (over ? 0.16f : 0.08f));
-    g.drawRoundedRectangle (rr, radius, 1.0f);
+
+    if (on || over || down || rr.getHeight() < 22.0f)
+    {
+        g.setColour (on ? base.darker (0.3f) : (over ? Colours::accentInk : Colours::border));
+        g.drawRoundedRectangle (rr, radius, on || over ? 1.25f : 1.0f);
+    }
+    else
+    {
+        // Bordure pointillée Seeworld au repos sur les boutons standards
+        juce::Path p;
+        p.addRoundedRectangle (rr, radius);
+        const float dashes[2] = { 4.0f, 3.0f };
+        juce::Path dashed;
+        juce::PathStrokeType (1.15f).createDashedStroke (dashed, p, dashes, 2);
+        g.setColour (Colours::dashedBorder.withAlpha (0.7f));
+        g.fillPath (dashed);
+    }
 }
 
 void DiligenceLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b, bool, bool)
@@ -266,7 +407,7 @@ void DiligenceLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& 
     }
     if (b.getProperties().getWithDefault ("nav", false))
     {
-        g.setColour (b.getToggleState() ? Colours::text : Colours::textDim.brighter (b.isOver() ? 0.4f : 0.0f));
+        g.setColour (b.getToggleState() ? Colours::text : Colours::textDim.brighter (b.isOver() ? 0.35f : 0.0f));
         g.setFont (juce::FontOptions (13.5f, juce::Font::bold));
         g.drawText (b.getButtonText(), b.getLocalBounds().withTrimmedTop (2), juce::Justification::centred);
         return;
@@ -277,25 +418,25 @@ void DiligenceLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& 
                        : (b.isColourSpecified (juce::TextButton::buttonColourId) ? b.findColour (juce::TextButton::buttonColourId) : Colours::raised);
     auto tc = (! on && b.isColourSpecified (juce::TextButton::textColourOffId))
             ? b.findColour (juce::TextButton::textColourOffId)
-            : (bg.getPerceivedBrightness() > 0.55f ? juce::Colour (0xff101214) : Colours::text);
+            : (bg.getPerceivedBrightness() > 0.55f ? juce::Colour (0xff0e0e10) : Colours::text);
     if (! b.isEnabled()) tc = tc.withAlpha (0.4f);
     g.setColour (tc);
-    const int padX = b.getWidth() >= 40 ? 6 : 2;
+    const int padX = b.getWidth() >= 40 ? 8 : 2;
     g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (padX, 0), juce::Justification::centred, 1, 0.78f);
 }
 
 juce::Font DiligenceLookAndFeel::getTextButtonFont (juce::TextButton&, int h)
 {
-    return juce::FontOptions (juce::jlimit (9.5f, 13.0f, (float) h * 0.6f), juce::Font::bold);
+    return juce::FontOptions (juce::jlimit (9.5f, 13.0f, (float) h * 0.58f), juce::Font::bold);
 }
 
 void DiligenceLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& box)
 {
-    auto r = juce::Rectangle<int> (0, 0, w, h).toFloat().reduced (0.5f);
+    auto r = juce::Rectangle<int> (0, 0, w, h).toFloat().reduced (0.75f);
     g.setColour (box.findColour (juce::ComboBox::backgroundColourId));
-    g.fillRoundedRectangle (r, 4.0f);
-    g.setColour (box.hasKeyboardFocus (false) ? Colours::accent : (box.isMouseOver (true) ? Colours::textDim.withAlpha (0.6f) : Colours::border));
-    g.drawRoundedRectangle (r, 4.0f, 1.0f);
+    g.fillRoundedRectangle (r, 7.0f);
+    g.setColour (box.hasKeyboardFocus (false) ? Colours::accentInk : (box.isMouseOver (true) ? Colours::dashedBorder : Colours::border));
+    g.drawRoundedRectangle (r, 7.0f, box.hasKeyboardFocus (false) ? 1.5f : 1.0f);
 
     juce::Path arrow;
     const float ax = (float) w - 12.0f, ay = (float) h * 0.5f;
@@ -748,6 +889,14 @@ namespace UiPrefs
 
     bool animationsEnabled()          { return props().getBoolValue ("animations", true); }
     void setAnimationsEnabled (bool b) { props().setValue ("animations", b); changes().sendChangeMessage(); }
+    bool isLightTheme()                { return props().getValue ("theme", "nuit") == "jour"; }
+    void setLightTheme (bool light)
+    {
+        props().setValue ("theme", light ? "jour" : "nuit");
+        props().saveIfNeeded();
+        Colours::applyTheme (light);
+        changes().sendChangeMessage();
+    }
     juce::String languageChoice()      { return props().getValue ("langue", "auto"); }
     void setLanguageChoice (const juce::String& code) { props().setValue ("langue", code); props().saveIfNeeded(); }
 }

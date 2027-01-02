@@ -124,8 +124,17 @@ endif()
 file(GLOB DILIGENCE_LANG_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Resources/lang/*.txt")
 juce_add_binary_data(DiligenceLang SOURCES ${DILIGENCE_LANG_FILES})
 
+# Police officielle Seeworld / Diligence (Glacial Indifference, OFL)
+juce_add_binary_data(DiligenceFonts
+    NAMESPACE DiligenceFonts
+    HEADER_NAME DiligenceFonts.h
+    SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/Resources/fonts/glacial-indifference-400.ttf"
+        "${CMAKE_CURRENT_SOURCE_DIR}/Resources/fonts/glacial-indifference-700.ttf")
+
 target_link_libraries(Diligence PRIVATE
     DiligenceLang
+    DiligenceFonts
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_audio_devices
