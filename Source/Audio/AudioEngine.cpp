@@ -652,11 +652,16 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
         busReady[(size_t) b] = true;
     }
 
-    // 5 bis) Publication des bus pour le plugin OBS (mémoire partagée, sans verrou)
+    // 5 bis) Publication sélective des groupes choisis pour le plugin OBS (mémoire partagée, sans verrou)
     if (auto* h = busShare.load())
     {
         for (int b = 0; b < numBuses && b < (int) busshare::maxBuses; ++b)
-            busshare::write (h, (uint32_t) b, busBuffer.getReadPointer (b * 2), busBuffer.getReadPointer (b * 2 + 1), n);
+        {
+            if (busSendToObs[(size_t) b].load (std::memory_order_relaxed))
+                busshare::write (h, (uint32_t) b, busBuffer.getReadPointer (b * 2), busBuffer.getReadPointer (b * 2 + 1), n);
+            else
+                h->buses[b].active.store (0u, std::memory_order_relaxed);
+        }
         h->heartbeat.fetch_add (1, std::memory_order_relaxed);
     }
 

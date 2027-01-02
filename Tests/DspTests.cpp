@@ -569,6 +569,44 @@ public:
             matrix.clear();
         }
 
+        beginTest (fr ("Envoi sélectif vers OBS (aucune attribution automatique)"));
+        {
+            std::vector<char> shm (busshare::totalBytes, 0);
+            auto* hdr = reinterpret_cast<busshare::Header*> (shm.data());
+            hdr->magic = busshare::magic;
+            hdr->version = busshare::version;
+            hdr->numBuses = busshare::maxBuses;
+            hdr->capacity = busshare::capacity;
+            engine.setBusShare (hdr);
+
+            matrix.clear();
+            in.clear();
+            juce::FloatVectorOperations::fill (in.getWritePointer (0), 0.5f, n);
+            matrix.setGain (engine.sourceForStrip (0), engine.destForBus (0, 0), 1.0f);
+            matrix.setGain (engine.sourceForStrip (0), engine.destForBus (0, 1), 1.0f);
+
+            // Par défaut : aucun bus n'est envoyé vers OBS
+            expect (! engine.isBusSentToObs (0));
+            run();
+            expectEquals ((int) hdr->buses[0].active.load(), 0);
+            expectEquals ((int) hdr->buses[0].writePos.load(), 0);
+
+            // Activation explicite du bus 0 vers OBS
+            engine.setBusSendToObs (0, true);
+            expect (engine.isBusSentToObs (0));
+            run();
+            expectEquals ((int) hdr->buses[0].active.load(), 1);
+            expect (hdr->buses[0].writePos.load() >= (uint64_t) n);
+
+            // Coupure de l'envoi vers OBS
+            engine.setBusSendToObs (0, false);
+            run();
+            expectEquals ((int) hdr->buses[0].active.load(), 0);
+
+            engine.setBusShare (nullptr);
+            matrix.clear();
+        }
+
         beginTest (fr ("Plugin qui ne traite que la gauche (réducteur de bruit) : la droite reprend la gauche traitée"));
         {
             float inL[4] = { 0.5f, -0.5f, 0.25f, 0.1f }, inR[4] = { 0.5f, -0.5f, 0.25f, 0.1f };

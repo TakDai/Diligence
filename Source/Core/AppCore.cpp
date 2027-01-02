@@ -83,6 +83,8 @@ bool AppCore::isBusUsed (int b) const
         return true;
     if (! fxChains[(size_t) fxTargetForBus (b)].empty())
         return true;
+    if (engine.isBusSentToObs (b))
+        return true;
     for (int s = 0; s < engine.getNumSources(); ++s)
         if (matrix.isConnected (s, engine.destForBus (b, 0)) || matrix.isConnected (s, engine.destForBus (b, 1)))
             return true;
@@ -117,6 +119,7 @@ void AppCore::deleteBus (int b)
         publishFx (fxTarget);
     }
 
+    engine.setBusSendToObs (b, false);
     engine.getBusFader (b).set (0.0f);
     engine.getBusMute (b).set (0.0f);
     engine.setBusName (b, "Bus " + juce::String (b + 1));

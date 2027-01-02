@@ -150,6 +150,22 @@ public:
     void setMonitorOutputPair (int pair) noexcept              { monitorOutputPair.store (pair, std::memory_order_relaxed); }
     int getMonitorOutputPair() const noexcept                  { return monitorOutputPair.load (std::memory_order_relaxed); }
 
+    /** Active ou coupe l'envoi d'un groupe vers OBS (mémoire partagée BusShare) : plus d'attribution automatique. */
+    void setBusSendToObs (int bus, bool on) noexcept
+    {
+        if (! juce::isPositiveAndBelow (bus, numBuses))
+            return;
+        busSendToObs[(size_t) bus].store (on, std::memory_order_relaxed);
+        if (auto* h = busShare.load())
+            if (bus < (int) busshare::maxBuses)
+                h->buses[bus].active.store (on ? 1u : 0u, std::memory_order_release);
+    }
+    bool isBusSentToObs (int bus) const noexcept
+    {
+        return juce::isPositiveAndBelow (bus, numBuses)
+            && busSendToObs[(size_t) bus].load (std::memory_order_relaxed);
+    }
+
 private:
     void processChunk (const float* const* in, int numIn, float* const* out, int numOut, int offset, int n) noexcept;
 
@@ -174,6 +190,7 @@ private:
     std::array<std::atomic<float>, numBuses * 2> busPeak {};
     juce::StringArray busNames;
     std::atomic<busshare::Header*> busShare { nullptr };
+    std::array<std::atomic<bool>, numBuses> busSendToObs {};
 
     juce::AudioBuffer<float> extInBuffer, extOutBuffer;
     std::array<std::atomic<ClockBridge*>, numExtIns> extInBridges {};
