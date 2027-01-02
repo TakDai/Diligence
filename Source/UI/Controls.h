@@ -9,38 +9,38 @@ namespace diligence
 
 namespace Colours
 {
-    // Charte officielle Seeworld / Diligence (mode Nuit par défaut ; basculable en mode Jour via applyTheme)
-    inline juce::Colour background   { 0xff201313 };   // --diligence-fond
-    inline juce::Colour panel        { 0xff0e0e10 };   // --papier (cartes)
-    inline juce::Colour panelLight   { 0xff17171a };   // --surface
-    inline juce::Colour raised       { 0xff222226 };   // --surface-2
-    inline juce::Colour bloc         { 0xff3c2121 };   // --diligence-bloc (survol / actif subtil)
-    inline juce::Colour border       { 0xff34343a };   // --filet
-    inline juce::Colour dashedBorder { 0xff77777e };   // --trait (pointillés Seeworld)
-    inline juce::Colour text         { 0xfff4f4f5 };   // --encre
-    inline juce::Colour textDim      { 0xffa6a6ad };   // --discret
+    // Palette Pastel Orange & Violet (mode Nuit par défaut ; basculable en mode Jour via applyTheme)
+    inline juce::Colour background   { 0xff181322 };   // nuit prune / violet profond
+    inline juce::Colour panel        { 0xff120e1a };   // cartes / panneaux
+    inline juce::Colour panelLight   { 0xff1c1628 };   // sous-surfaces
+    inline juce::Colour raised       { 0xff261f36 };   // contrôles surélevés
+    inline juce::Colour bloc         { 0xff342647 };   // survol / actif lavande sombre
+    inline juce::Colour border       { 0xff3a2f50 };   // filets violets subtils
+    inline juce::Colour dashedBorder { 0xff8b7ca8 };   // pointillés pastel lavande
+    inline juce::Colour text         { 0xfff7f4fb };   // texte principal
+    inline juce::Colour textDim      { 0xffb4a9c9 };   // texte discret
 
-    // Afficheurs numériques (corail Diligence)
-    inline juce::Colour lcd          { 0xffffb7b5 };   // --diligence-touche
-    inline juce::Colour lcdBack      { 0xff09090b };
+    // Afficheurs numériques (pêche / orange pastel)
+    inline juce::Colour lcd          { 0xffffc499 };
+    inline juce::Colour lcdBack      { 0xff0c0913 };
 
-    // États
-    inline juce::Colour accent       { 0xffffb7b5 };   // --diligence-touche
-    inline juce::Colour accentInk    { 0xffdc8b8b };   // --diligence-encre
-    inline juce::Colour mute         { 0xffff8f85 };   // --erreur
-    inline juce::Colour solo         { 0xfff2b84b };   // --alerte
-    inline juce::Colour on           { 0xff5fd08d };   // --succes
-    inline juce::Colour learn        { 0xffd68cff };
+    // États & accents signature (orange pastel + violet lavande pastel)
+    inline juce::Colour accent       { 0xffffb98a };   // orange pastel lumineux
+    inline juce::Colour accentInk    { 0xffc9a6ff };   // violet pastel lavande
+    inline juce::Colour mute         { 0xffff8fa3 };   // rose-corail pastel
+    inline juce::Colour solo         { 0xffffd27d };   // abricot pastel
+    inline juce::Colour on           { 0xff7be0b0 };   // menthe pastel
+    inline juce::Colour learn        { 0xffd4a5ff };   // violet pastel vif
 
-    // Couleurs de groupe (petits repères : tranches, matrice)
-    inline juce::Colour mic          { 0xffffb7b5 };
-    inline juce::Colour line         { 0xff5fd08d };
-    inline juce::Colour bus          { 0xfff2b84b };
-    inline juce::Colour ext          { 0xffc69cff };
-    inline juce::Colour master       { 0xffff8f85 };
-    inline juce::Colour output       { 0xff5fd08d };
+    // Couleurs de groupe (repères tranches, matrice, schéma)
+    inline juce::Colour mic          { 0xffffb98a };   // orange pastel
+    inline juce::Colour line         { 0xffc9a6ff };   // violet pastel
+    inline juce::Colour bus          { 0xffffd27d };   // abricot pastel
+    inline juce::Colour ext          { 0xffb89eff };   // lavande pastel
+    inline juce::Colour master       { 0xffff9aa2 };   // pêche-rosé pastel
+    inline juce::Colour output       { 0xff7be0b0 };   // menthe pastel
 
-    /** Applique la palette Seeworld Nuit (false) ou Jour (true). */
+    /** Applique la palette Pastel Orange & Violet Nuit (false) ou Jour (true). */
     void applyTheme (bool light);
 }
 

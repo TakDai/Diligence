@@ -6,29 +6,28 @@ namespace diligence
 
 namespace
 {
-    /** Boîte de nom façon console (gris clair, texte sombre) ; sélectionnée = bleu. */
+    /** Boîte de nom pastel arrondie ; sélectionnée = orange pastel. */
     void paintNameBox (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& name, bool selected, juce::Colour group)
     {
-        auto base = selected ? Colours::accent : juce::Colour (0xff8f8f8f);
-        juce::ColourGradient grad (base.brighter (0.25f), 0.0f, (float) r.getY(), base.darker (0.3f), 0.0f, (float) r.getBottom(), false);
-        g.setGradientFill (grad);
-        g.fillRect (r);
-        g.setColour (juce::Colours::black);
-        g.drawRect (r, 1);
+        const auto rf = r.toFloat();
+        g.setColour (selected ? Colours::accent : Colours::raised);
+        g.fillRoundedRectangle (rf, 5.0f);
+        g.setColour (selected ? Colours::accent.darker (0.2f) : Colours::border);
+        g.drawRoundedRectangle (rf, 5.0f, 1.0f);
         g.setColour (group);
-        g.fillRect (r.getX() + 1, r.getBottom() - 3, r.getWidth() - 2, 2);
-        g.setColour (juce::Colours::black);
+        g.fillRoundedRectangle ((float) r.getX() + 3.0f, (float) r.getBottom() - 3.0f, (float) r.getWidth() - 6.0f, 2.5f, 1.25f);
+        g.setColour (selected ? juce::Colour (0xff120e1a) : Colours::text);
         g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
-        g.drawFittedText (name, r.reduced (2, 0).withTrimmedBottom (2), juce::Justification::centred, 1, 0.75f);
+        g.drawFittedText (name, r.reduced (3, 0).withTrimmedBottom (2), juce::Justification::centred, 1, 0.75f);
     }
 
     void paintStripFrame (juce::Graphics& g, juce::Rectangle<int> r)
     {
-        paintTexture (g, r, Colours::panel);
-        g.setColour (juce::Colours::black);
-        g.drawRect (r, 1);
-        g.setColour (juce::Colours::white.withAlpha (0.06f));
-        g.drawVerticalLine (r.getX() + 1, (float) r.getY() + 1.0f, (float) r.getBottom() - 1.0f);
+        const auto rf = r.toFloat().reduced (1.0f);
+        g.setColour (Colours::panel);
+        g.fillRoundedRectangle (rf, 8.0f);
+        g.setColour (Colours::border);
+        g.drawRoundedRectangle (rf, 8.0f, 1.0f);
     }
 
     void paintPanLegend (juce::Graphics& g, juce::Rectangle<int> r)
@@ -211,7 +210,7 @@ BusStripComponent::BusStripComponent (AppCore& c, int b)
 
     fader.setParameter (&core.engine.getBusFader (b));
     fader.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 54, 18);
-    setCapColour (fader, juce::Colour (0xfff0b44a));
+    setCapColour (fader, Colours::bus);
     mute.setParameter (&core.engine.getBusMute (b));
     fxMono.setParameter (core.engine.getBusFxParams (b).fxMono);
     fxMono.setTooltip (fr ("MONO allumé : le groupe (après ses effets) part en mono, gauche et droite mélangées. Éteint : stéréo."));
@@ -314,13 +313,11 @@ void BusStripComponent::showSendMenu()
 void BusStripComponent::paint (juce::Graphics& g)
 {
     paintStripFrame (g, getLocalBounds());
-    auto nb = nameLabel.getBounds();
-    juce::ColourGradient grad (Colours::bus.brighter (0.2f), 0.0f, (float) nb.getY(), Colours::bus.darker (0.35f), 0.0f, (float) nb.getBottom(), false);
+    auto nb = nameLabel.getBounds().toFloat();
+    juce::ColourGradient grad (Colours::accent.withAlpha (0.95f), nb.getX(), nb.getY(),
+                               Colours::accentInk.withAlpha (0.95f), nb.getRight(), nb.getY(), false);
     g.setGradientFill (grad);
-    g.fillRect (nb);
-    g.setColour (juce::Colours::black);
-    g.drawRect (nb, 1);
-
+    g.fillRoundedRectangle (nb, 5.0f);
 }
 
 void BusStripComponent::resized()
@@ -425,7 +422,7 @@ MixerView::MixerView (AppCore& c)
 
     masterFader.setParameter (&core.engine.masterFader);
     masterFader.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 18);
-    setCapColour (masterFader, juce::Colour (0xffd23a3a));
+    setCapColour (masterFader, Colours::master);
     masterMute.setParameter (&core.engine.masterMute);
     for (auto* comp : std::initializer_list<juce::Component*> { &masterFader, &masterMute, &masterMeterL, &masterMeterR })
         addAndMakeVisible (comp);
