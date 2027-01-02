@@ -259,6 +259,15 @@ public:
         // Même si ch01 est muté et ch02 en solo, le retour casque Pré-FX reçoit le signal brut directement
         expectWithinAbsoluteError (out.getSample (2, n - 1), 0.5f, 1.0e-3f);
         expectWithinAbsoluteError (out.getSample (3, n - 1), 0.5f, 1.0e-3f);
+        // Volume individuel du monitor de la voie 1 (-6 dB ≈ 0.5012)
+        store.get ("ch01.monitor.level").set (-6.0f);
+        run();
+        expectWithinAbsoluteError (out.getSample (2, n - 1), 0.5f * juce::Decibels::decibelsToGain (-6.0f), 2.0e-3f);
+        store.get ("ch01.monitor.level").set (-96.0f);   // -inf : silence sur cette voie
+        run();
+        expectWithinAbsoluteError (out.getSample (2, n - 1), 0.0f, 1.0e-6f);
+        store.get ("ch01.monitor.level").set (0.0f);
+        run();
         store.get ("monitor.dim").set (1.0f);   // -15 dB (~0.1778)
         run();
         expectWithinAbsoluteError (out.getSample (2, n - 1), 0.5f * 0.1778279f, 2.0e-3f);

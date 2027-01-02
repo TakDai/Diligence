@@ -20,7 +20,8 @@ ChannelParams ChannelParams::create (ParameterStore& s, int idx, const juce::Str
     p.fader   = &s.add (pre + ".fader",   n + "Fader",   faderRange(), 0.0f, ParamKind::Continuous, "dB");
     p.mute    = &s.add (pre + ".mute",    n + "Mute",    toggleRange(), 0.0f, ParamKind::Toggle);
     p.solo    = &s.add (pre + ".solo",    n + "Solo",    toggleRange(), 0.0f, ParamKind::Toggle);
-    p.monitor = &s.add (pre + ".monitor", n + "Monitor", toggleRange(), 0.0f, ParamKind::Toggle);
+    p.monitor      = &s.add (pre + ".monitor",       n + "Monitor",       toggleRange(), 0.0f, ParamKind::Toggle);
+    p.monitorLevel = &s.add (pre + ".monitor.level", n + "Monitor Level", faderRange(),  0.0f, ParamKind::Continuous, "dB");
     return p;
 }
 

@@ -44,15 +44,16 @@ namespace
 //==============================================================================
 ChannelStripComponent::ChannelStripComponent (AppCore& c, int ch)
     : channel (ch), core (c),
-      phase   (c.midi, juce::String (juce::CharPointer_UTF8 ("\xc3\x98")), Colours::accent),   // Ø : inversion de phase
-      fxMono  (c.midi, "MONO", Colours::solo),
-      monitor (c.midi, "MON", Colours::on),
-      solo    (c.midi, "SOLO", Colours::solo),
-      mute    (c.midi, "MUTE", Colours::mute),
-      link    (c.midi, "LINK", Colours::accent),
-      fxSlots (c, [&c, ch] { return c.fxTargetForStrip (ch); }),
-      pan     (c.midi, juce::Slider::LinearHorizontal),
-      fader   (c.midi, juce::Slider::LinearVertical)
+      phase        (c.midi, juce::String (juce::CharPointer_UTF8 ("\xc3\x98")), Colours::accent),   // Ø : inversion de phase
+      fxMono       (c.midi, "MONO", Colours::solo),
+      monitor      (c.midi, "MON", Colours::on),
+      solo         (c.midi, "SOLO", Colours::solo),
+      mute         (c.midi, "MUTE", Colours::mute),
+      link         (c.midi, "LINK", Colours::accent),
+      fxSlots      (c, [&c, ch] { return c.fxTargetForStrip (ch); }),
+      monitorLevel (c.midi, juce::Slider::RotaryHorizontalVerticalDrag),
+      pan          (c.midi, juce::Slider::LinearHorizontal),
+      fader        (c.midi, juce::Slider::LinearVertical)
 {
     const auto& p = core.engine.getChannelParams (ch);
     groupColour = juce::isPositiveAndBelow (ch, core.profile.numInputs())
@@ -65,6 +66,14 @@ ChannelStripComponent::ChannelStripComponent (AppCore& c, int ch)
     monitor.setParameter (p.monitor);
     monitor.setTooltip (fr ("Retour casque très basse latence : envoie directement cette voie dans la sortie « Retour casque » "
                             "sans passer par les bus (idéal pour entendre votre micro en direct)."));
+    monitorLevel.setParameter (p.monitorLevel);
+    monitorLevel.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    monitorLevel.setPopupDisplayEnabled (true, true, nullptr);
+    setGroupColour (monitorLevel, Colours::on);
+    monitorLevel.setTooltip (fr ("Volume individuel de cette voie dans le retour casque (dB). "
+                                 "Glisser verticalement pour régler, double-clic = 0 dB, clic droit = MIDI Learn."));
+    lastMonitorOn = p.monitor->isOn();
+    monitorLevel.setAlpha (lastMonitorOn ? 1.0f : 0.45f);
     solo.setParameter (p.solo);
     mute.setParameter (p.mute);
     link.setParameter (p.link);
@@ -74,7 +83,7 @@ ChannelStripComponent::ChannelStripComponent (AppCore& c, int ch)
     pan.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     fader.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 54, 18);
 
-    for (auto* comp : std::initializer_list<juce::Component*> { &phase, &fxMono, &fxSlots, &monitor, &solo, &mute, &pan, &fader, &inMeter, &outMeter })
+    for (auto* comp : std::initializer_list<juce::Component*> { &phase, &fxMono, &fxSlots, &monitor, &monitorLevel, &solo, &mute, &pan, &fader, &inMeter, &outMeter })
         addAndMakeVisible (comp);
 
     // LINK sur les voies impaires (1, 3, 5…) : lie la paire stéréo (1-2, 3-4…)
@@ -116,8 +125,14 @@ void ChannelStripComponent::resized()
         fxMono.setBounds (row.withTrimmedLeft (4));
     }
     fxSlots.setBounds (r.removeFromTop (fxSlots.getIdealHeight()));
-    r.removeFromTop (6);
-    button (monitor, 3);
+    r.removeFromTop (5);
+    {
+        auto monRow = r.removeFromTop (24);
+        r.removeFromTop (3);
+        monitorLevel.setBounds (monRow.removeFromRight (24));
+        monRow.removeFromRight (3);
+        monitor.setBounds (monRow.withSizeKeepingCentre (monRow.getWidth(), 18));
+    }
     button (solo, 3);
     button (mute, 6);
 
@@ -158,6 +173,14 @@ void ChannelStripComponent::updateMeter()
     inMeter.pushPeak (core.engine.getStrip (channel).takeInputPeak());
     outMeter.pushPeak (core.engine.getStrip (channel).takeOutputPeak());
     fxSlots.refresh();
+
+    const bool monOn = core.engine.getChannelParams (channel).monitor->isOn();
+    if (monOn != lastMonitorOn)
+    {
+        lastMonitorOn = monOn;
+        monitorLevel.setAlpha (monOn ? 1.0f : 0.45f);
+        monitorLevel.repaint();
+    }
 
     const bool linkShown = core.engine.getChannelParams (channel).link->isOn()
                         || (channel % 2 == 1 && core.engine.getChannelParams (channel - 1).link->isOn());
@@ -559,7 +582,7 @@ void MixerView::resized()
     showAllButton.setEnabled (hiddenCount > 0);
 
     viewport.setBounds (r);
-    constexpr int stripW = 68, busW = 74, gap = 10, sectionH = 22;
+    constexpr int stripW = 72, busW = 74, gap = 10, sectionH = 22;
     stripHolder.sections.clear();
 
     // tranches visibles, regroupées par famille consécutive (Micros / Lignes), puis les groupes

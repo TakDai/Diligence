@@ -33,7 +33,8 @@ struct ChannelParams
     Parameter* fader = nullptr;     // dB
     Parameter* mute = nullptr;
     Parameter* solo = nullptr;
-    Parameter* monitor = nullptr;   // retour casque très basse latence (Direct Monitor)
+    Parameter* monitor = nullptr;       // retour casque très basse latence (Direct Monitor)
+    Parameter* monitorLevel = nullptr;  // volume individuel de la voie dans le retour casque (dB)
 
     /** Préfixe d'identifiant : "ch01", "ch02"… */
     static juce::String prefixFor (int channelIndex) { return "ch" + juce::String (channelIndex + 1).paddedLeft ('0', 2); }

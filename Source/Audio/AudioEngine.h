@@ -217,7 +217,7 @@ private:
 
     float masterGainSmoothed = 0.0f;
     std::atomic<int> monitorOutputPair { 0 };
-    float monitorGainSmoothed = 1.0f;
+    std::array<float, maxChannels> monitorStripGainSmoothed {};
     std::array<std::atomic<float>, 2> masterPeak {};
     std::array<std::atomic<float>, RoutingMatrix::maxDestinations> destPeak {};
     std::array<float, 2> snapMasterPeak {};
