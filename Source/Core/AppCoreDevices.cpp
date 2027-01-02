@@ -113,6 +113,8 @@ juce::String AppCore::describeBusSends (int bus) const
     for (int v = 0; v < AudioEngine::numExtOuts; ++v)
         if (extOuts[(size_t) v].deviceName.isNotEmpty() && isBusSentToDevice (bus, extOuts[(size_t) v].deviceName))
             parts.addIfNotAlreadyThere (shortName (extOuts[(size_t) v].deviceName));
+    if (engine.isBusSentToObs (bus))
+        parts.add ("OBS");
     return parts.joinIntoString (", ");
 }
 

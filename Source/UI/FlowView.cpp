@@ -108,8 +108,7 @@ juce::Colour GroupCard::accent() const { return bus < 0 ? Colours::master : Colo
 
 bool GroupCard::isUsed() const
 {
-    const size_t fixedDests = Modules::isEnabled (Modules::obs) ? 1 : 0;
-    return bus < 0 || ! sources.empty() || dests.size() > fixedDests
+    return bus < 0 || ! sources.empty() || ! dests.empty()
         || core.engine.getBusName (bus) != "Bus " + juce::String (bus + 1);
 }
 
@@ -256,15 +255,15 @@ bool GroupCard::refresh()
         newDests.push_back (row);
     }
 
-    if (bus >= 0 && Modules::isEnabled (Modules::obs))
+    if (bus >= 0 && bus < (int) busshare::maxBuses && Modules::isEnabled (Modules::obs) && core.engine.isBusSentToObs (bus))
     {
         Row row;
-        row.fixed = true;
-        row.label = "OBS";
-        row.detail = core.isObsShareActive() ? juce::String() : fr ("indisponible");
-        row.tip = fr ("OBS : ajoutez la source « Diligence (bus audio) » et choisissez le groupe ") + juce::String (bus + 1)
-                  + fr (". Toujours actif, rien à brancher.");
-        row.colour = juce::Colour (0xff8c8c8c);
+        row.label = "OBS Studio";
+        row.detail = core.isObsShareActive() ? fr ("piste ") + juce::String (bus + 1) : fr ("indisponible");
+        row.tip = fr ("OBS Studio : ce groupe est envoyé vers OBS (source « Diligence (bus audio) », piste ")
+                  + juce::String (bus + 1) + fr ("). Cliquez sur × pour couper l'envoi vers OBS.");
+        row.colour = Colours::accent;
+        row.remove = [this] { core.engine.setBusSendToObs (bus, false); };
         newDests.push_back (row);
     }
 
@@ -1205,6 +1204,15 @@ void GroupCard::addDestinationMenu()
         }
     }
 
+    if (bus >= 0 && bus < (int) busshare::maxBuses && Modules::isEnabled (Modules::obs))
+    {
+        m.addSectionHeader (fr ("OBS STUDIO (plugin Diligence)"));
+        m.addItem (700,
+                   fr ("OBS Studio  —  piste ") + juce::String (bus + 1) + " (« " + core.engine.getBusName (bus) + " »)"
+                       + (core.isObsShareActive() ? juce::String() : fr ("  [pont inactif]")),
+                   true, core.engine.isBusSentToObs (bus));
+    }
+
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&addDest), [this, virtuals, others, vbIns] (int res)
     {
         const int sl = srcL(), sr = srcR();
@@ -1234,6 +1242,10 @@ void GroupCard::addDestinationMenu()
             const bool on = ! (core.matrix.isConnected (e.sourceForBus (bus, 0), e.destForBus (to, 0)));
             core.matrix.setGain (e.sourceForBus (bus, 0), e.destForBus (to, 0), on ? 1.0f : 0.0f);
             core.matrix.setGain (e.sourceForBus (bus, 1), e.destForBus (to, 1), on ? 1.0f : 0.0f);
+        }
+        else if (res == 700 && bus >= 0)
+        {
+            core.engine.setBusSendToObs (bus, ! core.engine.isBusSentToObs (bus));
         }
         if (err.isNotEmpty())
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, fr ("Ajouter une destination"), err);
@@ -1542,9 +1554,9 @@ void FlowView::paintCableDiagram (juce::Graphics& g, juce::Rectangle<int> area)
                 const int di = findOrAdd (dstNodes, 100 + v, e.getExtOutName (v), Colours::ext);
                 busToDst.push_back ({ bi, di });
             }
-        if (b >= 0 && core.isObsShareActive() && Modules::isEnabled (Modules::obs))
+        if (b >= 0 && b < (int) busshare::maxBuses && e.isBusSentToObs (b) && Modules::isEnabled (Modules::obs))
         {
-            const int di = findOrAdd (dstNodes, 999, "OBS Studio (MegaDock)", Colours::accent);
+            const int di = findOrAdd (dstNodes, 999, "OBS Studio", Colours::accent);
             busToDst.push_back ({ bi, di });
         }
     }
