@@ -680,37 +680,46 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
 
     // 6 bis) Retour casque très basse latence (Direct Monitor) :
     //        somme directement les entrées marquées MON sur la paire de sorties ASIO choisie,
+    //        avec volume individuel par voie (chXX.monitor.level) + volume global / DIM / MUTE,
     //        sans buffer intermédiaire ni latence de plugins en mode Pré-FX.
     const int monPair = monitorOutputPair.load (std::memory_order_relaxed);
-    const float monTarget = monitorMute.isOn() ? 0.0f
+    const float monGlobal = monitorMute.isOn() ? 0.0f
                           : (monitorGain.get() <= -95.9f ? 0.0f
                              : juce::Decibels::decibelsToGain (monitorGain.get()) * (monitorDim.isOn() ? 0.1778279f : 1.0f));
-    const float monStart = monitorGainSmoothed;
-    monitorGainSmoothed = monTarget;
-    if (monPair >= 0 && monPair * 2 + 1 < no && (monTarget > 0.0f || monStart > 0.0f))
+    if (monPair >= 0 && monPair * 2 + 1 < no)
     {
         float* monOutL = dests[(size_t) destForOutput (monPair * 2)];
         float* monOutR = dests[(size_t) destForOutput (monPair * 2 + 1)];
         const bool preFx = monitorPreFx.isOn();
-        const bool flat = std::abs (monTarget - monStart) < 1.0e-6f;
         for (int ch = 0; ch < numStrips; ++ch)
         {
             const auto& p = channelParams[(size_t) ch];
-            if (p.monitor == nullptr || ! p.monitor->isOn())
+            float chTarget = 0.0f;
+            if (p.monitor != nullptr && p.monitor->isOn() && monGlobal > 0.0f)
+            {
+                const float chDb = p.monitorLevel != nullptr ? p.monitorLevel->get() : 0.0f;
+                const float chGain = chDb <= -95.9f ? 0.0f : juce::Decibels::decibelsToGain (chDb);
+                chTarget = monGlobal * chGain;
+            }
+            const float chStart = monitorStripGainSmoothed[(size_t) ch];
+            monitorStripGainSmoothed[(size_t) ch] = chTarget;
+            if (chTarget <= 0.0f && chStart <= 0.0f)
                 continue;
+
             const float* srcL = preFx ? sources[(size_t) sourceForInput (ch)] : sources[(size_t) sourceForStrip (ch)];
             const float* srcR = preFx ? srcL : (wetRight[(size_t) sourceForStrip (ch)] != nullptr ? wetRight[(size_t) sourceForStrip (ch)] : srcL);
             if (srcL == nullptr)
                 continue;
-            if (flat)
+
+            if (std::abs (chTarget - chStart) < 1.0e-6f)
             {
-                if (monOutL != nullptr) juce::FloatVectorOperations::addWithMultiply (monOutL, srcL, monTarget, n);
-                if (monOutR != nullptr) juce::FloatVectorOperations::addWithMultiply (monOutR, srcR, monTarget, n);
+                if (monOutL != nullptr) juce::FloatVectorOperations::addWithMultiply (monOutL, srcL, chTarget, n);
+                if (monOutR != nullptr) juce::FloatVectorOperations::addWithMultiply (monOutR, srcR, chTarget, n);
             }
             else
             {
-                const float step = (monTarget - monStart) / (float) n;
-                float g = monStart;
+                const float step = (chTarget - chStart) / (float) n;
+                float g = chStart;
                 for (int i = 0; i < n; ++i)
                 {
                     g += step;

@@ -1,12 +1,14 @@
-## Nouveautés de Diligence v1.1.0-beta.2
+## Nouveautés de Diligence v1.1.0-beta.3
 
-### Routage sélectif vers OBS Studio (fin de l'attribution automatique)
-- **Choix explicite des pistes envoyées à OBS** : plus aucun groupe n'est attribué automatiquement à OBS. Vous décidez exactement quels groupes (Micro, Jeu, Discord, Musique…) partent vers OBS Studio.
-- **Dans *Matrice → Groupes*** : le bouton **`+ Envoyer vers…`** propose désormais une section **OBS STUDIO (plugin Diligence)** cliquable ; une ligne **`OBS Studio`** (avec son numéro de piste et un bouton **`×`** pour la retirer) n'apparaît dans la carte et dans le **Schéma de câblage** que pour les groupes activés.
-- **Dans *Console*** : le bouton **`ENVOI ▾`** de chaque groupe permet d'activer ou couper l'envoi vers OBS Studio en un clic.
-- **Plugin OBS (`diligence-obs.dll`) & MegaDock OBS** : les groupes non envoyés vers OBS restent muets côté OBS, les pistes actives vers OBS apparaissent en tête de liste (`[actif OBS]`), le MegaDock affiche par défaut uniquement le Master et les groupes envoyés vers OBS, et la sélection est sauvegardée dans la session.
+### Volume individuel par monitor (Retour casque très basse latence)
+- **Potard de volume Monitor sur chaque voie de la console** : juste à côté du bouton **`MON`**, un potard rotatif dédié permet de doser précisément le niveau de chaque micro ou instrument dans votre retour casque (de `−∞` à `+12 dB`), indépendamment du fader de mix principal et du volume global `RETOUR`.
+- **Confort d'utilisation** :
+  - Bulle dB affichée en direct pendant le réglage, double-clic = remise à `0.0 dB`.
+  - Assignable en **MIDI Learn** par clic droit et sauvegardé automatiquement dans la session (`chXX.monitor.level`).
+  - Lissage de gain individuel par voie dans le moteur audio (aucun clic ni bruit de commutation lors du réglage ou à l'activation/coupure de `MON`).
 
-### Inclut toutes les nouveautés de `v1.1.0-beta.1`
-- Monitoring très basse latence (`MON` par voie + panneau **`RETOUR`** avec `PRÉ-FX` / `POST-FX`, `DIM`, `MUTE`, volume dédié et latence temps réel).
-- Refonte complète **Seeworld & `diligence.seeworld.fr`** (police **Glacial Indifference**, thème **Nuit / Jour** en direct, logo géométrique officiel, MegaDock OBS).
-- Organisation communautaire GitHub & Forge auto-hébergée par branches (`develop`, `feat/*`).
+### Inclut toutes les nouveautés de `v1.1.0-beta.1` et `v1.1.0-beta.2`
+- **Routage sélectif vers OBS Studio** : fin de l'attribution automatique — choisissez explicitement quels groupes vont vers OBS (*Groupes → `+ Envoyer vers…`* ou *Console → `ENVOI ▾`*).
+- **Monitoring très basse latence** : panneau **`RETOUR`** avec `PRÉ-FX` / `POST-FX`, `DIM` (−15 dB), `MUTE`, volume global et pastille de latence temps réel.
+- **Refonte complète Seeworld & `diligence.seeworld.fr`** : police **Glacial Indifference**, thème **Nuit / Jour** en direct, logo géométrique officiel et MegaDock OBS.
+- **Organisation communautaire** : branches par catégorie de fonctionnalités (`develop`, `feat/*`), documentation et forge auto-hébergée.
