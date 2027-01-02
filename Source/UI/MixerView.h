@@ -24,7 +24,7 @@ private:
     AppCore& core;
     juce::Colour groupColour;
     juce::Rectangle<int> nameBox, panLegend;
-    ParamButton phase, fxMono, solo, mute, link;
+    ParamButton phase, fxMono, monitor, solo, mute, link;
     FxSlots fxSlots;
     ParamSlider pan, fader;
     LevelMeter inMeter, outMeter;
@@ -57,7 +57,7 @@ private:
     int refreshCountdown = 0;
 };
 
-/** Page CONSOLE : tranches + groupes au centre, Master à droite. Les réglages de son sont des effets (FX) par piste. */
+/** Page CONSOLE : tranches + groupes au centre, Retour casque + Master à droite. */
 class MixerView : public juce::Component, private juce::Timer
 {
 public:
@@ -69,6 +69,7 @@ public:
 private:
     void timerCallback() override;
     void showVisibilityMenu();
+    void refreshMonitorOutputs();
 
     /** Porte les tranches et peint les bandeaux de section (MICROS, LIGNES, GROUPES). */
     struct StripHolder : public juce::Component
@@ -83,10 +84,17 @@ private:
     StripHolder stripHolder;
     juce::TextButton showButton, showAllButton { fr ("Tout afficher") };
     int lastLayoutSerial = -1;
+    int lastMonitorOutputs = -1;
     juce::OwnedArray<ChannelStripComponent> strips;
     juce::OwnedArray<BusStripComponent> busStrips;
 
-    juce::Rectangle<int> masterArea;
+    juce::Rectangle<int> monitorArea, masterArea;
+    juce::ComboBox monitorOutBox;
+    ParamButton monitorPreFx, monitorDim, monitorMute;
+    ParamSlider monitorGain;
+    juce::String monitorLatencyText { "--" };
+    juce::Colour monitorLatencyColour { Colours::textDim };
+
     ParamSlider masterFader;
     ParamButton masterMute;
     LevelMeter masterMeterL, masterMeterR;

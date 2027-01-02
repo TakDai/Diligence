@@ -181,6 +181,7 @@ void AppCore::saveSession (const juce::File& file) const
     root->setProperty ("skippedUpdateVersion", skippedUpdateVersion);
     root->setProperty ("vaioRenameAsked", vaioRenameAsked);
     root->setProperty ("currentConfig", currentConfig);
+    root->setProperty ("monitorOutputPair", engine.getMonitorOutputPair());
     root->setProperty ("fx", fxToVar());
     {
         auto* apps = new juce::DynamicObject();
@@ -317,6 +318,7 @@ bool AppCore::loadSession (const juce::File& file)
     skippedUpdateVersion = v.getProperty ("skippedUpdateVersion", {}).toString();
     vaioRenameAsked = (bool) v.getProperty ("vaioRenameAsked", false);
     currentConfig = v.getProperty ("currentConfig", {}).toString();
+    engine.setMonitorOutputPair ((int) v.getProperty ("monitorOutputPair", 0));
     hiddenStrips.fill (false);
     hiddenBuses.fill (false);
     if (ver < 8)

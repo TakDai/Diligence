@@ -44,14 +44,15 @@ namespace
 //==============================================================================
 ChannelStripComponent::ChannelStripComponent (AppCore& c, int ch)
     : channel (ch), core (c),
-      phase  (c.midi, juce::String (juce::CharPointer_UTF8 ("\xc3\x98")), Colours::accent),   // Ø : inversion de phase
-      fxMono (c.midi, "MONO", Colours::solo),
-      solo   (c.midi, "SOLO", Colours::solo),
-      mute   (c.midi, "MUTE", Colours::mute),
-      link   (c.midi, "LINK", Colours::accent),
+      phase   (c.midi, juce::String (juce::CharPointer_UTF8 ("\xc3\x98")), Colours::accent),   // Ø : inversion de phase
+      fxMono  (c.midi, "MONO", Colours::solo),
+      monitor (c.midi, "MON", Colours::on),
+      solo    (c.midi, "SOLO", Colours::solo),
+      mute    (c.midi, "MUTE", Colours::mute),
+      link    (c.midi, "LINK", Colours::accent),
       fxSlots (c, [&c, ch] { return c.fxTargetForStrip (ch); }),
-      pan    (c.midi, juce::Slider::LinearHorizontal),
-      fader  (c.midi, juce::Slider::LinearVertical)
+      pan     (c.midi, juce::Slider::LinearHorizontal),
+      fader   (c.midi, juce::Slider::LinearVertical)
 {
     const auto& p = core.engine.getChannelParams (ch);
     groupColour = juce::isPositiveAndBelow (ch, core.profile.numInputs())
@@ -61,6 +62,9 @@ ChannelStripComponent::ChannelStripComponent (AppCore& c, int ch)
     fxMono.setParameter (p.fxMono);
     fxMono.setTooltip (fr ("MONO allumé : les effets (et les envois) de la voie sont en mono, gauche et droite mélangées. "
                            "Éteint : stéréo dès qu'un effet stéréo est chargé."));
+    monitor.setParameter (p.monitor);
+    monitor.setTooltip (fr ("Retour casque très basse latence : envoie directement cette voie dans la sortie « Retour casque » "
+                            "sans passer par les bus (idéal pour entendre votre micro en direct)."));
     solo.setParameter (p.solo);
     mute.setParameter (p.mute);
     link.setParameter (p.link);
@@ -70,7 +74,7 @@ ChannelStripComponent::ChannelStripComponent (AppCore& c, int ch)
     pan.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     fader.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 54, 18);
 
-    for (auto* comp : std::initializer_list<juce::Component*> { &phase, &fxMono, &fxSlots, &solo, &mute, &pan, &fader, &inMeter, &outMeter })
+    for (auto* comp : std::initializer_list<juce::Component*> { &phase, &fxMono, &fxSlots, &monitor, &solo, &mute, &pan, &fader, &inMeter, &outMeter })
         addAndMakeVisible (comp);
 
     // LINK sur les voies impaires (1, 3, 5…) : lie la paire stéréo (1-2, 3-4…)
@@ -103,7 +107,7 @@ void ChannelStripComponent::resized()
     nameBox = r.removeFromTop (20);
     r.removeFromTop (6);
 
-    auto button = [&r] (juce::Component& b, int gapAfter = 4) { b.setBounds (r.removeFromTop (18)); r.removeFromTop (gapAfter); };
+    auto button = [&r] (juce::Component& b, int gapAfter = 4) { b.setBounds (r.removeFromTop (17)); r.removeFromTop (gapAfter); };
     {
         auto row = r.removeFromTop (18);
         r.removeFromTop (5);
@@ -112,9 +116,10 @@ void ChannelStripComponent::resized()
         fxMono.setBounds (row.withTrimmedLeft (4));
     }
     fxSlots.setBounds (r.removeFromTop (fxSlots.getIdealHeight()));
-    r.removeFromTop (8);
-    button (solo, 4);
-    button (mute, 8);
+    r.removeFromTop (6);
+    button (monitor, 3);
+    button (solo, 3);
+    button (mute, 6);
 
     panLegend = r.removeFromTop (10).reduced (2, 0);
     pan.setBounds (r.removeFromTop (16));
@@ -340,8 +345,12 @@ void BusStripComponent::updateMeter()
 //==============================================================================
 MixerView::MixerView (AppCore& c)
     : core (c),
-      masterFader (c.midi, juce::Slider::LinearVertical),
-      masterMute (c.midi, "MUTE", Colours::mute)
+      monitorPreFx (c.midi, fr ("PRÉ-FX"), Colours::on),
+      monitorDim   (c.midi, "DIM", Colours::solo),
+      monitorMute  (c.midi, "MUTE", Colours::mute),
+      monitorGain  (c.midi, juce::Slider::LinearVertical),
+      masterFader  (c.midi, juce::Slider::LinearVertical),
+      masterMute   (c.midi, "MUTE", Colours::mute)
 {
     for (int i = 0; i < core.engine.getNumChannels(); ++i)
     {
@@ -368,6 +377,28 @@ MixerView::MixerView (AppCore& c)
     for (auto* comp : std::initializer_list<juce::Component*> { &showButton, &showAllButton })
         addAndMakeVisible (comp);
 
+    monitorOutBox.setTooltip (fr ("Paire de sorties physiques recevant le retour casque très basse latence "
+                                  "(voies dont le bouton MON est allumé)."));
+    monitorOutBox.onChange = [this]
+    {
+        const int id = monitorOutBox.getSelectedId();
+        if (id >= 1)
+            core.engine.setMonitorOutputPair (id - 1);
+    };
+    monitorPreFx.setParameter (&core.engine.monitorPreFx);
+    monitorPreFx.setTooltip (fr ("PRÉ-FX allumé (recommandé) : prend le son directement à l'entrée avec 0 ms de latence d'effets. "
+                                 "Éteint (POST-FX) : inclut l'EQ, le compresseur et les plugins de la voie."));
+    monitorDim.setParameter (&core.engine.monitorDim);
+    monitorDim.setTooltip (fr ("Atténue le retour casque de 15 dB en un clic (pratique pour parler sans couper le retour)."));
+    monitorMute.setParameter (&core.engine.monitorMute);
+    monitorMute.setTooltip (fr ("Coupe le retour casque direct."));
+    monitorGain.setParameter (&core.engine.monitorGain);
+    monitorGain.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 18);
+    setCapColour (monitorGain, Colours::on);
+    for (auto* comp : std::initializer_list<juce::Component*> { &monitorOutBox, &monitorPreFx, &monitorDim, &monitorMute, &monitorGain })
+        addAndMakeVisible (comp);
+    refreshMonitorOutputs();
+
     masterFader.setParameter (&core.engine.masterFader);
     masterFader.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 18);
     setCapColour (masterFader, juce::Colour (0xffd23a3a));
@@ -376,6 +407,25 @@ MixerView::MixerView (AppCore& c)
         addAndMakeVisible (comp);
 
     startTimerHz (30);
+}
+
+void MixerView::refreshMonitorOutputs()
+{
+    const int nOut = core.engine.getNumOutputs();
+    const int pairs = juce::jmax (1, nOut / 2);
+    const int selected = juce::jlimit (0, pairs - 1, core.engine.getMonitorOutputPair());
+    if (nOut == lastMonitorOutputs && monitorOutBox.getNumItems() == pairs)
+    {
+        if (monitorOutBox.getSelectedId() != selected + 1)
+            monitorOutBox.setSelectedId (selected + 1, juce::dontSendNotification);
+        return;
+    }
+
+    lastMonitorOutputs = nOut;
+    monitorOutBox.clear (juce::dontSendNotification);
+    for (int p = 0; p < pairs; ++p)
+        monitorOutBox.addItem ("Out " + juce::String (p * 2 + 1) + "-" + juce::String (p * 2 + 2), p + 1);
+    monitorOutBox.setSelectedId (selected + 1, juce::dontSendNotification);
 }
 
 void MixerView::showVisibilityMenu()
@@ -428,6 +478,27 @@ void MixerView::StripHolder::paint (juce::Graphics& g)
 void MixerView::paint (juce::Graphics& g)
 {
     paintTexture (g, getLocalBounds(), Colours::background);
+
+    // Panneau Retour casque très basse latence
+    paintStripFrame (g, monitorArea);
+    {
+        auto hdr = monitorArea.withHeight (22).reduced (4, 3);
+        g.setColour (Colours::on);
+        g.fillRect (monitorArea.getX() + 1, monitorArea.getY() + 1, monitorArea.getWidth() - 2, 3);
+        g.setColour (Colours::text);
+        g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+        g.drawText (fr ("RETOUR"), hdr, juce::Justification::centred);
+
+        auto badge = monitorArea.withTop (monitorArea.getBottom() - 24).reduced (8, 3);
+        g.setColour (monitorLatencyColour.withAlpha (0.18f));
+        g.fillRoundedRectangle (badge.toFloat(), 6.0f);
+        g.setColour (monitorLatencyColour.withAlpha (0.65f));
+        g.drawRoundedRectangle (badge.toFloat(), 6.0f, 1.0f);
+        g.setColour (monitorLatencyColour);
+        g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+        g.drawText (monitorLatencyText, badge, juce::Justification::centred);
+    }
+
     paintStripFrame (g, masterArea);
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
@@ -440,6 +511,25 @@ void MixerView::resized()
 
     masterArea = r.removeFromRight (100);
     r.removeFromRight (8);
+    monitorArea = r.removeFromRight (114);
+    r.removeFromRight (8);
+    {
+        auto mon = monitorArea.reduced (7, 8);
+        mon.removeFromTop (18);      // titre RETOUR
+        mon.removeFromBottom (22);   // badge latence
+        monitorOutBox.setBounds (mon.removeFromTop (22));
+        mon.removeFromTop (6);
+        monitorPreFx.setBounds (mon.removeFromTop (18));
+        mon.removeFromTop (5);
+        {
+            auto row = mon.removeFromTop (18);
+            const int half = (row.getWidth() - 4) / 2;
+            monitorDim.setBounds (row.removeFromLeft (half));
+            monitorMute.setBounds (row.withTrimmedLeft (4));
+        }
+        mon.removeFromTop (8);
+        monitorGain.setBounds (mon);
+    }
     {
         auto m = masterArea.reduced (8, 8);
         m.removeFromBottom (24);
@@ -532,6 +622,33 @@ void MixerView::timerCallback()
 {
     if (core.getLayoutSerial() != lastLayoutSerial)
         resized();
+
+    refreshMonitorOutputs();
+
+    juce::String latText = "--";
+    juce::Colour latCol = Colours::textDim;
+    if (auto* dev = core.deviceManager.getCurrentAudioDevice())
+    {
+        const double sr = dev->getCurrentSampleRate();
+        if (sr > 0.0)
+        {
+            const int inLat = dev->getInputLatencyInSamples();
+            const int outLat = dev->getOutputLatencyInSamples();
+            const int buf = dev->getCurrentBufferSizeSamples();
+            const int totalSamples = (inLat + outLat > 0) ? (inLat + outLat) : (buf * 2);
+            const double ms = 1000.0 * (double) totalSamples / sr;
+            latText = juce::String (ms, 1) + " ms";
+            latCol = ms <= 8.0 ? Colours::on
+                   : ms <= 18.0 ? Colours::solo
+                   : Colours::mute;
+        }
+    }
+    if (latText != monitorLatencyText || latCol != monitorLatencyColour)
+    {
+        monitorLatencyText = latText;
+        monitorLatencyColour = latCol;
+        repaint (monitorArea);
+    }
 
     for (auto* s : strips)
         s->updateMeter();

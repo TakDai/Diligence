@@ -4,8 +4,12 @@ namespace diligence
 {
 
 AudioEngine::AudioEngine (ParameterStore& store, RoutingMatrix& m, const DeviceProfile& prof)
-    : masterFader (store.add ("master.fader", "Master Fader", faderRange(), 0.0f, ParamKind::Continuous, "dB")),
-      masterMute  (store.add ("master.mute",  "Master Mute",  toggleRange(), 0.0f, ParamKind::Toggle)),
+    : masterFader  (store.add ("master.fader",  "Master Fader",         faderRange(),  0.0f, ParamKind::Continuous, "dB")),
+      masterMute   (store.add ("master.mute",   "Master Mute",          toggleRange(), 0.0f, ParamKind::Toggle)),
+      monitorGain  (store.add ("monitor.gain",  "Monitor Gain",         faderRange(),  0.0f, ParamKind::Continuous, "dB")),
+      monitorMute  (store.add ("monitor.mute",  "Monitor Mute",         toggleRange(), 0.0f, ParamKind::Toggle)),
+      monitorDim   (store.add ("monitor.dim",   "Monitor Dim (-15 dB)", toggleRange(), 0.0f, ParamKind::Toggle)),
+      monitorPreFx (store.add ("monitor.preFx", "Monitor Pre-FX",       toggleRange(), 1.0f, ParamKind::Toggle)),
       params (store), matrix (m), profile (prof),
       numStrips (juce::jmin (prof.numInputs(), maxChannels))
 {
@@ -668,6 +672,49 @@ void AudioEngine::processChunk (const float* const* in, int numIn, float* const*
     }
 
     matrix.process (sources.data(), numSrc, dests.data(), destForOutput (no), n, variants);
+
+    // 6 bis) Retour casque très basse latence (Direct Monitor) :
+    //        somme directement les entrées marquées MON sur la paire de sorties ASIO choisie,
+    //        sans buffer intermédiaire ni latence de plugins en mode Pré-FX.
+    const int monPair = monitorOutputPair.load (std::memory_order_relaxed);
+    const float monTarget = monitorMute.isOn() ? 0.0f
+                          : (monitorGain.get() <= -95.9f ? 0.0f
+                             : juce::Decibels::decibelsToGain (monitorGain.get()) * (monitorDim.isOn() ? 0.1778279f : 1.0f));
+    const float monStart = monitorGainSmoothed;
+    monitorGainSmoothed = monTarget;
+    if (monPair >= 0 && monPair * 2 + 1 < no && (monTarget > 0.0f || monStart > 0.0f))
+    {
+        float* monOutL = dests[(size_t) destForOutput (monPair * 2)];
+        float* monOutR = dests[(size_t) destForOutput (monPair * 2 + 1)];
+        const bool preFx = monitorPreFx.isOn();
+        const bool flat = std::abs (monTarget - monStart) < 1.0e-6f;
+        for (int ch = 0; ch < numStrips; ++ch)
+        {
+            const auto& p = channelParams[(size_t) ch];
+            if (p.monitor == nullptr || ! p.monitor->isOn())
+                continue;
+            const float* srcL = preFx ? sources[(size_t) sourceForInput (ch)] : sources[(size_t) sourceForStrip (ch)];
+            const float* srcR = preFx ? srcL : (wetRight[(size_t) sourceForStrip (ch)] != nullptr ? wetRight[(size_t) sourceForStrip (ch)] : srcL);
+            if (srcL == nullptr)
+                continue;
+            if (flat)
+            {
+                if (monOutL != nullptr) juce::FloatVectorOperations::addWithMultiply (monOutL, srcL, monTarget, n);
+                if (monOutR != nullptr) juce::FloatVectorOperations::addWithMultiply (monOutR, srcR, monTarget, n);
+            }
+            else
+            {
+                const float step = (monTarget - monStart) / (float) n;
+                float g = monStart;
+                for (int i = 0; i < n; ++i)
+                {
+                    g += step;
+                    if (monOutL != nullptr) monOutL[i] += srcL[i] * g;
+                    if (monOutR != nullptr) monOutR[i] += srcR[i] * g;
+                }
+            }
+        }
+    }
 
     for (int o = 0; o < no; ++o)
         if (auto* d = dests[(size_t) destForOutput (o)])
