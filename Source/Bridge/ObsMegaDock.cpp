@@ -182,7 +182,7 @@ juce::String ObsMegaDockServer::buildMegaDockHtml()
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Diligence — OBS MegaDock</title>
 <style>
-:root{--bg:#201313;--panel:#0e0e10;--card:#17171a;--card2:#222226;--bloc:#3c2121;--border:#77777e;--filet:#34343a;--text:#f4f4f5;--dim:#a6a6ad;--accent:#ffb7b5;--bus:#dc8b8b;--on:#5fd08d;--warn:#f2b84b;--mute:#ff8f85;}
+:root{--bg:#181322;--panel:#120e1a;--card:#1c1628;--card2:#261f36;--bloc:#342647;--border:#8b7ca8;--filet:#3a2f50;--text:#f7f4fb;--dim:#b4a9c9;--accent:#ffb98a;--bus:#c9a6ff;--on:#7be0b0;--warn:#ffd27d;--mute:#ff8fa3;}
 *{box-sizing:border-box;margin:0;padding:0;font-family:'Glacial Indifference','Century Gothic',Segoe UI,system-ui,sans-serif;}
 body{background:var(--bg);color:var(--text);padding:10px;user-select:none;}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:8px 12px;background:var(--panel);border:2px dashed var(--border);border-radius:12px;transition:border-style 120ms,border-color 120ms;}
@@ -193,7 +193,7 @@ body{background:var(--bg);color:var(--text);padding:10px;user-select:none;}
 .dot.ok{background:var(--on);box-shadow:0 0 8px var(--on);}
 .btn{background:var(--card);color:var(--text);border:1.5px dashed var(--border);border-radius:14px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer;transition:all 120ms;}
 .btn:hover{border-style:solid;background:var(--bloc);border-color:var(--accent);}
-.btn.on{background:var(--accent);color:#0e0e10;border-style:solid;border-color:var(--accent);}
+.btn.on{background:linear-gradient(90deg,var(--accent),var(--bus));color:#120e1a;border-style:solid;border-color:var(--accent);}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:10px;}
 .strip{background:var(--panel);border:2px dashed var(--filet);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:7px;transition:border-style 120ms,border-color 120ms;}
 .strip:hover{border-style:solid;border-color:var(--border);}

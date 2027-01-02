@@ -57,18 +57,20 @@ public:
         auto card = r.reduced (12.0f);
         g.setColour (Colours::panel);
         g.fillRoundedRectangle (card, 12.0f);
-        g.setColour (Colours::dashedBorder.withAlpha (0.6f));
+        g.setColour (Colours::dashedBorder.withAlpha (0.55f));
         g.drawRoundedRectangle (card, 12.0f, 1.5f);
-        g.setColour (Colours::accent);
-        g.fillRoundedRectangle (card.getX() + 18.0f, card.getY() + 1.0f, 48.0f, 3.5f, 1.75f);
+        juce::ColourGradient topGrad (Colours::accent, card.getX() + 18.0f, card.getY(),
+                                      Colours::accentInk, card.getX() + 110.0f, card.getY(), false);
+        g.setGradientFill (topGrad);
+        g.fillRoundedRectangle (card.getX() + 18.0f, card.getY() + 1.0f, 92.0f, 3.5f, 1.75f);
 
         auto body = getLocalBounds().reduced (44, 0);
         body.removeFromTop (92);
 
-        // logo géométrique officiel Seeworld / Diligence
+        // logo géométrique officiel Diligence (violet pastel + capuchons orange pastel)
         auto top = body.removeFromTop (64);
         auto mark = top.removeFromLeft (64).toFloat();
-        drawDiligenceLogo (g, mark, Colours::text, Colours::accent);
+        drawDiligenceLogo (g, mark, Colours::accentInk, Colours::accent);
         top.removeFromLeft (20);
         g.setColour (Colours::text);
         g.setFont (juce::FontOptions (40.0f, juce::Font::bold).withKerningFactor (0.08f));

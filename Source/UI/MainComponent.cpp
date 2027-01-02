@@ -94,13 +94,16 @@ void HeaderBar::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds();
     paintTexture (g, r, Colours::panel);
-    g.setColour (Colours::border);
-    g.fillRect (r.removeFromBottom (2));   // les onglets se posent sur ce filet
+    auto line = r.removeFromBottom (2).toFloat();
+    juce::ColourGradient barGrad (Colours::accent.withAlpha (0.75f), line.getX(), line.getY(),
+                                  Colours::accentInk.withAlpha (0.75f), line.getRight(), line.getY(), false);
+    g.setGradientFill (barGrad);
+    g.fillRect (line);
 
-    // Logo géométrique officiel Seeworld / Diligence
+    // Logo géométrique officiel Diligence (cadre violet pastel + capuchons orange pastel)
     auto logo = r.removeFromLeft (170).reduced (14, 0);
     auto mark = logo.removeFromLeft (28).withSizeKeepingCentre (24, 24).toFloat();
-    drawDiligenceLogo (g, mark, Colours::text, Colours::accent);
+    drawDiligenceLogo (g, mark, Colours::accentInk, Colours::accent);
     logo.removeFromLeft (8);
     g.setColour (Colours::text);
     g.setFont (juce::FontOptions (17.5f, juce::Font::bold));
