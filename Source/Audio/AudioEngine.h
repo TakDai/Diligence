@@ -142,6 +142,14 @@ public:
     Parameter& masterFader;
     Parameter& masterMute;
 
+    // Retour casque très basse latence (Direct Monitor) : somme directe des entrées marquées MON vers une paire ASIO
+    Parameter& monitorGain;
+    Parameter& monitorMute;
+    Parameter& monitorDim;     // -15 dB
+    Parameter& monitorPreFx;   // ON = signal brut d'entrée (0 ms latence plugin), OFF = post-FX
+    void setMonitorOutputPair (int pair) noexcept              { monitorOutputPair.store (pair, std::memory_order_relaxed); }
+    int getMonitorOutputPair() const noexcept                  { return monitorOutputPair.load (std::memory_order_relaxed); }
+
 private:
     void processChunk (const float* const* in, int numIn, float* const* out, int numOut, int offset, int n) noexcept;
 
@@ -191,6 +199,8 @@ private:
     std::atomic<bool> running { false };
 
     float masterGainSmoothed = 0.0f;
+    std::atomic<int> monitorOutputPair { 0 };
+    float monitorGainSmoothed = 1.0f;
     std::array<std::atomic<float>, 2> masterPeak {};
     std::array<std::atomic<float>, RoutingMatrix::maxDestinations> destPeak {};
     std::array<float, 2> snapMasterPeak {};

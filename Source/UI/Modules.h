@@ -32,6 +32,7 @@ namespace Modules
             case daw:          return fr ("Ableton / DAW (Diligence ASIO, VASIO)");
             case midi:         return fr ("Contrôleurs MIDI");
             case hardwareDiag: return fr ("Diagnostic matériel");
+            case numModules:
             default:           return {};
         }
     }
@@ -47,6 +48,7 @@ namespace Modules
             case daw:          return fr ("Entrées / sorties vers Ableton Live, Reaper, FL Studio via Diligence ASIO ou VASIO.");
             case midi:         return fr ("Piloter Diligence avec un clavier ou un contrôleur MIDI (MIDI Learn).");
             case hardwareDiag: return fr ("Profil de l'interface, export du profil et diagnostic du pilote ASIO.");
+            case numModules:
             default:           return {};
         }
     }

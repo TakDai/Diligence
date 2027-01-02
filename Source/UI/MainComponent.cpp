@@ -93,24 +93,17 @@ void HeaderBar::timerCallback()
 void HeaderBar::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds();
-    paintTexture (g, r, juce::Colour (0xff262626));
-    g.setColour (juce::Colours::black);
-    g.fillRect (r.removeFromBottom (3));   // les onglets se posent sur ce filet
+    paintTexture (g, r, Colours::panel);
+    g.setColour (Colours::border);
+    g.fillRect (r.removeFromBottom (2));   // les onglets se posent sur ce filet
 
-    // Logo
+    // Logo géométrique officiel Seeworld / Diligence
     auto logo = r.removeFromLeft (170).reduced (14, 0);
-    auto mark = logo.removeFromLeft (26).withSizeKeepingCentre (22, 22).toFloat();
-    g.setColour (Colours::lcd);
-    g.fillRoundedRectangle (mark, 4.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.7f));
-    for (int i = 0; i < 3; ++i)
-    {
-        const float hgt = mark.getHeight() * (0.35f + 0.2f * (float) ((i + 1) % 3));
-        g.fillRect (mark.getX() + 5.0f + (float) i * 5.0f, mark.getCentreY() - hgt * 0.5f, 2.5f, hgt);
-    }
+    auto mark = logo.removeFromLeft (28).withSizeKeepingCentre (24, 24).toFloat();
+    drawDiligenceLogo (g, mark, Colours::text, Colours::accent);
     logo.removeFromLeft (8);
     g.setColour (Colours::text);
-    g.setFont (juce::FontOptions (17.0f, juce::Font::bold));
+    g.setFont (juce::FontOptions (17.5f, juce::Font::bold));
     g.drawText ("DILIGENCE", logo, juce::Justification::centredLeft);
 
     // Pastilles d'état (à droite)
@@ -426,12 +419,17 @@ void MainComponent::layoutRoot()
 
 void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 {
+    lookAndFeel.refreshColours();
+    sendLookAndFeelChange();
     if (! juce::approximatelyEqual (appliedScale, UiPrefs::getScale()))
     {
         resized();
         if (onScaleChanged) onScaleChanged();   // la fenêtre adapte sa taille minimale
     }
+    repaint();
     header.repaint();
+    if (auto* mv = dynamic_cast<MixerView*> (tabs.getTabContentComponent (0)))
+        mv->repaint();
     if (auto* rv = dynamic_cast<RoutingView*> (tabs.getTabContentComponent (1)))
     {
         rv->resized();
