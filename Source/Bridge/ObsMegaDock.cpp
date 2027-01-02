@@ -53,7 +53,8 @@ juce::String ObsMegaDockServer::buildStateJson() const
     juce::Array<juce::var> buses;
     for (int b = 0; b < AudioEngine::numBuses; ++b)
     {
-        bool used = engine.getBusName (b) != "Bus " + juce::String (b + 1);
+        const bool sentToObs = engine.isBusSentToObs (b);
+        bool used = sentToObs || engine.getBusName (b) != "Bus " + juce::String (b + 1);
         for (int s = 0; s < engine.getNumSources() && ! used; ++s)
             used = matrix.isConnected (s, engine.destForBus (b, 0)) || matrix.isConnected (s, engine.destForBus (b, 1));
         for (int d = 0; d < engine.getNumDestinations() && ! used; ++d)
@@ -69,7 +70,8 @@ juce::String ObsMegaDockServer::buildStateJson() const
         o->setProperty ("muted", engine.getBusMute (b).isOn());
         o->setProperty ("peakL", (double) engine.getBusPeak (b, 0));
         o->setProperty ("peakR", (double) engine.getBusPeak (b, 1));
-        o->setProperty ("used", used);
+        o->setProperty ("used", sentToObs);
+        o->setProperty ("obs", sentToObs);
         buses.add (juce::var (o));
     }
     root->setProperty ("buses", buses);

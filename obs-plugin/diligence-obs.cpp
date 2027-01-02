@@ -108,8 +108,11 @@ struct DiligenceSource
                 nextTimestamp = 0;
             }
 
-            if (rate == 0 || b < 0 || b >= (int) bs::maxBuses)
+            if (rate == 0 || b < 0 || b >= (int) bs::maxBuses
+                || h->buses[b].active.load (std::memory_order_acquire) == 0)
             {
+                reader = {};
+                nextTimestamp = 0;
                 std::this_thread::sleep_for (std::chrono::milliseconds (20));
                 continue;
             }
@@ -145,11 +148,15 @@ struct DiligenceSource
 std::string busLabel (const bs::Header* h, int b)
 {
     std::string name;
+    bool active = false;
     if (h != nullptr)
+    {
         name.assign (h->buses[b].name, strnlen (h->buses[b].name, bs::nameBytes));
+        active = h->buses[b].active.load (std::memory_order_acquire) != 0;
+    }
     if (name.empty())
         name = "Bus " + std::to_string (b + 1);
-    return std::to_string (b + 1) + " - " + name;
+    return std::to_string (b + 1) + " - " + name + (active ? "  [actif OBS]" : "");
 }
 
 const char* getName (void*)
@@ -185,12 +192,21 @@ obs_properties_t* getProperties (void*)
     const bool live = mapping.open();
 
     auto* props = obs_properties_create();
-    auto* list = obs_properties_add_list (props, "bus", "Bus de Diligence", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
-    for (int b = 0; b < (int) bs::maxBuses; ++b)
-        obs_property_list_add_int (list, busLabel (live ? mapping.header() : nullptr, b).c_str(), b);
+    auto* list = obs_properties_add_list (props, "bus", "Piste / Groupe de Diligence", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+    const auto* h = live ? mapping.header() : nullptr;
+    // Afficher d'abord les groupes explicitement envoyés vers OBS dans Diligence, puis les autres
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        for (int b = 0; b < (int) bs::maxBuses; ++b)
+        {
+            const bool active = h != nullptr && h->buses[b].active.load (std::memory_order_acquire) != 0;
+            if ((pass == 0 && active) || (pass == 1 && ! active))
+                obs_property_list_add_int (list, busLabel (h, b).c_str(), b);
+        }
+    }
 
     obs_properties_add_text (props, "info",
-                             live ? "Diligence est ouvert : le son du bus choisi arrive ici (apres son fader)."
+                             live ? "Diligence est ouvert : activez « OBS Studio » sur le groupe voulu dans Diligence (Groupes -> + Envoyer vers -> OBS Studio)."
                                   : "Diligence n'est pas ouvert : la source restera muette jusqu'a son lancement.",
                              OBS_TEXT_INFO);
     obs_properties_add_text (props, "megadock",

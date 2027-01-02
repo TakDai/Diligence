@@ -224,11 +224,9 @@ void BusStripComponent::refreshSendButton()
     const auto first = sends.upToFirstOccurrenceOf (",", false, false);
     sendButton.setButtonText (sends.isEmpty() ? fr ("ENVOI ▾") : fr ("→ ") + first + (sends.contains (",") ? "+" : ""));
     sendButton.setTooltip (fr ("Bus ") + juce::String (bus + 1) + fr (" : où envoyer ce groupe de pistes.\n")
-                           + (sends.isEmpty() ? (Modules::isEnabled (Modules::obs)
-                                                    ? fr ("Pour l'instant, il ne va nulle part (sauf OBS, via la source « Diligence »).")
-                                                    : fr ("Pour l'instant, il ne va nulle part."))
+                           + (sends.isEmpty() ? fr ("Pour l'instant, il ne va nulle part.")
                                               : fr ("Envoyé vers : ") + sends)
-                           + fr ("\nClic : sorties de l'interface et autres sorties Windows."));
+                           + fr ("\nClic : sorties de l'interface, OBS Studio et autres sorties Windows."));
 }
 
 void BusStripComponent::showSendMenu()
@@ -264,11 +262,12 @@ void BusStripComponent::showSendMenu()
         otherMenu.addItem (300 + i, AppCore::shortName (others[i]), true, core.isBusSentToDevice (bus, others[i]));
     m.addSubMenu (fr ("Autres sorties Windows (haut-parleurs, HDMI…)"), otherMenu, ! others.isEmpty());
 
-    if (Modules::isEnabled (Modules::obs))
+    if (Modules::isEnabled (Modules::obs) && bus < (int) busshare::maxBuses)
     {
-        m.addSectionHeader (fr ("OBS"));
-        m.addItem (-2, fr ("Source « Diligence (bus audio) » → bus ") + juce::String (bus + 1)
-                       + (core.isObsShareActive() ? fr (" : disponible") : fr (" : indisponible")), false, core.isObsShareActive());
+        m.addSectionHeader (fr ("OBS STUDIO"));
+        m.addItem (400, fr ("OBS Studio  —  piste ") + juce::String (bus + 1)
+                       + (core.isObsShareActive() ? juce::String() : fr ("  [pont inactif]")),
+                   true, core.engine.isBusSentToObs (bus));
     }
 
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&sendButton),
@@ -279,8 +278,10 @@ void BusStripComponent::showSendMenu()
                              core.setBusSentToOutputPair (bus, r - 1, ! core.isBusSentToOutputPair (bus, r - 1));
                          else if (r >= 100 && r < 300 && juce::isPositiveAndBelow (r - 100, virtuals.size()))
                              err = core.setBusSentToDevice (bus, virtuals[r - 100], ! core.isBusSentToDevice (bus, virtuals[r - 100]));
-                         else if (r >= 300 && juce::isPositiveAndBelow (r - 300, others.size()))
+                         else if (r >= 300 && r < 400 && juce::isPositiveAndBelow (r - 300, others.size()))
                              err = core.setBusSentToDevice (bus, others[r - 300], ! core.isBusSentToDevice (bus, others[r - 300]));
+                         else if (r == 400)
+                             core.engine.setBusSendToObs (bus, ! core.engine.isBusSentToObs (bus));
                          if (err.isNotEmpty())
                              juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, fr ("Envoyer vers"), err);
                          refreshSendButton();
