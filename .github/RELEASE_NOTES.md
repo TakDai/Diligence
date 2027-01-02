@@ -1,14 +1,14 @@
-## Nouveautés de Diligence v1.1.0-beta.3
+## Nouveautés de Diligence v1.1.0-beta.4
 
-### Volume individuel par monitor (Retour casque très basse latence)
-- **Potard de volume Monitor sur chaque voie de la console** : juste à côté du bouton **`MON`**, un potard rotatif dédié permet de doser précisément le niveau de chaque micro ou instrument dans votre retour casque (de `−∞` à `+12 dB`), indépendamment du fader de mix principal et du volume global `RETOUR`.
-- **Confort d'utilisation** :
-  - Bulle dB affichée en direct pendant le réglage, double-clic = remise à `0.0 dB`.
-  - Assignable en **MIDI Learn** par clic droit et sauvegardé automatiquement dans la session (`chXX.monitor.level`).
-  - Lissage de gain individuel par voie dans le moteur audio (aucun clic ni bruit de commutation lors du réglage ou à l'activation/coupure de `MON`).
+### Nouveau design — Palette Pastel Orange & Violet (Nuit & Jour)
+- **Nouvelle palette harmonisée Pastel Orange (`#ffb98a`) & Violet (`#c9a6ff`)** :
+  - **Mode Nuit (défaut)** : fond prune nuit `#181322`, cartes `#120e1a` à bordures pointillées lavande `#8b7ca8`, afficheurs pêche pastel `#ffc499` et accents dégradés **orange pastel → violet pastel**.
+  - **Mode Jour (clair)** : fond lavande très pâle `#faf5ff`, cartes blanches nettes, survol pêche pastel `#ffe6d4` et contraste prune `#221830` (bascule instantanée dans *Paramètres → Affichage*).
+- **Console & tranches modernisées** : cadres arrondis `8 px` sans bordures noires dures, étiquettes de voies arrondies, en-têtes de groupes en dégradé orange → violet pastel, et capuchons de faders harmonisés pastel.
+- **Unification visuelle complète** : barre supérieure avec filet dégradé orange → violet, logo géométrique violet + orange pastel, indicateurs d'onglets dégradés, écran de démarrage et **OBS MegaDock** alignés sur la même palette.
 
-### Inclut toutes les nouveautés de `v1.1.0-beta.1` et `v1.1.0-beta.2`
+### Inclut toutes les nouveautés de `v1.1.0-beta.1` à `beta.3`
+- **Volume individuel par monitor** : potard rotatif dédié à côté de chaque bouton `MON` (`−∞` à `+12 dB`, bulle dB, double-clic = 0 dB, MIDI Learn, lissage sans clic).
 - **Routage sélectif vers OBS Studio** : fin de l'attribution automatique — choisissez explicitement quels groupes vont vers OBS (*Groupes → `+ Envoyer vers…`* ou *Console → `ENVOI ▾`*).
-- **Monitoring très basse latence** : panneau **`RETOUR`** avec `PRÉ-FX` / `POST-FX`, `DIM` (−15 dB), `MUTE`, volume global et pastille de latence temps réel.
-- **Refonte complète Seeworld & `diligence.seeworld.fr`** : police **Glacial Indifference**, thème **Nuit / Jour** en direct, logo géométrique officiel et MegaDock OBS.
-- **Organisation communautaire** : branches par catégorie de fonctionnalités (`develop`, `feat/*`), documentation et forge auto-hébergée.
+- **Monitoring très basse latence** : panneau **`RETOUR`** avec `PRÉ-FX` / `POST-FX`, `DIM` (−15 dB), `MUTE`, volume global et latence temps réel.
+- **Organisation communautaire** : branches par catégorie (`develop`, `feat/*`), documentation et guide forge auto-hébergée.

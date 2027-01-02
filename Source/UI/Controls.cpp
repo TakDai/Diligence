@@ -12,55 +12,55 @@ namespace Colours
     {
         if (light)
         {
-            background   = juce::Colour (0xfffff2f2);   // --diligence-fond (jour)
-            panel        = juce::Colour (0xffffffff);   // --papier
-            panelLight   = juce::Colour (0xfffafafa);   // --surface
-            raised       = juce::Colour (0xfff1f1f1);   // --surface-2
-            bloc         = juce::Colour (0xffffe1e0);   // --diligence-bloc (jour)
-            border       = juce::Colour (0xffdcdcdc);   // --filet
-            dashedBorder = juce::Colour (0xff8c8c8c);   // --trait
-            text         = juce::Colour (0xff111113);   // --encre
-            textDim      = juce::Colour (0xff595959);   // --discret
-            lcd          = juce::Colour (0xffa83c3b);   // --diligence-encre (jour)
-            lcdBack      = juce::Colour (0xfff6f2f2);
-            accent       = juce::Colour (0xffffb7b5);   // --diligence-touche
-            accentInk    = juce::Colour (0xffa83c3b);   // --diligence-encre
-            mute         = juce::Colour (0xffc93b34);
-            solo         = juce::Colour (0xffc27e0a);
-            on           = juce::Colour (0xff1b8a4b);
-            learn        = juce::Colour (0xff9a44d6);
-            mic          = juce::Colour (0xffc95655);
-            line         = juce::Colour (0xff1b8a4b);
-            bus          = juce::Colour (0xffc27e0a);
-            ext          = juce::Colour (0xff7b4bc4);
-            master       = juce::Colour (0xffc93b34);
-            output       = juce::Colour (0xff1b8a4b);
+            background   = juce::Colour (0xfffaf5ff);   // lavande très pâle
+            panel        = juce::Colour (0xffffffff);   // cartes blanches
+            panelLight   = juce::Colour (0xfff5eeff);   // surfaces lavande clair
+            raised       = juce::Colour (0xffede3fa);   // contrôles surélevés
+            bloc         = juce::Colour (0xffffe6d4);   // survol pêche pastel
+            border       = juce::Colour (0xffddd0ef);   // filets lavande doux
+            dashedBorder = juce::Colour (0xff9d86c2);   // pointillés violet doux
+            text         = juce::Colour (0xff221830);   // encre prune foncé
+            textDim      = juce::Colour (0xff65567c);   // violet grisé lisible
+            lcd          = juce::Colour (0xffc45d28);   // orange soutenu (contraste jour)
+            lcdBack      = juce::Colour (0xfff4ecfa);
+            accent       = juce::Colour (0xffffb98a);   // orange pastel
+            accentInk    = juce::Colour (0xff8a56d6);   // violet soutenu (focus jour)
+            mute         = juce::Colour (0xffd6455d);
+            solo         = juce::Colour (0xffc77d14);
+            on           = juce::Colour (0xff1f9460);
+            learn        = juce::Colour (0xff8a56d6);
+            mic          = juce::Colour (0xffd97642);
+            line         = juce::Colour (0xff7e4cc9);
+            bus          = juce::Colour (0xffc77d14);
+            ext          = juce::Colour (0xff6f4ec2);
+            master       = juce::Colour (0xffd6455d);
+            output       = juce::Colour (0xff1f9460);
         }
         else
         {
-            background   = juce::Colour (0xff201313);   // --diligence-fond (nuit)
-            panel        = juce::Colour (0xff0e0e10);   // --papier
-            panelLight   = juce::Colour (0xff17171a);   // --surface
-            raised       = juce::Colour (0xff222226);   // --surface-2
-            bloc         = juce::Colour (0xff3c2121);   // --diligence-bloc
-            border       = juce::Colour (0xff34343a);   // --filet
-            dashedBorder = juce::Colour (0xff77777e);   // --trait
-            text         = juce::Colour (0xfff4f4f5);   // --encre
-            textDim      = juce::Colour (0xffa6a6ad);   // --discret
-            lcd          = juce::Colour (0xffffb7b5);   // --diligence-touche
-            lcdBack      = juce::Colour (0xff09090b);
-            accent       = juce::Colour (0xffffb7b5);   // --diligence-touche
-            accentInk    = juce::Colour (0xffdc8b8b);   // --diligence-encre
-            mute         = juce::Colour (0xffff8f85);
-            solo         = juce::Colour (0xfff2b84b);
-            on           = juce::Colour (0xff5fd08d);
-            learn        = juce::Colour (0xffd68cff);
-            mic          = juce::Colour (0xffffb7b5);
-            line         = juce::Colour (0xff5fd08d);
-            bus          = juce::Colour (0xfff2b84b);
-            ext          = juce::Colour (0xffc69cff);
-            master       = juce::Colour (0xffff8f85);
-            output       = juce::Colour (0xff5fd08d);
+            background   = juce::Colour (0xff181322);   // nuit prune / violet profond
+            panel        = juce::Colour (0xff120e1a);   // cartes / panneaux
+            panelLight   = juce::Colour (0xff1c1628);   // sous-surfaces
+            raised       = juce::Colour (0xff261f36);   // contrôles surélevés
+            bloc         = juce::Colour (0xff342647);   // survol lavande sombre
+            border       = juce::Colour (0xff3a2f50);   // filets violets subtils
+            dashedBorder = juce::Colour (0xff8b7ca8);   // pointillés pastel lavande
+            text         = juce::Colour (0xfff7f4fb);   // texte principal
+            textDim      = juce::Colour (0xffb4a9c9);   // texte discret
+            lcd          = juce::Colour (0xffffc499);   // pêche / orange pastel
+            lcdBack      = juce::Colour (0xff0c0913);
+            accent       = juce::Colour (0xffffb98a);   // orange pastel lumineux
+            accentInk    = juce::Colour (0xffc9a6ff);   // violet pastel lavande
+            mute         = juce::Colour (0xffff8fa3);   // rose-corail pastel
+            solo         = juce::Colour (0xffffd27d);   // abricot pastel
+            on           = juce::Colour (0xff7be0b0);   // menthe pastel
+            learn        = juce::Colour (0xffd4a5ff);   // violet pastel vif
+            mic          = juce::Colour (0xffffb98a);   // orange pastel
+            line         = juce::Colour (0xffc9a6ff);   // violet pastel
+            bus          = juce::Colour (0xffffd27d);   // abricot pastel
+            ext          = juce::Colour (0xffb89eff);   // lavande pastel
+            master       = juce::Colour (0xffff9aa2);   // pêche-rosé pastel
+            output       = juce::Colour (0xff7be0b0);   // menthe pastel
         }
     }
 }
@@ -77,13 +77,13 @@ void paintSectionFrame (juce::Graphics& g, juce::Rectangle<int> area, const juce
     g.setColour (Colours::panel);
     g.fillRoundedRectangle (r, 12.0f);
 
-    // Bordure pointillée Seeworld (--trait)
+    // Bordure pointillée pastel lavande
     juce::Path borderPath;
     borderPath.addRoundedRectangle (r, 12.0f);
     const float dashes[2] = { 5.0f, 3.5f };
     juce::Path dashed;
     juce::PathStrokeType (1.5f).createDashedStroke (dashed, borderPath, dashes, 2);
-    g.setColour (Colours::dashedBorder.withAlpha (0.55f));
+    g.setColour (Colours::dashedBorder.withAlpha (0.5f));
     g.fillPath (dashed);
 
     if (title.isNotEmpty())
@@ -93,9 +93,11 @@ void paintSectionFrame (juce::Graphics& g, juce::Rectangle<int> area, const juce
         g.setFont (juce::FontOptions (14.5f, juce::Font::bold));
         g.drawText (title, titleArea, juce::Justification::topLeft);
 
-        // Filet corail Seeworld sous le titre
-        g.setColour (Colours::accent);
-        g.fillRoundedRectangle ((float) titleArea.getX(), (float) titleArea.getBottom() + 1.0f, 28.0f, 3.0f, 1.5f);
+        // Filet signature dégradé orange pastel → violet pastel sous le titre
+        const float barX = (float) titleArea.getX(), barY = (float) titleArea.getBottom() + 1.0f, barW = 44.0f;
+        juce::ColourGradient grad (Colours::accent, barX, barY, Colours::accentInk, barX + barW, barY, false);
+        g.setGradientFill (grad);
+        g.fillRoundedRectangle (barX, barY, barW, 3.5f, 1.75f);
     }
 }
 
@@ -1012,9 +1014,12 @@ void NavIndicator::paint (juce::Graphics& g)
 {
     if (shown.isEmpty())
         return;
-    g.setColour (side ? Colours::accent : Colours::lcd);
-    if (side) g.fillRect (shown);
-    else      g.fillRoundedRectangle (shown, 1.25f);
+    juce::ColourGradient grad (Colours::accent, shown.getX(), shown.getY(),
+                               Colours::accentInk, side ? shown.getX() : shown.getRight(),
+                               side ? shown.getBottom() : shown.getY(), false);
+    g.setGradientFill (grad);
+    if (side) g.fillRoundedRectangle (shown, 1.5f);
+    else      g.fillRoundedRectangle (shown, 1.5f);
 }
 
 } // namespace diligence
