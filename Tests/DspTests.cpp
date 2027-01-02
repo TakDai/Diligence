@@ -244,10 +244,33 @@ public:
         store.get ("ch01.mute").set (1.0f);
         run();
         expectWithinAbsoluteError (out.getSample (0, n - 1), 0.0f, 1.0e-6f);
-        store.get ("ch01.mute").set (0.0f);
         store.get ("ch02.solo").set (1.0f);   // un autre canal en solo → canal 1 coupé
         run();
         expectWithinAbsoluteError (out.getSample (0, n - 1), 0.0f, 1.0e-6f);
+
+        beginTest (fr ("Monitoring très basse latence (Pré-FX, DIM -15 dB, Mute)"));
+        engine.setMonitorOutputPair (1);      // Out 3-4 (indices 2 et 3)
+        store.get ("ch01.monitor").set (1.0f);
+        store.get ("monitor.preFx").set (1.0f);
+        store.get ("monitor.gain").set (0.0f);
+        store.get ("monitor.dim").set (0.0f);
+        store.get ("monitor.mute").set (0.0f);
+        run();
+        // Même si ch01 est muté et ch02 en solo, le retour casque Pré-FX reçoit le signal brut directement
+        expectWithinAbsoluteError (out.getSample (2, n - 1), 0.5f, 1.0e-3f);
+        expectWithinAbsoluteError (out.getSample (3, n - 1), 0.5f, 1.0e-3f);
+        store.get ("monitor.dim").set (1.0f);   // -15 dB (~0.1778)
+        run();
+        expectWithinAbsoluteError (out.getSample (2, n - 1), 0.5f * 0.1778279f, 2.0e-3f);
+        store.get ("monitor.mute").set (1.0f);
+        run();
+        expectWithinAbsoluteError (out.getSample (2, n - 1), 0.0f, 1.0e-6f);
+        store.get ("ch01.monitor").set (0.0f);
+        store.get ("monitor.dim").set (0.0f);
+        store.get ("monitor.mute").set (0.0f);
+        store.get ("ch01.mute").set (0.0f);
+        store.get ("ch02.solo").set (0.0f);
+        engine.setMonitorOutputPair (0);
         store.get ("ch02.solo").set (0.0f);
 
         beginTest (fr ("Phase inversée"));
