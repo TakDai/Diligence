@@ -61,6 +61,17 @@ void HeaderBar::setPage (int index)
     navIndicator.update();
 }
 
+void HeaderBar::refreshTheme()
+{
+    for (auto* b : pages)
+        b->setColour (juce::TextButton::buttonOnColourId, Colours::accent);
+    bugReportButton.setColour (juce::TextButton::buttonColourId, Colours::lcdBack);
+    bugReportButton.setColour (juce::TextButton::textColourOffId, Colours::solo);
+    supportButton.setColour (juce::TextButton::buttonColourId, Colours::lcdBack);
+    supportButton.setColour (juce::TextButton::textColourOffId, Colours::lcd);
+    repaint();
+}
+
 void HeaderBar::timerCallback()
 {
     auto* dev = core.deviceManager.getCurrentAudioDevice();
@@ -361,6 +372,7 @@ MainComponent::MainComponent (AppCore& c) : core (c), header (c)
     root.addChildComponent (infoBar);
     root.addChildComponent (pageFade);
     addAndMakeVisible (root);
+    appliedTheme = UiPrefs::themeId();
     UiPrefs::changes().addChangeListener (this);
     startTimerHz (5);
 
@@ -422,8 +434,25 @@ void MainComponent::layoutRoot()
 
 void MainComponent::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    lookAndFeel.refreshColours();
-    sendLookAndFeelChange();
+    const bool themeChanged = UiPrefs::themeId() != appliedTheme;
+    if (themeChanged)
+    {
+        appliedTheme = UiPrefs::themeId();
+        lookAndFeel.refreshColours();
+        sendLookAndFeelChange();
+        header.refreshTheme();
+        const int page = tabs.getCurrentTabIndex();
+        tabs.clearTabs();
+        addPages();
+        tabs.setCurrentTabIndex (page);
+        if (page == 2)
+            if (auto* sv = dynamic_cast<SettingsView*> (tabs.getTabContentComponent (2)))
+                sv->showSection (SettingsView::displaySectionIndex);
+        layoutRoot();
+        repaint();
+        return;
+    }
+
     if (! juce::approximatelyEqual (appliedScale, UiPrefs::getScale()))
     {
         resized();

@@ -7,50 +7,63 @@
 namespace diligence
 {
 
+struct ThemePreset
+{
+    const char* id;
+    const char* name;
+    bool isLight;
+    juce::uint32 background, panel, panelLight, raised, bloc, border, dashedBorder;
+    juce::uint32 text, textDim, lcd, lcdBack;
+    juce::uint32 accent, accentInk, mute, solo, on, learn;
+    juce::uint32 mic, line, bus, ext, master, output;
+};
+
 namespace Colours
 {
-    // Palette Pastel Orange & Violet (mode Nuit par défaut ; basculable en mode Jour via applyTheme)
-    inline juce::Colour background   { 0xff181322 };   // nuit prune / violet profond
-    inline juce::Colour panel        { 0xff120e1a };   // cartes / panneaux
-    inline juce::Colour panelLight   { 0xff1c1628 };   // sous-surfaces
-    inline juce::Colour raised       { 0xff261f36 };   // contrôles surélevés
-    inline juce::Colour bloc         { 0xff342647 };   // survol / actif lavande sombre
-    inline juce::Colour border       { 0xff3a2f50 };   // filets violets subtils
-    inline juce::Colour dashedBorder { 0xff8b7ca8 };   // pointillés pastel lavande
-    inline juce::Colour text         { 0xfff7f4fb };   // texte principal
-    inline juce::Colour textDim      { 0xffb4a9c9 };   // texte discret
+    // Palette active (mise à jour par applyTheme)
+    inline juce::Colour background   { 0xff121417 };
+    inline juce::Colour panel        { 0xff1a1d22 };
+    inline juce::Colour panelLight   { 0xff22262d };
+    inline juce::Colour raised       { 0xff2c313a };
+    inline juce::Colour bloc         { 0xff323946 };
+    inline juce::Colour border       { 0xff363c47 };
+    inline juce::Colour dashedBorder { 0xff5a6375 };
+    inline juce::Colour text         { 0xffedf0f5 };
+    inline juce::Colour textDim      { 0xff939cad };
 
-    // Afficheurs numériques (pêche / orange pastel)
-    inline juce::Colour lcd          { 0xffffc499 };
-    inline juce::Colour lcdBack      { 0xff0c0913 };
+    inline juce::Colour lcd          { 0xffffa94d };
+    inline juce::Colour lcdBack      { 0xff0d0f12 };
 
-    // États & accents signature (orange pastel + violet lavande pastel)
-    inline juce::Colour accent       { 0xffffb98a };   // orange pastel lumineux
-    inline juce::Colour accentInk    { 0xffc9a6ff };   // violet pastel lavande
-    inline juce::Colour mute         { 0xffff8fa3 };   // rose-corail pastel
-    inline juce::Colour solo         { 0xffffd27d };   // abricot pastel
-    inline juce::Colour on           { 0xff7be0b0 };   // menthe pastel
-    inline juce::Colour learn        { 0xffd4a5ff };   // violet pastel vif
+    inline juce::Colour accent       { 0xff5aa9e6 };
+    inline juce::Colour accentInk    { 0xff7cc6fe };
+    inline juce::Colour mute         { 0xffff5c6c };
+    inline juce::Colour solo         { 0xffffc857 };
+    inline juce::Colour on           { 0xff4cd98b };
+    inline juce::Colour learn        { 0xffc77dff };
 
-    // Couleurs de groupe (repères tranches, matrice, schéma)
-    inline juce::Colour mic          { 0xffffb98a };   // orange pastel
-    inline juce::Colour line         { 0xffc9a6ff };   // violet pastel
-    inline juce::Colour bus          { 0xffffd27d };   // abricot pastel
-    inline juce::Colour ext          { 0xffb89eff };   // lavande pastel
-    inline juce::Colour master       { 0xffff9aa2 };   // pêche-rosé pastel
-    inline juce::Colour output       { 0xff7be0b0 };   // menthe pastel
+    inline juce::Colour mic          { 0xff5aa9e6 };
+    inline juce::Colour line         { 0xff38d9a9 };
+    inline juce::Colour bus          { 0xffffa94d };
+    inline juce::Colour ext          { 0xffb197fc };
+    inline juce::Colour master       { 0xffff6b6b };
+    inline juce::Colour output       { 0xff69db7c };
 
-    /** Applique la palette Pastel Orange & Violet Nuit (false) ou Jour (true). */
-    void applyTheme (bool light);
+    /** Liste des 12 thèmes intégrés. */
+    const std::vector<ThemePreset>& themes();
+    const ThemePreset& findTheme (const juce::String& id);
+    /** Applique un thème par son identifiant (ex. "anthracite", "sunset-pastel", "seeworld-nuit"…). */
+    void applyTheme (const juce::String& themeId);
+    /** Alias compatibilité (false = thème sombre par défaut, true = thème clair). */
+    inline void applyTheme (bool light) { applyTheme (light ? "studio-clair" : "anthracite"); }
 }
 
-/** Fond uni Seeworld pour les panneaux. */
+/** Fond uni pour les panneaux. */
 void paintTexture (juce::Graphics& g, juce::Rectangle<int> area, juce::Colour base = Colours::background);
 
-/** Carte Seeworld : coins 12 px, bordure pointillée et filet corail sous le titre. */
+/** Cadre de section moderne : coins arrondis 10 px, bordure fine nette et filet d'accent sous le titre. */
 void paintSectionFrame (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title);
 
-/** Logo géométrique officiel de Diligence (3 faders dans un carré arrondi, identique à diligence.seeworld.fr). */
+/** Logo géométrique officiel de Diligence (3 faders dans un carré arrondi). */
 void drawDiligenceLogo (juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour strokeColour, juce::Colour accentColour);
 
 class DiligenceLookAndFeel : public juce::LookAndFeel_V4
@@ -131,7 +144,9 @@ namespace UiPrefs
     const juce::Array<double>& scaleSteps();
     bool animationsEnabled();
     void setAnimationsEnabled (bool);
-    /** Thème Seeworld : false = Nuit (défaut), true = Jour. */
+    /** Identifiant du thème actif (parmi Colours::themes()). */
+    juce::String themeId();
+    void setThemeId (const juce::String& id);
     bool isLightTheme();
     void setLightTheme (bool light);
     /** Langue de l'interface : "auto" (celle de Windows), "fr" ou "en". Appliquée au prochain démarrage. */

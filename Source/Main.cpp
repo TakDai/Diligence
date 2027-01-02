@@ -103,7 +103,7 @@ public:
                                                      + juce::Time::getCurrentTime().toString (true, true), 1024 * 1024);
         juce::Logger::setCurrentLogger (logger.get());
         Language::apply (UiPrefs::languageChoice());   // avant toute fenêtre : les textes sont traduits à leur création
-        Colours::applyTheme (UiPrefs::isLightTheme());
+        Colours::applyTheme (UiPrefs::themeId());
         juce::Logger::writeToLog ("Langue de l'interface : " + Language::resolve (UiPrefs::languageChoice()));
         stallWatch = std::make_unique<StallWatch>();
 

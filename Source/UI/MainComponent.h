@@ -35,6 +35,7 @@ public:
     std::function<void (int)> onPageSelected;
     std::function<void()> onOpenConfigs;   // « Gérer les configurations… » du menu CONFIG
     void setPage (int index);
+    void refreshTheme();
 
 private:
     void timerCallback() override;
@@ -120,6 +121,7 @@ private:
     InfoBar infoBar;
     PageFade pageFade;
     int lastLayoutSerial = -1, lastConfigSerial = 0;
+    juce::String appliedTheme;
     int appRoutingCountdown = 0;
     void addPages();
     struct PeakTicker : private juce::Timer
