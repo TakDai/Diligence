@@ -1,12 +1,19 @@
-## Nouveautés de Diligence v1.0.1-beta.5
+## Nouveautés de Diligence v1.1.0-beta.1
 
-- **En-tête des cartes de groupes** : libellé `GROUPE N` désormais ancré à `10 px` à gauche du bouton `−` (plus aucun collage/chevauchement) et `6 px` d'espace entre les boutons `−` et `×`.
-- **Inclut toutes les corrections d'espacement de `v1.0.1-beta.4`** :
-  - **Onglets principaux (`CONSOLE`, `MATRICE`, `PARAMÈTRES`) et sous-onglets (`GROUPES`, `GRILLE`)** : suppression du chevauchement de `-16 px`, remplacé par un espacement propre de `6 px`.
-  - **Barre d'outils de la Grille** : tous les boutons (`Stéréo`, `Mono`, `Tout replier`, `Tout déplier`, `Masquer inutilisés`, `Réinitialiser`, `Direct`, `Tout effacer`) sont maintenant espacés proprement (`6 px` / `14 px`, hauteur `28 px`).
-  - **Console (`MixerView`)** :
-    - Correction du compteur trompeur `56 masqués` (qui comptait les emplacements de groupes supprimés) et du menu `AFFICHAGE ▾` / bouton `Tout afficher`.
-    - Voies élargies (`68 px`), groupes élargis (`74 px`), et espacement `4 px` entre les boutons `Ø`/`MONO`, `SOLO`/`MUTE`, `MUTE`/`MONO` et `8 px` sur la barre d'affichage.
-  - **Groupes (`FlowView`)** : cartes élargies à `324 px` avec lignes à `28 px` pour que les noms, détails et pastilles `ST/MONO`, `FX`, `dB` et `×` respirent sans se chevaucher ; boutons `−/+` et `×` espacés proprement ; barre d'outils élargie avec `10 px` d'écart.
-  - **Paramètres** : marges et largeurs de boutons élargies sur tous les onglets (Audio, Session, Plugins, Journal, TASCAM) et boutons **VB-Matrix / VASIO** répartis sur 2 lignes nettes pour ne jamais déborder sur écran compact.
-  - **Texte des boutons** (`Controls.cpp`) : marge intérieure horizontale de `6 px` sur tous les boutons standards pour que le texte ne touche plus les bords.
+### 1. Monitoring très basse latence (Retour casque direct)
+- **Bouton `MON` sur chaque voie de la console** : envoie directement votre micro ou instrument vers le retour casque sans passer par les bus ni buffers intermédiaires (zéro allocation / zéro verrou dans le thread audio).
+- **Panneau `RETOUR` dédié** dans la console (à côté du Master) :
+  - Sélecteur de paire de sorties physiques (`Out 1-2`, `Out 3-4`…) sauvegardé dans la session.
+  - Mode **`PRÉ-FX`** (par défaut, 0 ms de latence d'effets) ou **`POST-FX`** (après EQ / compresseur / plugins).
+  - Boutons **`DIM`** (−15 dB), **`MUTE`**, fader de volume dédié et **pastille de latence aller-retour en temps réel** (en `ms`).
+
+### 2. Refonte complète — Direction Artistique Seeworld & `diligence.seeworld.fr`
+- **Typographie officielle** : police **Glacial Indifference** (Regular & Bold, licence OFL) embarquée dans l'exécutable.
+- **Palette officielle Seeworld / Diligence** : fond `#201313`, cartes `#0e0e10` aux coins arrondis `12 px` avec bordures pointillées et filet corail `#ffb7b5`, boutons pilules pointillés → pleins au survol.
+- **Thème Nuit / Jour en direct** : basculez entre **Nuit (Seeworld)** et **Jour (Seeworld)** sans redémarrer dans *Paramètres → Affichage*.
+- **Logo géométrique officiel** (les 3 faders dans un carré arrondi) unifié dans la barre supérieure, l'écran de démarrage et le **MegaDock OBS** (CSS également aligné sur Seeworld).
+
+### 3. Organisation communautaire GitHub & Forge auto-hébergée
+- **Branches par catégorie de fonctionnalités** : `main` (stable), `develop` (intégration), `feat/audio-*`, `feat/ui-*`, `feat/routing-*`, `feat/obs-*`, `feat/network-*`, `feat/device-*`, `fix/*`, `docs/*`, `ci/*`, `release/*`.
+- **Documentation & templates** : `README.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`, `CHANGELOG.md` et guide dédié `docs/FORGE-AUTOHEBERGEE.md` (Gitea / Forgejo + miroir GitHub + Actions Runner).
+- **CI multi-branches** : les workflows Windows et Linux tournent désormais automatiquement sur `main`, `develop` et `feat/**`, et les labels Seeworld (`area:audio`, `area:ui`, `area:routing`, `area:obs`, `area:network`, `area:device`, `bon-premier-ticket`, `aide-bienvenue`) sont configurés.
