@@ -625,6 +625,26 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     };
 
     // ---- 6. Affichage ----
+    themeCaption.setText (fr ("Thème Seeworld"), juce::dontSendNotification);
+    themeCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+    add (themeCaption, display);
+    add (themeBox, display);
+    themeBox.addItem (fr ("Nuit (Seeworld — sombre, défaut)"), 1);
+    themeBox.addItem (fr ("Jour (Seeworld — clair)"), 2);
+    themeBox.setSelectedId (UiPrefs::isLightTheme() ? 2 : 1, juce::dontSendNotification);
+    themeBox.setTooltip (fr ("Palette officielle Seeworld / Diligence (appliquée immédiatement sans redémarrer)."));
+    themeBox.onChange = [this]
+    {
+        const int id = themeBox.getSelectedId();
+        if (id == 1 || id == 2)
+            UiPrefs::setLightTheme (id == 2);
+    };
+    themeNote.setText (fr ("Charte graphique Seeworld (police Glacial Indifference, accents corail #ffb7b5). Appliqué immédiatement."),
+                       juce::dontSendNotification);
+    themeNote.setFont (juce::FontOptions (12.5f));
+    themeNote.setColour (juce::Label::textColourId, Colours::textDim);
+    add (themeNote, display);
+
     scaleCaption.setText (fr ("Taille d'affichage"), juce::dontSendNotification);
     scaleCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
     add (scaleCaption, display);
@@ -1163,6 +1183,11 @@ void SettingsView::resized()
     // 6. Affichage
     {
         auto d = body;
+        auto themeLine = d.removeFromTop (30);
+        themeCaption.setBounds (themeLine.removeFromLeft (170));
+        themeBox.setBounds (themeLine.removeFromLeft (300).reduced (0, 2));
+        themeNote.setBounds (d.removeFromTop (22).withWidth (juce::jmin (d.getWidth(), 900)));
+        d.removeFromTop (12);
         auto line = d.removeFromTop (30);
         scaleCaption.setBounds (line.removeFromLeft (170));
         scaleBox.setBounds (line.removeFromLeft (300).reduced (0, 2));

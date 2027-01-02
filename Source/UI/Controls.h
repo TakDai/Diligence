@@ -9,46 +9,57 @@ namespace diligence
 
 namespace Colours
 {
-    // Fond et surfaces : anthracite légèrement froid, contrastes doux (v0.8 : plus frais, toujours sobre)
-    const juce::Colour background   { 0xff111315 };
-    const juce::Colour panel        { 0xff1a1d20 };
-    const juce::Colour panelLight   { 0xff24282c };
-    const juce::Colour raised       { 0xff31363b };
-    const juce::Colour border       { 0xff33383d };
-    const juce::Colour text         { 0xffe7e9ec };
-    const juce::Colour textDim      { 0xff8d949b };
+    // Charte officielle Seeworld / Diligence (mode Nuit par défaut ; basculable en mode Jour via applyTheme)
+    inline juce::Colour background   { 0xff201313 };   // --diligence-fond
+    inline juce::Colour panel        { 0xff0e0e10 };   // --papier (cartes)
+    inline juce::Colour panelLight   { 0xff17171a };   // --surface
+    inline juce::Colour raised       { 0xff222226 };   // --surface-2
+    inline juce::Colour bloc         { 0xff3c2121 };   // --diligence-bloc (survol / actif subtil)
+    inline juce::Colour border       { 0xff34343a };   // --filet
+    inline juce::Colour dashedBorder { 0xff77777e };   // --trait (pointillés Seeworld)
+    inline juce::Colour text         { 0xfff4f4f5 };   // --encre
+    inline juce::Colour textDim      { 0xffa6a6ad };   // --discret
 
-    // Afficheurs numériques (orange sur noir)
-    const juce::Colour lcd          { 0xffff9a2e };
-    const juce::Colour lcdBack      { 0xff0b0c0e };
+    // Afficheurs numériques (corail Diligence)
+    inline juce::Colour lcd          { 0xffffb7b5 };   // --diligence-touche
+    inline juce::Colour lcdBack      { 0xff09090b };
 
     // États
-    const juce::Colour accent       { 0xff4aa8e8 };
-    const juce::Colour mute         { 0xffff4d4d };
-    const juce::Colour solo         { 0xffffc933 };
-    const juce::Colour on           { 0xff4cd964 };
-    const juce::Colour learn        { 0xffd65cff };
+    inline juce::Colour accent       { 0xffffb7b5 };   // --diligence-touche
+    inline juce::Colour accentInk    { 0xffdc8b8b };   // --diligence-encre
+    inline juce::Colour mute         { 0xffff8f85 };   // --erreur
+    inline juce::Colour solo         { 0xfff2b84b };   // --alerte
+    inline juce::Colour on           { 0xff5fd08d };   // --succes
+    inline juce::Colour learn        { 0xffd68cff };
 
     // Couleurs de groupe (petits repères : tranches, matrice)
-    const juce::Colour mic          { 0xff4aa8e8 };
-    const juce::Colour line         { 0xff2ec4b6 };
-    const juce::Colour bus          { 0xfff5a524 };
-    const juce::Colour ext          { 0xffb47cff };
-    const juce::Colour master       { 0xffff6060 };
-    const juce::Colour output       { 0xff7bd88f };
+    inline juce::Colour mic          { 0xffffb7b5 };
+    inline juce::Colour line         { 0xff5fd08d };
+    inline juce::Colour bus          { 0xfff2b84b };
+    inline juce::Colour ext          { 0xffc69cff };
+    inline juce::Colour master       { 0xffff8f85 };
+    inline juce::Colour output       { 0xff5fd08d };
+
+    /** Applique la palette Seeworld Nuit (false) ou Jour (true). */
+    void applyTheme (bool light);
 }
 
-/** Fond texturé (métal brossé sombre) pour les grands panneaux. */
+/** Fond uni Seeworld pour les panneaux. */
 void paintTexture (juce::Graphics& g, juce::Rectangle<int> area, juce::Colour base = Colours::background);
 
-/** Cadre de section façon console : fond texturé + filet bleu + titre en capitales. */
+/** Carte Seeworld : coins 12 px, bordure pointillée et filet corail sous le titre. */
 void paintSectionFrame (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title);
+
+/** Logo géométrique officiel de Diligence (3 faders dans un carré arrondi, identique à diligence.seeworld.fr). */
+void drawDiligenceLogo (juce::Graphics& g, juce::Rectangle<float> bounds, juce::Colour strokeColour, juce::Colour accentColour);
 
 class DiligenceLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     DiligenceLookAndFeel();
+    void refreshColours();
 
+    juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
     void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
                            juce::Slider::SliderStyle, juce::Slider&) override;
     void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float startAngle, float endAngle,
@@ -68,6 +79,9 @@ public:
     void drawScrollbar (juce::Graphics&, juce::ScrollBar&, int x, int y, int w, int h, bool vertical,
                         int thumbStart, int thumbSize, bool over, bool down) override;
     int getDefaultScrollbarWidth() override { return 10; }
+
+private:
+    juce::Typeface::Ptr regularTypeface, boldTypeface;
 };
 
 /** Marque un slider rotatif comme bipolaire (arc depuis le centre : pan, gain d'EQ). */
@@ -101,7 +115,7 @@ private:
     bool ticking = false;
 };
 
-/** Préférences de l'interface propres à ce PC (taille d'affichage, fenêtre, animations), à part de la session :
+/** Préférences de l'interface propres à ce PC (taille d'affichage, thème, fenêtre, animations), à part de la session :
     %APPDATA%\Diligence\interface.settings */
 namespace UiPrefs
 {
@@ -117,10 +131,13 @@ namespace UiPrefs
     const juce::Array<double>& scaleSteps();
     bool animationsEnabled();
     void setAnimationsEnabled (bool);
+    /** Thème Seeworld : false = Nuit (défaut), true = Jour. */
+    bool isLightTheme();
+    void setLightTheme (bool light);
     /** Langue de l'interface : "auto" (celle de Windows), "fr" ou "en". Appliquée au prochain démarrage. */
     juce::String languageChoice();
     void setLanguageChoice (const juce::String& code);
-    /** Prévenu quand l'échelle ou les animations changent. */
+    /** Prévenu quand l'échelle, le thème ou les animations changent. */
     juce::ChangeBroadcaster& changes();
 }
 
