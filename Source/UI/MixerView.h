@@ -26,9 +26,10 @@ private:
     juce::Rectangle<int> nameBox, panLegend;
     ParamButton phase, fxMono, monitor, solo, mute, link;
     FxSlots fxSlots;
-    ParamSlider pan, fader;
+    ParamSlider monitorLevel, pan, fader;
     LevelMeter inMeter, outMeter;
     bool lastLinkShown = false;
+    bool lastMonitorOn = false;
 };
 
 /** Tranche de bus de routage : nom (double-clic pour renommer), MUTE, fader, vu-mètres L / R. */
