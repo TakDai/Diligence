@@ -6,9 +6,9 @@ Les noms de produits cités sont des marques de leurs propriétaires respectifs 
 
 | Composant | Utilisation dans Diligence | Licence | Fourni dans ce dépôt ? |
 | --- | --- | --- | --- |
-| [JUCE](https://juce.com/) 8.0.4 | Cadre de l'application (audio, interface, hôte de plugins) | AGPLv3 ou licence commerciale JUCE ; Diligence l'utilise sous **AGPLv3** | Non : téléchargé par CMake à la compilation |
+| [JUCE](https://juce.com/) 8.0.15 | Cadre de l'application (audio, interface, hôte de plugins) | AGPLv3 ou licence commerciale JUCE ; Diligence l'utilise sous **AGPLv3** | Non : téléchargé par CMake à la compilation |
 | [SDK VST3 de Steinberg](https://github.com/steinbergmedia/vst3sdk) | Hébergement des plugins VST3 (fourni avec JUCE) | MIT depuis la version 3.8 ; GPLv3 ou propriétaire pour les versions antérieures | Non : inclus dans JUCE |
-| [SDK ASIO de Steinberg](https://www.steinberg.net/developers/) | Accès basse latence aux interfaces audio et pilote virtuel « Diligence ASIO » | GPLv3 ou licence propriétaire Steinberg ; Diligence l'utilise sous **GPLv3** | Non : téléchargé à la compilation |
+| [SDK ASIO de Steinberg](https://www.steinberg.net/developers/) | Accès basse latence aux interfaces audio et pilote virtuel « Diligence ASIO » | GPLv3 ou licence propriétaire Steinberg ; Diligence l'utilise sous **GPLv3** | Partiellement : JUCE embarque les en-têtes ASIO (depuis 8.0.11) ; le SDK complet reste téléchargé à la compilation pour le pilote virtuel |
 | [OBS Studio](https://github.com/obsproject/obs-studio) (en-têtes libobs) | Plugin OBS `diligence-obs.dll` | GPLv2 ou ultérieure | Non : récupéré à la compilation |
 
 ## Compatibilité des licences

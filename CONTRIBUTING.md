@@ -42,14 +42,17 @@ Pour la configuration du miroir sur une forge auto-hébergée (Forgejo / Gitea),
 **À la main** (terminal « x64 Native Tools Command Prompt for VS 2022 ») :
 
 ```bat
-cmake -B build -G "Visual Studio 17 2022" -A x64 -DASIO_SDK_DIR=C:/chemin/vers/asiosdk
+cmake -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --parallel
 build\DiligenceTests_artefacts\Release\DiligenceTests.exe
 ```
 
-- JUCE 8 est téléchargé automatiquement par CMake.
-- Le SDK ASIO n'est pas dans le dépôt : téléchargez-le chez Steinberg et indiquez son dossier avec `-DASIO_SDK_DIR`.
-- Le code compile aussi sous Linux pour les tests du moteur (`DiligenceTests`, sans ASIO ni capture Windows).
+- JUCE 8.0.15 est téléchargé automatiquement par CMake.
+- ASIO est activé par défaut : JUCE embarque ses propres en-têtes ASIO (depuis 8.0.11), le SDK Steinberg n'est plus nécessaire pour compiler l'application.
+- `-DDILIGENCE_BUILD_PLUGIN_TEST=ON` compile aussi le test d'hébergement VST3.
+- Le code compile aussi sous Linux pour les tests du moteur (sans ASIO ni capture Windows).
+
+Si votre dossier source est dans OneDrive, compilez ailleurs (par exemple `C:\DiligenceBuild`) pour éviter les synchronisations pendant la compilation.
 
 ## Règles du code
 
