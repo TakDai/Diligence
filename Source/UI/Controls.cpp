@@ -8,60 +8,131 @@ namespace diligence
 
 namespace Colours
 {
-    void applyTheme (bool light)
+    const std::vector<ThemePreset>& themes()
     {
-        if (light)
+        static const std::vector<ThemePreset> list =
         {
-            background   = juce::Colour (0xfffaf5ff);   // lavande très pâle
-            panel        = juce::Colour (0xffffffff);   // cartes blanches
-            panelLight   = juce::Colour (0xfff5eeff);   // surfaces lavande clair
-            raised       = juce::Colour (0xffede3fa);   // contrôles surélevés
-            bloc         = juce::Colour (0xffffe6d4);   // survol pêche pastel
-            border       = juce::Colour (0xffddd0ef);   // filets lavande doux
-            dashedBorder = juce::Colour (0xff9d86c2);   // pointillés violet doux
-            text         = juce::Colour (0xff221830);   // encre prune foncé
-            textDim      = juce::Colour (0xff65567c);   // violet grisé lisible
-            lcd          = juce::Colour (0xffc45d28);   // orange soutenu (contraste jour)
-            lcdBack      = juce::Colour (0xfff4ecfa);
-            accent       = juce::Colour (0xffffb98a);   // orange pastel
-            accentInk    = juce::Colour (0xff8a56d6);   // violet soutenu (focus jour)
-            mute         = juce::Colour (0xffd6455d);
-            solo         = juce::Colour (0xffc77d14);
-            on           = juce::Colour (0xff1f9460);
-            learn        = juce::Colour (0xff8a56d6);
-            mic          = juce::Colour (0xffd97642);
-            line         = juce::Colour (0xff7e4cc9);
-            bus          = juce::Colour (0xffc77d14);
-            ext          = juce::Colour (0xff6f4ec2);
-            master       = juce::Colour (0xffd6455d);
-            output       = juce::Colour (0xff1f9460);
-        }
-        else
-        {
-            background   = juce::Colour (0xff181322);   // nuit prune / violet profond
-            panel        = juce::Colour (0xff120e1a);   // cartes / panneaux
-            panelLight   = juce::Colour (0xff1c1628);   // sous-surfaces
-            raised       = juce::Colour (0xff261f36);   // contrôles surélevés
-            bloc         = juce::Colour (0xff342647);   // survol lavande sombre
-            border       = juce::Colour (0xff3a2f50);   // filets violets subtils
-            dashedBorder = juce::Colour (0xff8b7ca8);   // pointillés pastel lavande
-            text         = juce::Colour (0xfff7f4fb);   // texte principal
-            textDim      = juce::Colour (0xffb4a9c9);   // texte discret
-            lcd          = juce::Colour (0xffffc499);   // pêche / orange pastel
-            lcdBack      = juce::Colour (0xff0c0913);
-            accent       = juce::Colour (0xffffb98a);   // orange pastel lumineux
-            accentInk    = juce::Colour (0xffc9a6ff);   // violet pastel lavande
-            mute         = juce::Colour (0xffff8fa3);   // rose-corail pastel
-            solo         = juce::Colour (0xffffd27d);   // abricot pastel
-            on           = juce::Colour (0xff7be0b0);   // menthe pastel
-            learn        = juce::Colour (0xffd4a5ff);   // violet pastel vif
-            mic          = juce::Colour (0xffffb98a);   // orange pastel
-            line         = juce::Colour (0xffc9a6ff);   // violet pastel
-            bus          = juce::Colour (0xffffd27d);   // abricot pastel
-            ext          = juce::Colour (0xffb89eff);   // lavande pastel
-            master       = juce::Colour (0xffff9aa2);   // pêche-rosé pastel
-            output       = juce::Colour (0xff7be0b0);   // menthe pastel
-        }
+            // 1. Studio Anthracite (sobre & pro, défaut)
+            { "anthracite", "Studio Anthracite (défaut)", false,
+              0xff121417, 0xff1a1d22, 0xff22262d, 0xff2c313a, 0xff323946, 0xff363c47, 0xff5a6375,
+              0xffedf0f5, 0xff939cad, 0xffffa94d, 0xff0d0f12,
+              0xff5aa9e6, 0xff7cc6fe, 0xffff5c6c, 0xffffc857, 0xff4cd98b, 0xffc77dff,
+              0xff5aa9e6, 0xff38d9a9, 0xffffa94d, 0xffb197fc, 0xffff6b6b, 0xff69db7c },
+
+            // 2. Pastel Orange & Violet (doux & chaleureux)
+            { "sunset-pastel", "Pastel Orange & Violet", false,
+              0xff17141f, 0xff1f1b2a, 0xff272235, 0xff312b42, 0xff3c3252, 0xff43395c, 0xff7d6ea3,
+              0xfff6f2fc, 0xffb3a7c7, 0xffffbe8f, 0xff110e17,
+              0xffffb380, 0xffc4a1ff, 0xffff8da1, 0xffffd580, 0xff7de0b5, 0xffd5a6ff,
+              0xffffb380, 0xffc4a1ff, 0xffffd580, 0xffa99eff, 0xffff96a6, 0xff7de0b5 },
+
+            // 3. Seeworld Nuit (charte diligence.seeworld.fr)
+            { "seeworld-nuit", "Seeworld Nuit", false,
+              0xff1c1214, 0xff111114, 0xff1a1a1e, 0xff242429, 0xff382224, 0xff35353c, 0xff75757e,
+              0xfff4f4f6, 0xffa4a4ad, 0xffffb7b5, 0xff0a0a0c,
+              0xffffb7b5, 0xffdc8b8b, 0xffff7b75, 0xfff2bc57, 0xff5fd08d, 0xffd68cff,
+              0xffffb7b5, 0xff5fd08d, 0xfff2bc57, 0xffc69cff, 0xffff7b75, 0xff5fd08d },
+
+            // 4. Océan Minuit
+            { "midnight-ocean", "Océan Minuit", false,
+              0xff0d1520, 0xff131e2d, 0xff1a283b, 0xff22334a, 0xff283e59, 0xff2c425e, 0xff557499,
+              0xffeaf2fb, 0xff8da5c2, 0xff5ce1e6, 0xff091018,
+              0xff4fd1e8, 0xff7aa2f7, 0xffff6b7a, 0xffffcf66, 0xff4ee0a4, 0xffa78bfa,
+              0xff4fd1e8, 0xff7aa2f7, 0xffffcf66, 0xffa78bfa, 0xffff6b7a, 0xff4ee0a4 },
+
+            // 5. Nord Polaire
+            { "nord", "Nord Polaire", false,
+              0xff242933, 0xff2e3440, 0xff353c4a, 0xff3f4758, 0xff485266, 0xff4c566a, 0xff6e7b94,
+              0xffeceff4, 0xffa5b1c4, 0xffebcb8b, 0xff1e222a,
+              0xff88c0d0, 0xff81a1c1, 0xffbf616a, 0xffebcb8b, 0xffa3be8c, 0xffb48ead,
+              0xff88c0d0, 0xff8fbcbb, 0xffd08770, 0xffb48ead, 0xffbf616a, 0xffa3be8c },
+
+            // 6. Console Émeraude
+            { "emerald-console", "Console Émeraude", false,
+              0xff0f1916, 0xff15231e, 0xff1c2e28, 0xff243a33, 0xff2b473e, 0xff304f45, 0xff588274,
+              0xffedf7f3, 0xff93b5a9, 0xff6ee7b7, 0xff0a120f,
+              0xff5eead4, 0xfff5c451, 0xfff87171, 0xfff5c451, 0xff4ade80, 0xffc084fc,
+              0xff5eead4, 0xff38bdf8, 0xfff5c451, 0xffc084fc, 0xfff87171, 0xff4ade80 },
+
+            // 7. Néon Synthwave
+            { "cyber-violet", "Néon Synthwave", false,
+              0xff120e21, 0xff19132e, 0xff221a3d, 0xff2c224f, 0xff382a63, 0xff423370, 0xff7a64b8,
+              0xfff5f0ff, 0xffa89ac9, 0xff64f4ff, 0xff0c0917,
+              0xffff7edb, 0xff64f4ff, 0xffff5e7e, 0xffffd166, 0xff5cf2a9, 0xffc084fc,
+              0xffff7edb, 0xff64f4ff, 0xffffd166, 0xffa78bfa, 0xffff5e7e, 0xff5cf2a9 },
+
+            // 8. Studio Bois & Ambre
+            { "warm-espresso", "Studio Bois & Ambre", false,
+              0xff191411, 0xff221b17, 0xff2c231e, 0xff372c26, 0xff45362e, 0xff4a3b32, 0xff7d6759,
+              0xfff7efe6, 0xffb8a799, 0xfff4a261, 0xff120e0c,
+              0xfff4a261, 0xffe9c46a, 0xffe76f51, 0xffe9c46a, 0xff74c69d, 0xffd4a5ff,
+              0xfff4a261, 0xff8ecae6, 0xffe9c46a, 0xffc8a2ff, 0xffe76f51, 0xff74c69d },
+
+            // 9. Sakura Pastel (sombre)
+            { "rose-sakura", "Sakura Pastel", false,
+              0xff1b141c, 0xff241b25, 0xff2e2330, 0xff382b3b, 0xff47354a, 0xff4d3b52, 0xff8a6e91,
+              0xfffaf2fa, 0xffbfa8c2, 0xfffdba74, 0xff140e15,
+              0xfff9a8d4, 0xfffdba74, 0xfffb7185, 0xfffde047, 0xff86efac, 0xffd8b4fe,
+              0xfff9a8d4, 0xffd8b4fe, 0xfffdba74, 0xffc4b5fd, 0xfffb7185, 0xff86efac },
+
+            // 10. Seeworld Jour (clair)
+            { "seeworld-jour", "Seeworld Jour (clair)", true,
+              0xfff8f1f1, 0xffffffff, 0xfffcf8f8, 0xfff2e8e8, 0xfffde2e1, 0xffdfd2d2, 0xff9e8f8f,
+              0xff191516, 0xff635759, 0xffb53f3e, 0xfff5ecec,
+              0xffd96c6a, 0xffb53f3e, 0xffc93b34, 0xffc27e0a, 0xff1f8f54, 0xff8b4fd6,
+              0xffd96c6a, 0xff1f8f54, 0xffc27e0a, 0xff7a52c7, 0xffc93b34, 0xff1f8f54 },
+
+            // 11. Pastel Lavande & Pêche (clair)
+            { "pastel-jour", "Pastel Lavande & Pêche (clair)", true,
+              0xfff6f2fc, 0xffffffff, 0xfffaf7ff, 0xffefe8fa, 0xffffe5d4, 0xffdcd2ed, 0xff9c89bd,
+              0xff21192e, 0xff64567a, 0xffc45d28, 0xfff3ecfa,
+              0xffe68a53, 0xff8354d6, 0xffd6455d, 0xffc77d14, 0xff1f9460, 0xff8354d6,
+              0xffe68a53, 0xff8354d6, 0xffc77d14, 0xff6f4ec2, 0xffd6455d, 0xff1f9460 },
+
+            // 12. Studio Daylight (clair neutre pro)
+            { "studio-clair", "Studio Daylight (clair)", true,
+              0xffeef1f6, 0xffffffff, 0xfff7f9fc, 0xffe6ebf2, 0xffdbe8fb, 0xffd0d7e2, 0xff8c97a8,
+              0xff14181f, 0xff5a6475, 0xffc26a0a, 0xfff0f3f8,
+              0xff2b6cb0, 0xff3b82f6, 0xffdc2626, 0xffd97706, 0xff16a34a, 0xff7c3aed,
+              0xff2b6cb0, 0xff0d9488, 0xffd97706, 0xff7c3aed, 0xffdc2626, 0xff16a34a },
+        };
+        return list;
+    }
+
+    const ThemePreset& findTheme (const juce::String& id)
+    {
+        for (const auto& t : themes())
+            if (id == t.id)
+                return t;
+        return themes().front();
+    }
+
+    void applyTheme (const juce::String& themeId)
+    {
+        const auto& t = findTheme (themeId);
+        background   = juce::Colour (t.background);
+        panel        = juce::Colour (t.panel);
+        panelLight   = juce::Colour (t.panelLight);
+        raised       = juce::Colour (t.raised);
+        bloc         = juce::Colour (t.bloc);
+        border       = juce::Colour (t.border);
+        dashedBorder = juce::Colour (t.dashedBorder);
+        text         = juce::Colour (t.text);
+        textDim      = juce::Colour (t.textDim);
+        lcd          = juce::Colour (t.lcd);
+        lcdBack      = juce::Colour (t.lcdBack);
+        accent       = juce::Colour (t.accent);
+        accentInk    = juce::Colour (t.accentInk);
+        mute         = juce::Colour (t.mute);
+        solo         = juce::Colour (t.solo);
+        on           = juce::Colour (t.on);
+        learn        = juce::Colour (t.learn);
+        mic          = juce::Colour (t.mic);
+        line         = juce::Colour (t.line);
+        bus          = juce::Colour (t.bus);
+        ext          = juce::Colour (t.ext);
+        master       = juce::Colour (t.master);
+        output       = juce::Colour (t.output);
     }
 }
 
@@ -73,18 +144,11 @@ void paintTexture (juce::Graphics& g, juce::Rectangle<int> area, juce::Colour ba
 
 void paintSectionFrame (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title)
 {
-    const auto r = area.toFloat().reduced (1.0f);
+    const auto r = area.toFloat().reduced (0.5f);
     g.setColour (Colours::panel);
-    g.fillRoundedRectangle (r, 12.0f);
-
-    // Bordure pointillée pastel lavande
-    juce::Path borderPath;
-    borderPath.addRoundedRectangle (r, 12.0f);
-    const float dashes[2] = { 5.0f, 3.5f };
-    juce::Path dashed;
-    juce::PathStrokeType (1.5f).createDashedStroke (dashed, borderPath, dashes, 2);
-    g.setColour (Colours::dashedBorder.withAlpha (0.5f));
-    g.fillPath (dashed);
+    g.fillRoundedRectangle (r, 10.0f);
+    g.setColour (Colours::border);
+    g.drawRoundedRectangle (r, 10.0f, 1.0f);
 
     if (title.isNotEmpty())
     {
@@ -93,11 +157,10 @@ void paintSectionFrame (juce::Graphics& g, juce::Rectangle<int> area, const juce
         g.setFont (juce::FontOptions (14.5f, juce::Font::bold));
         g.drawText (title, titleArea, juce::Justification::topLeft);
 
-        // Filet signature dégradé orange pastel → violet pastel sous le titre
-        const float barX = (float) titleArea.getX(), barY = (float) titleArea.getBottom() + 1.0f, barW = 44.0f;
+        const float barX = (float) titleArea.getX(), barY = (float) titleArea.getBottom() + 1.0f, barW = 36.0f;
         juce::ColourGradient grad (Colours::accent, barX, barY, Colours::accentInk, barX + barW, barY, false);
         g.setGradientFill (grad);
-        g.fillRoundedRectangle (barX, barY, barW, 3.5f, 1.75f);
+        g.fillRoundedRectangle (barX, barY, barW, 3.0f, 1.5f);
     }
 }
 
@@ -105,35 +168,40 @@ void drawDiligenceLogo (juce::Graphics& g, juce::Rectangle<float> bounds, juce::
 {
     const float side = juce::jmin (bounds.getWidth(), bounds.getHeight());
     const auto sq = bounds.withSizeKeepingCentre (side, side);
-    const float s = side / 58.0f;
-    auto pt = [&] (float x, float y) -> juce::Point<float> { return { sq.getX() + (x - 3.0f) * s, sq.getY() + (y - 3.0f) * s }; };
+    const float stroke = juce::jmax (1.5f, side * 0.065f);
+    const auto inner = sq.reduced (stroke * 0.75f);
 
-    // Carré arrondi extérieur
+    // Carré arrondi extérieur parfaitement centré
     g.setColour (strokeColour);
-    g.drawRoundedRectangle (sq.reduced (3.0f * s), 7.5f * s, juce::jmax (1.4f, 3.6f * s));
+    g.drawRoundedRectangle (inner, side * 0.18f, stroke);
 
-    // 3 rails verticaux de faders (x = 19, 32, 45 ; y = 16..48)
-    const float xs[3] = { 19.0f, 32.0f, 45.0f };
-    const float capY[3] = { 27.0f, 18.0f, 34.0f };
-    const float trackW = juce::jmax (1.2f, 2.8f * s);
+    // 3 rails verticaux de faders (espacés symétriquement à 26 %, 50 %, 74 %)
+    const float relX[3] = { 0.27f, 0.50f, 0.73f };
+    const float relCapY[3] = { 0.52f, 0.34f, 0.64f };
+    const float yTop = inner.getY() + inner.getHeight() * 0.22f;
+    const float yBot = inner.getBottom() - inner.getHeight() * 0.22f;
+    const float railW = juce::jmax (1.25f, side * 0.052f);
+    const float capW = inner.getWidth() * 0.19f;
+    const float capH = juce::jmax (3.0f, inner.getHeight() * 0.115f);
+
     for (int i = 0; i < 3; ++i)
     {
-        g.setColour (strokeColour.withAlpha (0.85f));
-        g.drawLine ({ pt (xs[i], 16.0f), pt (xs[i], 48.0f) }, trackW);
+        const float cx = inner.getX() + inner.getWidth() * relX[i];
+        g.setColour (strokeColour.withAlpha (0.8f));
+        g.fillRoundedRectangle (cx - railW * 0.5f, yTop, railW, yBot - yTop, railW * 0.5f);
     }
-
-    // 3 capuchons horizontaux corail (w = 11, h = 6.5)
     g.setColour (accentColour);
     for (int i = 0; i < 3; ++i)
     {
-        const auto tl = pt (xs[i] - 5.5f, capY[i]);
-        g.fillRoundedRectangle (tl.x, tl.y, 11.0f * s, 6.5f * s, 1.8f * s);
+        const float cx = inner.getX() + inner.getWidth() * relX[i];
+        const float cy = inner.getY() + inner.getHeight() * relCapY[i];
+        g.fillRoundedRectangle (cx - capW * 0.5f, cy - capH * 0.5f, capW, capH, capH * 0.35f);
     }
 }
 
 DiligenceLookAndFeel::DiligenceLookAndFeel()
 {
-    Colours::applyTheme (UiPrefs::isLightTheme());
+    Colours::applyTheme (UiPrefs::themeId());
     regularTypeface = juce::Typeface::createSystemTypefaceFor (DiligenceFonts::glacialindifference400_ttf,
                                                                DiligenceFonts::glacialindifference400_ttfSize);
     boldTypeface    = juce::Typeface::createSystemTypefaceFor (DiligenceFonts::glacialindifference700_ttf,
@@ -358,37 +426,21 @@ void DiligenceLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button
         return;
     }
 
-    // bouton Seeworld : pilule / coins arrondis, bordure pointillée au repos → pleine + bloc corail au survol
+    // bouton moderne aux coins arrondis et bordure fine nette
     const auto onColour = b.findColour (juce::TextButton::buttonOnColourId);
     const auto offColour = b.isColourSpecified (juce::TextButton::buttonColourId)
                          ? b.findColour (juce::TextButton::buttonColourId) : Colours::raised;
-    auto base = on ? onColour : (over ? Colours::bloc : offColour);
+    auto base = on ? onColour : (over ? (b.isColourSpecified (juce::TextButton::buttonColourId) ? offColour.brighter (0.12f) : Colours::bloc) : offColour);
     if (! b.isEnabled()) base = base.withMultipliedBrightness (0.65f).withMultipliedSaturation (0.5f);
-    if (down)            base = base.darker (0.16f);
+    if (down)            base = base.darker (0.14f);
     else if (over && on) base = base.brighter (0.08f);
 
-    const auto rr = r.reduced (0.75f);
-    const float radius = rr.getHeight() >= 24.0f ? juce::jmin (11.0f, rr.getHeight() * 0.45f)
-                                                 : juce::jmin (5.0f, rr.getHeight() * 0.32f);
+    const auto rr = r.reduced (0.5f);
+    const float radius = rr.getHeight() >= 24.0f ? 6.0f : juce::jmin (4.5f, rr.getHeight() * 0.3f);
     g.setColour (base);
     g.fillRoundedRectangle (rr, radius);
-
-    if (on || over || down || rr.getHeight() < 22.0f)
-    {
-        g.setColour (on ? base.darker (0.3f) : (over ? Colours::accentInk : Colours::border));
-        g.drawRoundedRectangle (rr, radius, on || over ? 1.25f : 1.0f);
-    }
-    else
-    {
-        // Bordure pointillée Seeworld au repos sur les boutons standards
-        juce::Path p;
-        p.addRoundedRectangle (rr, radius);
-        const float dashes[2] = { 4.0f, 3.0f };
-        juce::Path dashed;
-        juce::PathStrokeType (1.15f).createDashedStroke (dashed, p, dashes, 2);
-        g.setColour (Colours::dashedBorder.withAlpha (0.7f));
-        g.fillPath (dashed);
-    }
+    g.setColour (on ? base.darker (0.28f) : (over ? Colours::accent.withAlpha (0.7f) : Colours::border));
+    g.drawRoundedRectangle (rr, radius, 1.0f);
 }
 
 void DiligenceLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b, bool, bool)
@@ -891,14 +943,23 @@ namespace UiPrefs
 
     bool animationsEnabled()          { return props().getBoolValue ("animations", true); }
     void setAnimationsEnabled (bool b) { props().setValue ("animations", b); changes().sendChangeMessage(); }
-    bool isLightTheme()                { return props().getValue ("theme", "nuit") == "jour"; }
-    void setLightTheme (bool light)
+    juce::String themeId()
     {
-        props().setValue ("theme", light ? "jour" : "nuit");
+        auto id = props().getValue ("theme", "anthracite");
+        if (id == "nuit") return "anthracite";
+        if (id == "jour") return "studio-clair";
+        return Colours::findTheme (id).id;
+    }
+    void setThemeId (const juce::String& id)
+    {
+        const auto resolved = juce::String (Colours::findTheme (id).id);
+        props().setValue ("theme", resolved);
         props().saveIfNeeded();
-        Colours::applyTheme (light);
+        Colours::applyTheme (resolved);
         changes().sendChangeMessage();
     }
+    bool isLightTheme()                { return Colours::findTheme (themeId()).isLight; }
+    void setLightTheme (bool light)    { setThemeId (light ? "studio-clair" : "anthracite"); }
     juce::String languageChoice()      { return props().getValue ("langue", "auto"); }
     void setLanguageChoice (const juce::String& code) { props().setValue ("langue", code); props().saveIfNeeded(); }
 }

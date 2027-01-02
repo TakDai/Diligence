@@ -625,23 +625,13 @@ SettingsView::SettingsView (AppCore& c) : core (c), ioPanel (c)
     };
 
     // ---- 6. Affichage ----
-    themeCaption.setText (fr ("Thème"), juce::dontSendNotification);
+    themeCaption.setText (fr ("Thème de l'interface (12 thèmes)"), juce::dontSendNotification);
     themeCaption.setFont (juce::FontOptions (13.0f, juce::Font::bold));
     add (themeCaption, display);
-    add (themeBox, display);
-    themeBox.addItem (fr ("Nuit — Pastel Orange & Violet (défaut)"), 1);
-    themeBox.addItem (fr ("Jour — Pastel Orange & Violet (clair)"), 2);
-    themeBox.setSelectedId (UiPrefs::isLightTheme() ? 2 : 1, juce::dontSendNotification);
-    themeBox.setTooltip (fr ("Palette Pastel Orange & Violet (appliquée immédiatement sans redémarrer)."));
-    themeBox.onChange = [this]
-    {
-        const int id = themeBox.getSelectedId();
-        if (id == 1 || id == 2)
-            UiPrefs::setLightTheme (id == 2);
-    };
-    themeNote.setText (fr ("Palette Pastel Orange (#ffb98a) & Violet (#c9a6ff), police Glacial Indifference. Appliqué immédiatement."),
+    add (themePicker, display);
+    themeNote.setText (fr ("Cliquez sur un thème pour l'appliquer immédiatement à toute l'interface (9 thèmes sombres, 3 thèmes clairs)."),
                        juce::dontSendNotification);
-    themeNote.setFont (juce::FontOptions (12.5f));
+    themeNote.setFont (juce::FontOptions (12.0f));
     themeNote.setColour (juce::Label::textColourId, Colours::textDim);
     add (themeNote, display);
 
@@ -1183,11 +1173,13 @@ void SettingsView::resized()
     // 6. Affichage
     {
         auto d = body;
-        auto themeLine = d.removeFromTop (30);
-        themeCaption.setBounds (themeLine.removeFromLeft (170));
-        themeBox.setBounds (themeLine.removeFromLeft (300).reduced (0, 2));
-        themeNote.setBounds (d.removeFromTop (22).withWidth (juce::jmin (d.getWidth(), 900)));
-        d.removeFromTop (12);
+        themeCaption.setBounds (d.removeFromTop (24));
+        themeNote.setBounds (d.removeFromTop (20).withWidth (juce::jmin (d.getWidth(), 900)));
+        d.removeFromTop (6);
+        const int pickerW = juce::jmin (d.getWidth(), 920);
+        const int pickerH = themePicker.idealHeight (pickerW);
+        themePicker.setBounds (d.removeFromTop (pickerH).withWidth (pickerW));
+        d.removeFromTop (14);
         auto line = d.removeFromTop (30);
         scaleCaption.setBounds (line.removeFromLeft (170));
         scaleBox.setBounds (line.removeFromLeft (300).reduced (0, 2));
@@ -1891,6 +1883,121 @@ void SettingsView::MultiInterfacePanel::resized()
         row.toggle->setBounds (line);
         y += 30;
     }
+}
+
+//==============================================================================
+SettingsView::ThemePicker::ThemePicker()
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+int SettingsView::ThemePicker::idealHeight (int width) const
+{
+    const int cols = juce::jmax (2, juce::jmin (4, width / 215));
+    const int n = (int) Colours::themes().size();
+    const int rows = (n + cols - 1) / cols;
+    return rows * 56 + juce::jmax (0, rows - 1) * 8;
+}
+
+juce::Rectangle<int> SettingsView::ThemePicker::cardBounds (int idx) const
+{
+    const int cols = juce::jmax (2, juce::jmin (4, getWidth() / 215));
+    constexpr int gap = 8, cardH = 56;
+    const int cardW = (getWidth() - gap * (cols - 1)) / cols;
+    const int col = idx % cols, row = idx / cols;
+    return { col * (cardW + gap), row * (cardH + gap), cardW, cardH };
+}
+
+int SettingsView::ThemePicker::indexAt (juce::Point<int> pt) const
+{
+    const int n = (int) Colours::themes().size();
+    for (int i = 0; i < n; ++i)
+        if (cardBounds (i).contains (pt))
+            return i;
+    return -1;
+}
+
+void SettingsView::ThemePicker::paint (juce::Graphics& g)
+{
+    const auto& list = Colours::themes();
+    const auto activeId = UiPrefs::themeId();
+
+    for (int i = 0; i < (int) list.size(); ++i)
+    {
+        const auto& t = list[(size_t) i];
+        const bool active = activeId == t.id;
+        const bool over = i == hovered;
+        const auto r = cardBounds (i).toFloat().reduced (0.5f);
+
+        // Carte dans les vraies couleurs du thème (aperçu en direct !)
+        g.setColour (juce::Colour (t.panel));
+        g.fillRoundedRectangle (r, 8.0f);
+
+        // Bandeau haut dégradé accent → accentInk
+        auto topBar = r.withHeight (4.0f).reduced (1.0f, 0.0f);
+        juce::ColourGradient grad (juce::Colour (t.accent), topBar.getX(), topBar.getY(),
+                                   juce::Colour (t.accentInk), topBar.getRight(), topBar.getY(), false);
+        g.setGradientFill (grad);
+        g.fillRoundedRectangle (topBar, 2.0f);
+
+        // Bordure : épaisse et lumineuse si actif, douce sinon
+        g.setColour (active ? Colours::accent : (over ? Colours::accent.withAlpha (0.7f) : juce::Colour (t.border)));
+        g.drawRoundedRectangle (r, 8.0f, active ? 2.0f : 1.0f);
+
+        // 4 pastilles de couleurs (fond, surface, accent 1, accent 2)
+        auto inner = cardBounds (i).reduced (10, 8);
+        inner.removeFromTop (4);
+        auto swatchRow = inner.removeFromBottom (14);
+        const juce::uint32 swatches[4] = { t.background, t.raised, t.accent, t.accentInk };
+        for (int s = 0; s < 4; ++s)
+        {
+            auto dot = swatchRow.removeFromLeft (14).toFloat().reduced (1.0f);
+            g.setColour (juce::Colour (swatches[s]));
+            g.fillEllipse (dot);
+            g.setColour (juce::Colour (t.border));
+            g.drawEllipse (dot, 0.8f);
+            swatchRow.removeFromLeft (5);
+        }
+
+        // Badge "ACTIF" à droite si sélectionné
+        if (active)
+        {
+            g.setColour (juce::Colour (t.accent));
+            g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+            g.drawText ("ACTIF", swatchRow, juce::Justification::centredRight);
+        }
+
+        // Nom du thème dans sa vraie couleur de texte
+        g.setColour (juce::Colour (t.text));
+        g.setFont (juce::FontOptions (12.5f, active ? juce::Font::bold : juce::Font::plain));
+        g.drawFittedText (fr (t.name), inner, juce::Justification::centredLeft, 1, 0.85f);
+    }
+}
+
+void SettingsView::ThemePicker::mouseMove (const juce::MouseEvent& e)
+{
+    const int idx = indexAt (e.getPosition());
+    if (idx != hovered)
+    {
+        hovered = idx;
+        repaint();
+    }
+}
+
+void SettingsView::ThemePicker::mouseExit (const juce::MouseEvent&)
+{
+    if (hovered != -1)
+    {
+        hovered = -1;
+        repaint();
+    }
+}
+
+void SettingsView::ThemePicker::mouseDown (const juce::MouseEvent& e)
+{
+    const int idx = indexAt (e.getPosition());
+    if (juce::isPositiveAndBelow (idx, (int) Colours::themes().size()))
+        UiPrefs::setThemeId (Colours::themes()[(size_t) idx].id);
 }
 
 } // namespace diligence

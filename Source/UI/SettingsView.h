@@ -30,6 +30,7 @@ public:
     void paintOverChildren (juce::Graphics& g) override { navIndicator.paint (g); }
     void showSection (int index);
     static constexpr int sessionSectionIndex = 4;   // Session (configurations)
+    static constexpr int displaySectionIndex = 5;   // Affichage (thèmes)
 
 private:
     enum Section { audio = 0, external, midiSection, plugins, session, display, modulesSection, vbmatrix, vban, tascam, logs, about, numSections };
@@ -250,7 +251,19 @@ private:
 
     // 6. Affichage
     juce::Label themeCaption, themeNote;
-    juce::ComboBox themeBox;
+    struct ThemePicker : public juce::Component
+    {
+        ThemePicker();
+        void paint (juce::Graphics& g) override;
+        void mouseMove (const juce::MouseEvent& e) override;
+        void mouseExit (const juce::MouseEvent&) override;
+        void mouseDown (const juce::MouseEvent& e) override;
+        int indexAt (juce::Point<int> pt) const;
+        juce::Rectangle<int> cardBounds (int idx) const;
+        int idealHeight (int width) const;
+        int hovered = -1;
+    };
+    ThemePicker themePicker;
     juce::Label scaleCaption, scaleNote;
     juce::ComboBox scaleBox;
     juce::Label languageCaption, languageNote;

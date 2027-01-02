@@ -16,8 +16,9 @@ class SplashWindow : public juce::Component
 public:
     explicit SplashWindow (const juce::String& versionText) : version (versionText)
     {
+        setLookAndFeel (&laf);
         setOpaque (true);
-        setSize (560, 320);
+        setSize (540, 300);
         auto area = juce::Rectangle<int> (0, 0, 1920, 1040);
         if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
             area = d->userArea;
@@ -29,7 +30,11 @@ public:
         lastMs = startMs = juce::Time::getMillisecondCounterHiRes();
     }
 
-    ~SplashWindow() override { vblank.reset(); }
+    ~SplashWindow() override
+    {
+        vblank.reset();
+        setLookAndFeel (nullptr);
+    }
 
     /** Texte de l'étape en cours et avancement (0 à 1). */
     void setStep (const juce::String& text, float progress)
@@ -53,44 +58,62 @@ public:
     void paint (juce::Graphics& g) override
     {
         auto r = getLocalBounds().toFloat();
-        g.fillAll (Colours::background);
-        auto card = r.reduced (12.0f);
-        g.setColour (Colours::panel);
-        g.fillRoundedRectangle (card, 12.0f);
-        g.setColour (Colours::dashedBorder.withAlpha (0.55f));
-        g.drawRoundedRectangle (card, 12.0f, 1.5f);
-        juce::ColourGradient topGrad (Colours::accent, card.getX() + 18.0f, card.getY(),
-                                      Colours::accentInk, card.getX() + 110.0f, card.getY(), false);
+
+        // Fond plein bord à bord avec dégradé vertical subtil (plus de double cadre)
+        juce::ColourGradient bgGrad (Colours::panel, 0.0f, 0.0f, Colours::background, 0.0f, r.getHeight(), false);
+        g.setGradientFill (bgGrad);
+        g.fillRect (r);
+
+        // Bordure 1 px propre + filet dégradé lumineux en haut
+        g.setColour (Colours::border);
+        g.drawRect (r, 1.0f);
+        juce::ColourGradient topGrad (Colours::accent, 0.0f, 0.0f, Colours::accentInk, r.getWidth(), 0.0f, false);
         g.setGradientFill (topGrad);
-        g.fillRoundedRectangle (card.getX() + 18.0f, card.getY() + 1.0f, 92.0f, 3.5f, 1.75f);
+        g.fillRect (1.0f, 1.0f, r.getWidth() - 2.0f, 3.0f);
 
-        auto body = getLocalBounds().reduced (44, 0);
-        body.removeFromTop (92);
-
-        // logo géométrique officiel Diligence (violet pastel + capuchons orange pastel)
-        auto top = body.removeFromTop (64);
-        auto mark = top.removeFromLeft (64).toFloat();
+        // Bloc central : logo + titre + sous-titre parfaitement alignés
+        auto content = getLocalBounds().reduced (44, 34);
+        auto hero = content.removeFromTop (148).withSizeKeepingCentre (content.getWidth(), 68);
+        auto mark = hero.removeFromLeft (64).toFloat();
         drawDiligenceLogo (g, mark, Colours::accentInk, Colours::accent);
-        top.removeFromLeft (20);
+        hero.removeFromLeft (20);
+
         g.setColour (Colours::text);
-        g.setFont (juce::FontOptions (40.0f, juce::Font::bold).withKerningFactor (0.08f));
-        g.drawText ("DILIGENCE", top.removeFromTop (44), juce::Justification::bottomLeft);
+        g.setFont (juce::FontOptions (38.0f, juce::Font::bold).withKerningFactor (0.06f));
+        g.drawText ("DILIGENCE", hero.removeFromTop (42), juce::Justification::bottomLeft);
         g.setColour (Colours::textDim);
         g.setFont (juce::FontOptions (13.5f));
-        g.drawText (fr ("Console  ·  Matrice  ·  Effets"), top, juce::Justification::topLeft);
+        g.drawText (fr ("Console  ·  Matrice  ·  Effets"), hero.withTrimmedTop (3), juce::Justification::topLeft);
 
-        // étape + barre d'avancement
-        auto bottom = getLocalBounds().reduced (40, 0).removeFromBottom (78);
-        auto bar = bottom.removeFromBottom (36).removeFromTop (3).toFloat();
-        g.setColour (Colours::raised);
-        g.fillRoundedRectangle (bar, 1.5f);
-        g.setColour (Colours::accent);
-        g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * shown), 1.5f);
-        auto line = bottom.removeFromBottom (24);
+        // Zone basse : étape, pastille de version et barre de progression dégradée
+        auto bottom = content.removeFromBottom (52);
+        auto infoRow = bottom.removeFromTop (24);
         g.setFont (juce::FontOptions (12.5f));
         g.setColour (Colours::textDim);
-        g.drawText (step, line, juce::Justification::centredLeft, true);
-        g.drawText (version, line, juce::Justification::centredRight);
+        const int verW = 92;
+        auto verArea = infoRow.removeFromRight (verW).toFloat().reduced (0.0f, 2.0f);
+        g.drawText (step, infoRow, juce::Justification::centredLeft, true);
+
+        g.setColour (Colours::raised);
+        g.fillRoundedRectangle (verArea, 5.0f);
+        g.setColour (Colours::border);
+        g.drawRoundedRectangle (verArea, 5.0f, 1.0f);
+        g.setColour (Colours::lcd);
+        g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+        g.drawText (version, verArea, juce::Justification::centred);
+
+        bottom.removeFromTop (10);
+        auto bar = bottom.removeFromTop (5).toFloat();
+        g.setColour (Colours::raised);
+        g.fillRoundedRectangle (bar, 2.5f);
+        const float fillW = juce::jmax (bar.getWidth() * shown, shown > 0.01f ? 8.0f : 0.0f);
+        if (fillW > 0.0f)
+        {
+            juce::ColourGradient barGrad (Colours::accent, bar.getX(), bar.getY(),
+                                          Colours::accentInk, bar.getRight(), bar.getY(), false);
+            g.setGradientFill (barGrad);
+            g.fillRoundedRectangle (bar.withWidth (fillW), 2.5f);
+        }
     }
 
 private:
@@ -117,6 +140,7 @@ private:
         repaint();
     }
 
+    DiligenceLookAndFeel laf;
     juce::String version, step;
     float target = 0.0f, shown = 0.0f, phase = 0.0f;
     bool closing = false, gone = false;
